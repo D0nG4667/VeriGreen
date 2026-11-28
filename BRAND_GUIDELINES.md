@@ -104,9 +104,9 @@ Copy this exact `@theme` block into your Next.js 16 Tailwind v4 stylesheet:
 
 ---
 
-## 5. UX & Micro-Copy Principles (Derived from Top Hackathon Winners)
+## 5. UX & Micro-Copy Principles
 
-1. **Glanceable Edge First (`FireSight` + `BetterBill` DNA):** Every mobile scan outcome opens with a single plain-language verdict line before showing technical details. Example: *"Verified | Green Score 78/100 | Unlock $1,200 Working Capital (-230 bps APR)"*.
-2. **Proof-Linked Authority (`TRUDI` DNA):** Never display an AI claim without an adjacent clickable evidence handle (e.g., `exec_8f4a2 | Z3 SAT | SHA-256 Verified`).
+1. **Glanceable Edge First:** Every mobile scan outcome opens with a single plain-language verdict line before showing technical details. Example: *"Verified | Green Score 78/100 | Unlock $1,200 Working Capital (-230 bps APR)"*.
+2. **Proof-Linked Authority:** Never display an AI claim without an adjacent clickable evidence handle (e.g., `exec_8f4a2 | Z3 SAT | SHA-256 Verified`).
 3. **Calm Institutional Restraint:** Prefer crisp `1px solid var(--color-vg-border-200)` frames and `4px` left-accent indicators (`#0D7A4E` for Verified, `#E29E1C` for Green Alpha, `#C83E37` for Skeptic Refutation) over drop shadows or neon glows.
-4. **Zero-Friction Public Access (`Tide` + `TRUDI` DNA):** Place **"Launch 2-Min Judge Replay (No API Key)"** and **"Snap Sample Bill"** directly above the fold with zero login walls.
+4. **Zero-Friction Public Access:** Place **"Launch 2-Min Judge Replay (No API Key)"** and **"Snap Sample Bill"** directly above the fold with zero login walls.

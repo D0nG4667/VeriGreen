@@ -20,11 +20,11 @@ Across Africa and emerging markets globally, access to formal finance and enviro
 - **The Greenwashing & Trust Deficit:** Voluntary sustainability-linked lending collapses under fabricated electricity bills, recycled receipt photos, inconsistent ESG definitions, and LLM hallucinations during automated underwriting.
 
 ### 1.3 The VeriGreen Solution
-**VeriGreen** bridges inclusive finance and SDG 12 through a **Quad-Stakeholder Flywheel** engineered with the proven architectural moats of top global AI hackathon winners (**SANS Find Evil! 2026** and **AI Hackathon 2026 by LA Hacks**):
-1. **Dual-Axis Classical ML + SHAP (`Camel` Pattern):** Off-context `LightGBM` (Axis 1: Financial Access & Qualification Probability, $P_{\text{access}}$) and `XGBoost` (Axis 2: Resource Efficiency & SDG 12 Potential, $S_{\text{green}}$) surface **"Underserved Green Alpha"**: creditworthy, resource-efficient borrowers currently locked out of formal finance.
-2. **Five-Phase LangGraph Pipeline with Adversarial Skeptic (`Mulder` + `TRUDI` + `Protocol SIFT++` Pattern):** Structured multimodal extraction (`LangChain`) paired with an independent Skeptic node (`SKEPTIC_MODEL` isolated from `INVESTIGATOR_MODEL`) that runs deterministic forensic rules (`SK_ARITH`, `SK_TARIFF`, `SK_REPLAY`, `SK_PHYSICAL`, `SK_TEMPORAL`, `SK_CLAIM_VS_ESG`) and `pgvector` duplicate detection before trusting vision outputs.
-3. **Formal SMT Policy Gate (`A Priori` Pattern):** A `z3-solver` theorem prover (`packages/verigreen-domain/src/verigreen_domain/policy/z3_gate.py`) mathematically verifies debt-service caps and SDG 12 resource covenants identically at loan origination and post-hoc audit (`SAT` with rate discount or `UNSAT` with exact violated covenant core).
-4. **Canonical REA Ledger + SHA-256 Hash Chain (`Protocol SIFT++` + `A Priori` Pattern):** Every resource flow (`GREEN_CAPITAL_USD`, `ENERGY_KWH_SAVED`, `CO2E_TONNES_AVOIDED`, `CIRCULAR_MATERIAL_KG`) writes to an append-only, tamper-evident PostgreSQL ledger (`packages/verigreen-db/`) with a live `/verify-chain` tamper detector.
+**VeriGreen** bridges inclusive finance and SDG 12 through a **Quad-Stakeholder Flywheel** built on six core architectural pillars:
+1. **Dual-Axis Classical ML + SHAP (Off-Context Inference):** Off-context `LightGBM` (Axis 1: Financial Access & Qualification Probability, $P_{\text{access}}$) and `XGBoost` (Axis 2: Resource Efficiency & SDG 12 Potential, $S_{\text{green}}$) surface **"Underserved Green Alpha"**: creditworthy, resource-efficient borrowers currently locked out of formal finance.
+2. **Five-Phase LangGraph Pipeline with Adversarial Skeptic:** Structured multimodal extraction (`LangChain`) paired with an independent Skeptic node (`SKEPTIC_MODEL` isolated from `INVESTIGATOR_MODEL`) that runs deterministic forensic rules (`SK_ARITH`, `SK_TARIFF`, `SK_REPLAY`, `SK_PHYSICAL`, `SK_TEMPORAL`, `SK_CLAIM_VS_ESG`) and `pgvector` duplicate detection before trusting vision outputs.
+3. **Formal SMT Policy Gate:** A `z3-solver` theorem prover (`packages/verigreen-domain/src/verigreen_domain/policy/z3_gate.py`) mathematically verifies debt-service caps and SDG 12 resource covenants identically at loan origination and post-hoc audit (`SAT` with rate discount or `UNSAT` with exact violated covenant core).
+4. **Canonical REA Ledger + SHA-256 Hash Chain:** Every resource flow (`GREEN_CAPITAL_USD`, `ENERGY_KWH_SAVED`, `CO2E_TONNES_AVOIDED`, `CIRCULAR_MATERIAL_KG`) writes to an append-only, tamper-evident PostgreSQL ledger (`packages/verigreen-db/`) with a live `/verify-chain` tamper detector.
 5. **Certified Semantic Reasoning Layer (`NVIDIA Auto Ontology`):** Human-certified `SqlAttribute` KPIs exposed via `auto-ontology-mcp` and `langchain-mcp-adapters`, eliminating metric drift and hallucinated SQL during executive and agent Q&A.
 6. **Continuous Observability & Gold Dataset Evals (`LangSmith`):** Full trace telemetry across every agent phase plus calibrated Gold Dataset benchmarks (`tests/eval_grader_calibration.py` + `tests/eval_langsmith_suite.py`) quantifying accuracy, calibration, and honest failure boundaries (`docs/ACCURACY_REPORT.md`).
 
@@ -46,7 +46,7 @@ Across Africa and emerging markets globally, access to formal finance and enviro
 ### FR-01: Zero-Login Split-Screen Dual Surface (`apps/web/` - Next.js 16)
 - **Left Surface (35% desktop / full mobile: Citizen & MSME Edge):**
   - Proof-first document upload (electricity bill, diesel/fuel receipt, supplier invoice, or pre-loaded sample bills) plus one-tap Voice Query button (Web Speech API with audio upload fallback).
-  - Returns a single glanceable status banner (`BetterBill` / `FireSight` pattern), e.g., *"Verified Clean-Energy Shift | Green Score 78/100 | Eligible for $1,200 Working Capital (-230 bps APR)"*.
+  - Returns a single glanceable status banner, e.g., *"Verified Clean-Energy Shift | Green Score 78/100 | Eligible for $1,200 Working Capital (-230 bps APR)"*.
   - Explicit human-in-the-loop consent button (**"Confirm & Sign Green Credit Offer"**) wired to LangGraph `interrupt()` before any `DISBURSED` REA event commits.
   - Generates a downloadable/shareable **Personal SDG 12 Impact Card** (designed for public voting virality).
 - **Right Surface (65% desktop: Enterprise & Government Command Center):**
@@ -66,7 +66,7 @@ Every application executes through a deterministic `langgraph` `StateGraph` (`pa
    - Pauses at LangGraph `interrupt()` for human approval before writing the final `DISBURSED` REA event.
 
 ### FR-03: Formal Z3 SMT Policy & Green Covenant Engine
-- Executes identically at origination and post-hoc compliance audit (`A Priori` pattern).
+- Executes identically at origination and post-hoc compliance audit.
 - Default named assertions tracked via `solver.assert_and_track(...)`:
   - `RULE_SKEPTIC_PROOF_SURVIVED`: `skeptic_ok == True`
   - `RULE_MAX_DSR_40_PCT`: `existing_monthly_debt + (requested_loan / term_months) <= monthly_verified_revenue * 0.40`
@@ -78,7 +78,7 @@ Every application executes through a deterministic `langgraph` `StateGraph` (`pa
 - Returns exact minimal `unsat_core()` covenant names when `UNSAT` so borrowers receive actionable remediation steps.
 
 ### FR-04: Off-Context Dual-Axis Classical ML & SHAP Engine
-- Runs outside LLM context windows (`Camel` pattern); models trained offline in CRISP-DM Notebooks `04` and `05`, serialized via `joblib` with version hashes.
+- Runs outside LLM context windows; models trained offline in CRISP-DM Notebooks `04` and `05`, serialized via `joblib` with version hashes.
 - **Axis 1 (`inclusion_model.joblib` - LightGBM Classifier):** Predicts formal financial access probability ($P_{\text{access}} \in [0, 1]$) trained on African & global microdata (`africa_inclusion_micro.csv` + causal country macro context), outputting top 5 SHAP feature attributions.
 - **Axis 2 (`efficiency_model.joblib` - XGBoost Model):** Predicts Resource-Efficiency & SDG 12 Potential ($S_{\text{green}} \in [0, 100]$) trained on corporate ESG/SDG 12 & financial health data (`corporate_esg_sdg12.csv`) fused with UNEP SDG 12.2.2 and Ember grid carbon intensity.
 - **Capital Allocation Quadrants:** Classifies every country and MSME into four MECE verified buckets (after quarantining incomplete/outlier records):
@@ -101,7 +101,7 @@ Every application executes through a deterministic `langgraph` `StateGraph` (`pa
 - Interactive sliders for banks and central banks: Target Region/Country (`Africa`, `Global`, or specific `iso3`), Concessional Credit Pool ($M USD), Green Rate Subsidy (0 to 450 bps), and Minimum SDG 12 Efficiency Threshold (50 to 85).
 - Deterministic formula engine computing projected MSMEs banked, capital shifted into *Underserved Green Alpha*, MWh/diesel displaced, tonnes of $\text{CO}_2\text{e}$ avoided (anchored in country Ember $g\text{CO}_2/\text{kWh}$), and material intensity reduction (anchored in UNEP SDG 12.2.2).
 
-### FR-08: Zero-Key Judge Replay Mode (`TRUDI` Pattern)
+### FR-08: Zero-Key Judge Replay Mode
 - Accessible directly from the landing page header with zero authentication and zero API keys required.
 - Pre-bundles **4 end-to-end deterministic replay traces** stored as signed JSON artifacts:
   1. *Lagos Cold-Chain Agro-Processor* - **APPROVED (`SAT`, +280 bps Green Discount)**
