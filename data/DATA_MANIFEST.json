@@ -1,0 +1,171 @@
+{
+  "schema_version": "1.0",
+  "author": "Gabriel Okundaye",
+  "generated_utc": "2026-11-28T22:29:17.129035+00:00",
+  "bronze": {
+    "schema_version": "1.0",
+    "generated_utc": "2026-11-28T22:28:56.112348+00:00",
+    "open_sources": [
+      {
+        "dataset_id": "unep_dmc_gdp",
+        "source_url": "https://ourworldindata.org/grapher/domestic-material-consumption-per-unit-of-gdp.csv?v=1&csvType=full&useColumnShortNames=true",
+        "local_path": "data/bronze/unep_dmc_per_gdp.csv",
+        "sample_path": "data/bronze/sample_unep_dmc_per_gdp.parquet",
+        "analytical_grain": "country_year",
+        "sha256": "c9bd9c4a2ad80b13747c7b37545c81e3c6ea06bdf0fa74f013d27cad55471175",
+        "sample_sha256": "dc0b55603847fcffb87682586de896c2e6f2a6d0c0fdf4ca82d862e74ffdda98",
+        "size_bytes": 140958,
+        "row_count": 5595,
+        "sample_row_count": 250,
+        "ingested_utc": "2026-11-28T22:28:49.646690+00:00",
+        "status": "FETCHED_LIVE"
+      },
+      {
+        "dataset_id": "unep_dmc_cap",
+        "source_url": "https://ourworldindata.org/grapher/domestic-material-consumption-per-capita.csv?v=1&csvType=full&useColumnShortNames=true",
+        "local_path": "data/bronze/unep_dmc_per_capita.csv",
+        "sample_path": "data/bronze/sample_unep_dmc_per_capita.parquet",
+        "analytical_grain": "country_year",
+        "sha256": "306ee66c5a4aed89bb1ee1c485649a4696cf9eb02b1e5c4938399f07d4a22261",
+        "sample_sha256": "4b8ca75615a3e83c2aece9ce009a4cd9cde4bc7bc11d453fe8821dd835737d81",
+        "size_bytes": 159376,
+        "row_count": 6167,
+        "sample_row_count": 250,
+        "ingested_utc": "2026-11-28T22:28:50.132909+00:00",
+        "status": "FETCHED_LIVE"
+      },
+      {
+        "dataset_id": "ember_ci",
+        "source_url": "https://ourworldindata.org/grapher/carbon-intensity-electricity.csv?v=1&csvType=full&useColumnShortNames=true",
+        "local_path": "data/bronze/ember_carbon_intensity.csv",
+        "sample_path": "data/bronze/sample_ember_carbon_intensity.parquet",
+        "analytical_grain": "country_year",
+        "sha256": "a52414c5bcb6777440540b225cbb6afdbd344e146604b1505080ad8dd78e62ec",
+        "sample_sha256": "bec54839b71cbfb05e101c9e799e77600f96978f6df09c98e7f23bb4f62e0012",
+        "size_bytes": 167734,
+        "row_count": 6332,
+        "sample_row_count": 250,
+        "ingested_utc": "2026-11-28T22:28:52.406167+00:00",
+        "status": "FETCHED_LIVE"
+      },
+      {
+        "dataset_id": "ember_yr",
+        "source_url": "https://raw.githubusercontent.com/owid/energy-data/master/owid-energy-data.csv",
+        "local_path": "data/bronze/ember_yearly_electricity.csv",
+        "sample_path": "data/bronze/sample_ember_yearly_electricity.parquet",
+        "analytical_grain": "country_year",
+        "sha256": "15904c70f3937e5be8c8bc3857ed75f36783f1a41b70284d2c6e417f7b897d9a",
+        "sample_sha256": "0a4c6e9c6fc0bbe910041f01311ab95823c09321ba9693c28f3c216a84049bd9",
+        "size_bytes": 1141987,
+        "row_count": 23377,
+        "sample_row_count": 250,
+        "ingested_utc": "2026-11-28T22:28:53.784158+00:00",
+        "status": "FETCHED_LIVE"
+      },
+      {
+        "dataset_id": "wb_macro_indicators",
+        "source_url": "https://api.worldbank.org/v2/country/all/indicator/FX.OWN.TOTL.ZS?format=json&per_page=20000&date=2014:2025&page=1",
+        "indicator_count": 9,
+        "local_path": "data/bronze/wb_macro_indicators.csv",
+        "sample_path": "data/bronze/sample_wb_macro_indicators.parquet",
+        "analytical_grain": "country_year",
+        "sha256": "990c53d9f7097d0ec5b887985fa1051185ab4f3cce3584e700170314822dc397",
+        "sample_sha256": "2efc6b1a47f5349c2f6d0bb81feda05a0b7bc67a4c1a5cec1c0f1f22eda09231",
+        "size_bytes": 2569310,
+        "row_count": 28188,
+        "sample_row_count": 250,
+        "ingested_utc": "2026-11-28T22:28:56.104898+00:00",
+        "status": "FETCHED_LIVE"
+      }
+    ],
+    "gated_dropins": [
+      {
+        "dataset_id": "corp_esg",
+        "expected_path": "data/bronze/corporate_esg_sdg12.csv",
+        "analytical_grain": "firm",
+        "purpose": "Kaggle Global Corporate ESG & Financial Dataset (50K+ firms) for Axis 2 XGBoost",
+        "status": "AWAITING_MANUAL_DROPIN",
+        "row_count": 0,
+        "sha256": null
+      },
+      {
+        "dataset_id": "esg_risk",
+        "expected_path": "data/bronze/esg_risk_monitoring.csv",
+        "analytical_grain": "firm",
+        "purpose": "Kaggle ESG Risk Monitoring Dataset calibration table",
+        "status": "AWAITING_MANUAL_DROPIN",
+        "row_count": 0,
+        "sha256": null
+      },
+      {
+        "dataset_id": "zindi_af",
+        "expected_path": "data/bronze/africa_inclusion_micro.csv",
+        "analytical_grain": "individual",
+        "purpose": "Zindi Financial Inclusion in Africa microdata for Axis 1 LightGBM",
+        "status": "AWAITING_MANUAL_DROPIN",
+        "row_count": 0,
+        "sha256": null
+      },
+      {
+        "dataset_id": "imf_gb",
+        "expected_path": "data/bronze/imf_green_bonds.csv",
+        "analytical_grain": "country_year",
+        "purpose": "IMF Green Bonds issuance depth (2006-2024)",
+        "status": "AWAITING_MANUAL_DROPIN",
+        "row_count": 0,
+        "sha256": null
+      },
+      {
+        "dataset_id": "imf_clim",
+        "expected_path": "data/bronze/imf_climate_indicators.csv",
+        "analytical_grain": "country_year",
+        "purpose": "IMF Climate Indicators dashboard (env. taxes, subsidies, loan carbon footprint)",
+        "status": "AWAITING_MANUAL_DROPIN",
+        "row_count": 0,
+        "sha256": null
+      }
+    ]
+  },
+  "artifacts": [
+    {
+      "path": "data/silver/macro_panel_silver.parquet",
+      "sha256": "bf8497d0af2d076b09cbc056f5991eac37da212282e5bd7a92d0a0487c5f3390",
+      "size_bytes": 162725
+    },
+    {
+      "path": "data/silver/macro_aggregates.parquet",
+      "sha256": "64e55d4ff66c241e9718e10264b6b2c148c250463dbebf5de525ebd01cbca6bd",
+      "size_bytes": 1543
+    },
+    {
+      "path": "data/silver/data_defect_catalog.parquet",
+      "sha256": "7c38c691950b77bd30f3e4fab56ccd2ccfed6abad073c7473bd7c0c78afbbb34",
+      "size_bytes": 5252
+    },
+    {
+      "path": "data/gold/macro_green_finance_panel.parquet",
+      "sha256": "30a720c3308c53d62a7936e7f979e1318a1fbe1444ab859c7bca53083c176fe4",
+      "size_bytes": 182554
+    },
+    {
+      "path": "data/gold/country_latest_quadrant.parquet",
+      "sha256": "518817d62cdcb95fd75801ff7e2c47dd452b1d1a609b3470a37caa2567b256e4",
+      "size_bytes": 34432
+    },
+    {
+      "path": "data/processed/country_latest_quadrant.json",
+      "sha256": "584a56cc8aaf0366af0e2b393885bd3e68a280fb5c8ae0b65571452bf62dfe70",
+      "size_bytes": 319483
+    },
+    {
+      "path": "data/gold/executive_metrics.json",
+      "sha256": "122f1277e97f810ce820192173bb44d7f4c81b2853afc7a9c627c8f950a65fdb",
+      "size_bytes": 7056
+    },
+    {
+      "path": "data/processed/data_quality_report.json",
+      "sha256": "7d8749b6f4407e4df8893008bf8fddcb9670ba592ab1b672b471457562948552",
+      "size_bytes": 11858
+    }
+  ]
+}

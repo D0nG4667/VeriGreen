@@ -1,0 +1,356 @@
+{
+  "generated_utc": "2026-11-28T22:29:17.129035+00:00",
+  "analytical_grain": "country_year (macro sovereign benchmarks; never metered firm emissions)",
+  "used_sample_fallback": false,
+  "panel_rows": 2796,
+  "panel_median_thresholds": {
+    "axis1_access": 50.9,
+    "axis2_efficiency": 56.09
+  },
+  "latest_sovereigns_total": 231,
+  "verified_sovereigns_count": 156,
+  "quarantined_sovereigns_count": 75,
+  "latest_median_thresholds": {
+    "axis1_access": 53.53,
+    "axis2_efficiency": 60.02
+  },
+  "quadrant_counts_global": {
+    "underserved_green_alpha": 37,
+    "green_leaders": 41,
+    "brown_incumbents": 37,
+    "structural_priority": 41
+  },
+  "quadrant_counts_africa": {
+    "underserved_green_alpha": 18,
+    "green_leaders": 0,
+    "brown_incumbents": 4,
+    "structural_priority": 25
+  },
+  "mece_conservation": {
+    "total_sovereigns": 231,
+    "sum_bucket_rows": 231,
+    "row_conservation_error": 0,
+    "total_population_covered": 8195057673.0,
+    "bucket_counts": {
+      "quarantined_incomplete_or_outlier": 75,
+      "eligible_underserved_green_alpha": 37,
+      "eligible_green_leaders": 41,
+      "eligible_brown_incumbents": 37,
+      "eligible_structural_priority": 41
+    }
+  },
+  "ranking_flip_check": {
+    "africa_top10_pre_quarantine": [
+      {
+        "iso3": "KEN",
+        "country_name": "Kenya",
+        "axis2_resource_efficiency_score": 87.96,
+        "has_complete_dual_axis_evidence": true
+      },
+      {
+        "iso3": "UGA",
+        "country_name": "Uganda",
+        "axis2_resource_efficiency_score": 86.53,
+        "has_complete_dual_axis_evidence": true
+      },
+      {
+        "iso3": "ETH",
+        "country_name": "Ethiopia",
+        "axis2_resource_efficiency_score": 84.89,
+        "has_complete_dual_axis_evidence": true
+      },
+      {
+        "iso3": "NAM",
+        "country_name": "Namibia",
+        "axis2_resource_efficiency_score": 84.26,
+        "has_complete_dual_axis_evidence": true
+      },
+      {
+        "iso3": "SLE",
+        "country_name": "Sierra Leone",
+        "axis2_resource_efficiency_score": 84.23,
+        "has_complete_dual_axis_evidence": true
+      },
+      {
+        "iso3": "SWZ",
+        "country_name": "Eswatini",
+        "axis2_resource_efficiency_score": 83.65,
+        "has_complete_dual_axis_evidence": true
+      },
+      {
+        "iso3": "AGO",
+        "country_name": "Angola",
+        "axis2_resource_efficiency_score": 78.52,
+        "has_complete_dual_axis_evidence": true
+      },
+      {
+        "iso3": "COD",
+        "country_name": "Congo, Dem. Rep.",
+        "axis2_resource_efficiency_score": 78.1,
+        "has_complete_dual_axis_evidence": true
+      },
+      {
+        "iso3": "CMR",
+        "country_name": "Cameroon",
+        "axis2_resource_efficiency_score": 74.5,
+        "has_complete_dual_axis_evidence": true
+      },
+      {
+        "iso3": "MOZ",
+        "country_name": "Mozambique",
+        "axis2_resource_efficiency_score": 74.38,
+        "has_complete_dual_axis_evidence": true
+      }
+    ],
+    "africa_top10_post_quarantine": [
+      {
+        "iso3": "KEN",
+        "country_name": "Kenya",
+        "axis2_resource_efficiency_score": 87.96,
+        "quadrant_id": "underserved_green_alpha"
+      },
+      {
+        "iso3": "UGA",
+        "country_name": "Uganda",
+        "axis2_resource_efficiency_score": 86.53,
+        "quadrant_id": "underserved_green_alpha"
+      },
+      {
+        "iso3": "ETH",
+        "country_name": "Ethiopia",
+        "axis2_resource_efficiency_score": 84.89,
+        "quadrant_id": "underserved_green_alpha"
+      },
+      {
+        "iso3": "NAM",
+        "country_name": "Namibia",
+        "axis2_resource_efficiency_score": 84.26,
+        "quadrant_id": "underserved_green_alpha"
+      },
+      {
+        "iso3": "SLE",
+        "country_name": "Sierra Leone",
+        "axis2_resource_efficiency_score": 84.23,
+        "quadrant_id": "underserved_green_alpha"
+      },
+      {
+        "iso3": "SWZ",
+        "country_name": "Eswatini",
+        "axis2_resource_efficiency_score": 83.65,
+        "quadrant_id": "underserved_green_alpha"
+      },
+      {
+        "iso3": "AGO",
+        "country_name": "Angola",
+        "axis2_resource_efficiency_score": 78.52,
+        "quadrant_id": "underserved_green_alpha"
+      },
+      {
+        "iso3": "COD",
+        "country_name": "Congo, Dem. Rep.",
+        "axis2_resource_efficiency_score": 78.1,
+        "quadrant_id": "underserved_green_alpha"
+      },
+      {
+        "iso3": "CMR",
+        "country_name": "Cameroon",
+        "axis2_resource_efficiency_score": 74.5,
+        "quadrant_id": "underserved_green_alpha"
+      },
+      {
+        "iso3": "MOZ",
+        "country_name": "Mozambique",
+        "axis2_resource_efficiency_score": 74.38,
+        "quadrant_id": "underserved_green_alpha"
+      }
+    ],
+    "ranking_flipped": false,
+    "dropped_incomplete_from_top10": []
+  },
+  "findex_alignment_breakdown": {
+    "unmapped": 976,
+    "exact_year": 562,
+    "asof_backward_carry": 1258
+  },
+  "silver_defects_summary": [
+    {
+      "table": "unep_dmc_per_gdp",
+      "field": "iso3",
+      "defect_type": "AGGREGATE_OR_UNMAPPED_CODE",
+      "severity": "MEDIUM",
+      "affected_rows": 425,
+      "total_rows": 5595,
+      "silver_remediation": "Isolated into macro_aggregates.parquet",
+      "upstream_prevention": "Filter OWID_*/WB regional codes prior to sovereign ingestion",
+      "defect_rate_pct": 7.6
+    },
+    {
+      "table": "unep_dmc_per_gdp",
+      "field": "ext_unep_dmc_per_gdp",
+      "defect_type": "OUT_OF_PHYSICAL_BOUNDS",
+      "severity": "HIGH",
+      "affected_rows": 184,
+      "total_rows": 5170,
+      "silver_remediation": "Nulled violating values prior to causal join_asof",
+      "upstream_prevention": "Enforce physical bounds validator at Bronze export",
+      "defect_rate_pct": 3.56
+    },
+    {
+      "table": "unep_dmc_per_gdp",
+      "field": "ext_unep_dmc_per_gdp",
+      "defect_type": "MISSING_METRIC_VALUE",
+      "severity": "LOW",
+      "affected_rows": 0,
+      "total_rows": 5170,
+      "silver_remediation": "Preserved as null in source_baseline track",
+      "upstream_prevention": "Report missingness coverage per year transparently",
+      "defect_rate_pct": 0.0
+    },
+    {
+      "table": "unep_dmc_per_capita",
+      "field": "iso3",
+      "defect_type": "AGGREGATE_OR_UNMAPPED_CODE",
+      "severity": "MEDIUM",
+      "affected_rows": 425,
+      "total_rows": 6167,
+      "silver_remediation": "Isolated into macro_aggregates.parquet",
+      "upstream_prevention": "Filter OWID_*/WB regional codes prior to sovereign ingestion",
+      "defect_rate_pct": 6.89
+    },
+    {
+      "table": "unep_dmc_per_capita",
+      "field": "ext_unep_dmc_per_capita",
+      "defect_type": "OUT_OF_PHYSICAL_BOUNDS",
+      "severity": "HIGH",
+      "affected_rows": 348,
+      "total_rows": 5742,
+      "silver_remediation": "Nulled violating values prior to causal join_asof",
+      "upstream_prevention": "Enforce physical bounds validator at Bronze export",
+      "defect_rate_pct": 6.06
+    },
+    {
+      "table": "unep_dmc_per_capita",
+      "field": "ext_unep_dmc_per_capita",
+      "defect_type": "MISSING_METRIC_VALUE",
+      "severity": "LOW",
+      "affected_rows": 0,
+      "total_rows": 5742,
+      "silver_remediation": "Preserved as null in source_baseline track",
+      "upstream_prevention": "Report missingness coverage per year transparently",
+      "defect_rate_pct": 0.0
+    },
+    {
+      "table": "ember_carbon_intensity",
+      "field": "iso3",
+      "defect_type": "AGGREGATE_OR_UNMAPPED_CODE",
+      "severity": "MEDIUM",
+      "affected_rows": 641,
+      "total_rows": 6332,
+      "silver_remediation": "Isolated into macro_aggregates.parquet",
+      "upstream_prevention": "Filter OWID_*/WB regional codes prior to sovereign ingestion",
+      "defect_rate_pct": 10.12
+    },
+    {
+      "table": "ember_carbon_intensity",
+      "field": "ext_ember_gco2_per_kwh",
+      "defect_type": "OUT_OF_PHYSICAL_BOUNDS",
+      "severity": "HIGH",
+      "affected_rows": 0,
+      "total_rows": 5691,
+      "silver_remediation": "Nulled violating values prior to causal join_asof",
+      "upstream_prevention": "Enforce physical bounds validator at Bronze export",
+      "defect_rate_pct": 0.0
+    },
+    {
+      "table": "ember_carbon_intensity",
+      "field": "ext_ember_gco2_per_kwh",
+      "defect_type": "MISSING_METRIC_VALUE",
+      "severity": "LOW",
+      "affected_rows": 0,
+      "total_rows": 5691,
+      "silver_remediation": "Preserved as null in source_baseline track",
+      "upstream_prevention": "Report missingness coverage per year transparently",
+      "defect_rate_pct": 0.0
+    },
+    {
+      "table": "ember_yearly_electricity",
+      "field": "iso3",
+      "defect_type": "AGGREGATE_OR_UNMAPPED_CODE",
+      "severity": "MEDIUM",
+      "affected_rows": 6112,
+      "total_rows": 23377,
+      "silver_remediation": "Isolated into macro_aggregates.parquet",
+      "upstream_prevention": "Filter continent/world aggregates before sovereign merge",
+      "defect_rate_pct": 26.15
+    },
+    {
+      "table": "wb_macro_indicators",
+      "field": "iso3",
+      "defect_type": "AGGREGATE_OR_UNMAPPED_CODE",
+      "severity": "MEDIUM",
+      "affected_rows": 4644,
+      "total_rows": 28188,
+      "silver_remediation": "Isolated into macro_aggregates.parquet",
+      "upstream_prevention": "Exclude World Bank regional aggregates from sovereign tables",
+      "defect_rate_pct": 16.48
+    },
+    {
+      "table": "macro_panel_silver",
+      "field": "findex_account_pct",
+      "defect_type": "TRIENNIAL_SURVEY_GAP",
+      "severity": "LOW",
+      "affected_rows": 1258,
+      "total_rows": 2796,
+      "silver_remediation": "Causal backward join_asof plus explicit source_baseline column",
+      "upstream_prevention": "Tag Findex survey wave years explicitly",
+      "defect_rate_pct": 44.99
+    }
+  ],
+  "gated_dropin_status": [
+    {
+      "dataset_id": "corp_esg",
+      "expected_path": "data/bronze/corporate_esg_sdg12.csv",
+      "analytical_grain": "firm",
+      "purpose": "Kaggle Global Corporate ESG & Financial Dataset (50K+ firms) for Axis 2 XGBoost",
+      "status": "AWAITING_MANUAL_DROPIN",
+      "row_count": 0,
+      "sha256": null
+    },
+    {
+      "dataset_id": "esg_risk",
+      "expected_path": "data/bronze/esg_risk_monitoring.csv",
+      "analytical_grain": "firm",
+      "purpose": "Kaggle ESG Risk Monitoring Dataset calibration table",
+      "status": "AWAITING_MANUAL_DROPIN",
+      "row_count": 0,
+      "sha256": null
+    },
+    {
+      "dataset_id": "zindi_af",
+      "expected_path": "data/bronze/africa_inclusion_micro.csv",
+      "analytical_grain": "individual",
+      "purpose": "Zindi Financial Inclusion in Africa microdata for Axis 1 LightGBM",
+      "status": "AWAITING_MANUAL_DROPIN",
+      "row_count": 0,
+      "sha256": null
+    },
+    {
+      "dataset_id": "imf_gb",
+      "expected_path": "data/bronze/imf_green_bonds.csv",
+      "analytical_grain": "country_year",
+      "purpose": "IMF Green Bonds issuance depth (2006-2024)",
+      "status": "AWAITING_MANUAL_DROPIN",
+      "row_count": 0,
+      "sha256": null
+    },
+    {
+      "dataset_id": "imf_clim",
+      "expected_path": "data/bronze/imf_climate_indicators.csv",
+      "analytical_grain": "country_year",
+      "purpose": "IMF Climate Indicators dashboard (env. taxes, subsidies, loan carbon footprint)",
+      "status": "AWAITING_MANUAL_DROPIN",
+      "row_count": 0,
+      "sha256": null
+    }
+  ]
+}
