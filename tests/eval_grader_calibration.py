@@ -1,4 +1,4 @@
-"""Grader Calibration Suite (FindEvil Winner Pattern).
+"""Grader Calibration Suite.
 
 Proves that VeriGreen's LangSmith evaluators catch deliberately broken,
 hallucinated, unverified, or PII-leaking outputs instead of rubber-stamping.

@@ -76,7 +76,7 @@ OFFICE_SUFFIXES = frozenset({".xlsx", ".pptx"})
 
 HEX_OR_RGB_RE = re.compile(r"#[0-9A-Fa-f]{6}\b|RGBColor\(0x")
 
-# Executive prose guardrails learned from hackathon review feedback
+# Executive prose and repository-originality guardrails
 CLICHE_PHRASES = (
     "balance sheet crisis",
     "gaap revenue",
@@ -98,6 +98,15 @@ CLICHE_PHRASES = (
     "bq4",
     "bq5",
     "bq6",
+)
+
+EXTERNAL_HACKATHON_PHRASES = (
+    "hackathon winner",
+    "hackathon winners",
+    "winner-parity",
+    "previous hackathon",
+    "other hackathon",
+    "derived from top hackathon",
 )
 
 PROSE_TARGET_SUFFIXES = frozenset({".md", ".html", ".ipynb"})
@@ -248,12 +257,51 @@ def _check_deliverable_metadata(root: Path, author: str) -> list[str]:
     return hits
 
 
+def _check_external_hackathon_references(root: Path) -> list[str]:
+    """Fail if any tracked file or Office artifact references other hackathons or winners."""
+    hits: list[str] = []
+    candidates: list[Path] = []
+    for rel_file in ROOT_DOC_CANDIDATES:
+        candidate = root / rel_file
+        if candidate.is_file():
+            candidates.append(candidate)
+
+    for rel_dir in (*TEXT_SCAN_DIRS, "tests"):
+        base = root / rel_dir
+        if not base.exists():
+            continue
+        for p in base.rglob("*"):
+            if _should_skip(p) or not p.is_file() or p.name == "audit_deliverables.py":
+                continue
+            suffix = p.suffix.lower()
+            if suffix in TEXT_SUFFIXES:
+                candidates.append(p)
+            elif suffix in OFFICE_SUFFIXES:
+                with zipfile.ZipFile(p, "r") as zf:
+                    joined = "\n".join(
+                        zf.read(m).decode("utf-8", errors="ignore")
+                        for m in zf.namelist()
+                        if m.endswith(".xml")
+                    ).lower()
+                for phrase in EXTERNAL_HACKATHON_PHRASES:
+                    if phrase in joined:
+                        hits.append(f"External hackathon ref '{phrase}' in {p.relative_to(root)}")
+
+    for p in candidates:
+        text_low = p.read_text(encoding="utf-8", errors="ignore").lower()
+        for phrase in EXTERNAL_HACKATHON_PHRASES:
+            if phrase in text_low:
+                hits.append(f"External hackathon ref '{phrase}' in {p.relative_to(root)}")
+    return hits
+
+
 def run_audit(root: Path, author: str = EXPECTED_AUTHOR) -> list[str]:
     """Execute all VeriGreen hygiene checks and return a list of violation messages."""
     violations: list[str] = []
     violations.extend(_check_em_dashes(root))
     violations.extend(_check_palette_centralization(root))
     violations.extend(_check_executive_prose(root))
+    violations.extend(_check_external_hackathon_references(root))
     violations.extend(_check_deliverable_metadata(root, author))
     return violations
 
@@ -273,7 +321,7 @@ def main() -> int:
             print(f"  - {item}")
         return 1
     print(
-        "AUDIT PASSED: 0 em-dashes, 0 hardcoded hex leaks, 0 flagged cliches, verified author metadata."
+        "AUDIT PASSED: 0 em-dashes, 0 hardcoded hex leaks, 0 flagged cliches, 0 external hackathon refs, verified author metadata."
     )
     return 0
 
