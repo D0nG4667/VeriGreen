@@ -1,0 +1,216 @@
+{
+  "schema_version": "1.0",
+  "author": "Gabriel Okundaye",
+  "generated_utc": "2026-11-28T22:29:17.129035+00:00",
+  "headline_kpis": {
+    "verified_sovereigns_count": 156,
+    "quarantined_sovereigns_count": 75,
+    "underserved_green_alpha_global_count": 37,
+    "underserved_green_alpha_africa_count": 18,
+    "africa_verified_count": 47,
+    "mean_africa_ember_gco2_per_kwh": 391.01,
+    "mean_africa_findex_account_pct": 48.93
+  },
+  "quadrant_counts_global": {
+    "underserved_green_alpha": 37,
+    "green_leaders": 41,
+    "brown_incumbents": 37,
+    "structural_priority": 41
+  },
+  "quadrant_counts_africa": {
+    "underserved_green_alpha": 18,
+    "green_leaders": 0,
+    "brown_incumbents": 4,
+    "structural_priority": 25
+  },
+  "forensic_meta": {
+    "mece_conservation": {
+      "total_sovereigns": 231,
+      "sum_bucket_rows": 231,
+      "row_conservation_error": 0,
+      "total_population_covered": 8195057673.0,
+      "bucket_counts": {
+        "quarantined_incomplete_or_outlier": 75,
+        "eligible_underserved_green_alpha": 37,
+        "eligible_green_leaders": 41,
+        "eligible_brown_incumbents": 37,
+        "eligible_structural_priority": 41
+      }
+    },
+    "ranking_flip_check": {
+      "africa_top10_pre_quarantine": [
+        {
+          "iso3": "KEN",
+          "country_name": "Kenya",
+          "axis2_resource_efficiency_score": 87.96,
+          "has_complete_dual_axis_evidence": true
+        },
+        {
+          "iso3": "UGA",
+          "country_name": "Uganda",
+          "axis2_resource_efficiency_score": 86.53,
+          "has_complete_dual_axis_evidence": true
+        },
+        {
+          "iso3": "ETH",
+          "country_name": "Ethiopia",
+          "axis2_resource_efficiency_score": 84.89,
+          "has_complete_dual_axis_evidence": true
+        },
+        {
+          "iso3": "NAM",
+          "country_name": "Namibia",
+          "axis2_resource_efficiency_score": 84.26,
+          "has_complete_dual_axis_evidence": true
+        },
+        {
+          "iso3": "SLE",
+          "country_name": "Sierra Leone",
+          "axis2_resource_efficiency_score": 84.23,
+          "has_complete_dual_axis_evidence": true
+        },
+        {
+          "iso3": "SWZ",
+          "country_name": "Eswatini",
+          "axis2_resource_efficiency_score": 83.65,
+          "has_complete_dual_axis_evidence": true
+        },
+        {
+          "iso3": "AGO",
+          "country_name": "Angola",
+          "axis2_resource_efficiency_score": 78.52,
+          "has_complete_dual_axis_evidence": true
+        },
+        {
+          "iso3": "COD",
+          "country_name": "Congo, Dem. Rep.",
+          "axis2_resource_efficiency_score": 78.1,
+          "has_complete_dual_axis_evidence": true
+        },
+        {
+          "iso3": "CMR",
+          "country_name": "Cameroon",
+          "axis2_resource_efficiency_score": 74.5,
+          "has_complete_dual_axis_evidence": true
+        },
+        {
+          "iso3": "MOZ",
+          "country_name": "Mozambique",
+          "axis2_resource_efficiency_score": 74.38,
+          "has_complete_dual_axis_evidence": true
+        }
+      ],
+      "africa_top10_post_quarantine": [
+        {
+          "iso3": "KEN",
+          "country_name": "Kenya",
+          "axis2_resource_efficiency_score": 87.96,
+          "quadrant_id": "underserved_green_alpha"
+        },
+        {
+          "iso3": "UGA",
+          "country_name": "Uganda",
+          "axis2_resource_efficiency_score": 86.53,
+          "quadrant_id": "underserved_green_alpha"
+        },
+        {
+          "iso3": "ETH",
+          "country_name": "Ethiopia",
+          "axis2_resource_efficiency_score": 84.89,
+          "quadrant_id": "underserved_green_alpha"
+        },
+        {
+          "iso3": "NAM",
+          "country_name": "Namibia",
+          "axis2_resource_efficiency_score": 84.26,
+          "quadrant_id": "underserved_green_alpha"
+        },
+        {
+          "iso3": "SLE",
+          "country_name": "Sierra Leone",
+          "axis2_resource_efficiency_score": 84.23,
+          "quadrant_id": "underserved_green_alpha"
+        },
+        {
+          "iso3": "SWZ",
+          "country_name": "Eswatini",
+          "axis2_resource_efficiency_score": 83.65,
+          "quadrant_id": "underserved_green_alpha"
+        },
+        {
+          "iso3": "AGO",
+          "country_name": "Angola",
+          "axis2_resource_efficiency_score": 78.52,
+          "quadrant_id": "underserved_green_alpha"
+        },
+        {
+          "iso3": "COD",
+          "country_name": "Congo, Dem. Rep.",
+          "axis2_resource_efficiency_score": 78.1,
+          "quadrant_id": "underserved_green_alpha"
+        },
+        {
+          "iso3": "CMR",
+          "country_name": "Cameroon",
+          "axis2_resource_efficiency_score": 74.5,
+          "quadrant_id": "underserved_green_alpha"
+        },
+        {
+          "iso3": "MOZ",
+          "country_name": "Mozambique",
+          "axis2_resource_efficiency_score": 74.38,
+          "quadrant_id": "underserved_green_alpha"
+        }
+      ],
+      "ranking_flipped": false,
+      "dropped_incomplete_from_top10": []
+    },
+    "gated_dropin_status": [
+      {
+        "dataset_id": "corp_esg",
+        "expected_path": "data/bronze/corporate_esg_sdg12.csv",
+        "analytical_grain": "firm",
+        "purpose": "Kaggle Global Corporate ESG & Financial Dataset (50K+ firms) for Axis 2 XGBoost",
+        "status": "AWAITING_MANUAL_DROPIN",
+        "row_count": 0,
+        "sha256": null
+      },
+      {
+        "dataset_id": "esg_risk",
+        "expected_path": "data/bronze/esg_risk_monitoring.csv",
+        "analytical_grain": "firm",
+        "purpose": "Kaggle ESG Risk Monitoring Dataset calibration table",
+        "status": "AWAITING_MANUAL_DROPIN",
+        "row_count": 0,
+        "sha256": null
+      },
+      {
+        "dataset_id": "zindi_af",
+        "expected_path": "data/bronze/africa_inclusion_micro.csv",
+        "analytical_grain": "individual",
+        "purpose": "Zindi Financial Inclusion in Africa microdata for Axis 1 LightGBM",
+        "status": "AWAITING_MANUAL_DROPIN",
+        "row_count": 0,
+        "sha256": null
+      },
+      {
+        "dataset_id": "imf_gb",
+        "expected_path": "data/bronze/imf_green_bonds.csv",
+        "analytical_grain": "country_year",
+        "purpose": "IMF Green Bonds issuance depth (2006-2024)",
+        "status": "AWAITING_MANUAL_DROPIN",
+        "row_count": 0,
+        "sha256": null
+      },
+      {
+        "dataset_id": "imf_clim",
+        "expected_path": "data/bronze/imf_climate_indicators.csv",
+        "analytical_grain": "country_year",
+        "purpose": "IMF Climate Indicators dashboard (env. taxes, subsidies, loan carbon footprint)",
+        "status": "AWAITING_MANUAL_DROPIN",
+        "row_count": 0,
+        "sha256": null
+      }
+    ]
+  }
+}
