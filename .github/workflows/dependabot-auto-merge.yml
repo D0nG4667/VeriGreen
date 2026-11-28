@@ -1,0 +1,52 @@
+name: Dependabot Auto-Merge
+
+on:
+  pull_request_target:
+
+permissions:
+  pull-requests: write
+  contents: write
+
+jobs:
+  auto-merge:
+    name: Auto-Merge Safe Patch & Minor Updates
+    if: github.actor == 'dependabot[bot]' && vars.ENABLE_DEPENDABOT_AUTO_MERGE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@v2
+      - name: Enable squash auto-merge for non-critical patch/minor updates
+        if: >-
+          (steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+           steps.metadata.outputs.update-type == 'version-update:semver-minor') &&
+          steps.metadata.outputs.dependency-group != 'agentic-langgraph' &&
+          steps.metadata.outputs.dependency-group != 'api-db-formal' &&
+          steps.metadata.outputs.dependency-group != 'next-react-ui'
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPENDENCY_NAMES: ${{ steps.metadata.outputs.dependency-names }}
+        run: |
+          python3 -c '
+          import os, sys
+          names = [s.strip().lower() for s in os.environ.get("DEPENDENCY_NAMES", "").split(",") if s.strip()]
+          critical_exact = {
+              "z3-solver", "fastapi", "pydantic", "sqlalchemy", "polars",
+              "next", "react", "react-dom", "typescript", "zod", "tailwindcss",
+          }
+          critical_prefixes = ("langchain", "langgraph", "langsmith", "psycopg", "@tailwindcss/")
+          blocked = any(n in critical_exact or n.startswith(critical_prefixes) for n in names)
+          if blocked:
+              print("Skipping auto-merge for critical package(s):", ", ".join(names))
+              sys.exit(2)
+          ' || {
+            code=$?
+            if [ "$code" -eq 2 ]; then
+              exit 0
+            fi
+            exit "$code"
+          }
+          gh pr review --approve "$PR_URL"
+          gh pr merge --auto --squash "$PR_URL"

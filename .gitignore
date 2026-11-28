@@ -1,0 +1,50 @@
+# Python / uv environments
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Node / Next.js
+node_modules/
+.next/
+apps/web/out/
+playwright-report/
+test-results/
+
+# Secrets (never commit local env files)
+.env
+.env.*
+!.env.example
+
+# Raw multi-MB data & compiled artifacts (track _manifest.json, 250-row samples, and gold JSONs)
+data/bronze/*.csv
+data/bronze/*.xlsx
+data/bronze/*.json
+!data/bronze/_manifest.json
+data/silver/*.parquet
+data/gold/*.parquet
+data/processed/*.parquet
+data/processed/*.joblib
+
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+.ipynb_checkpoints/
+.vscode/
+.idea/
+~$*.xlsx
+~$*.pptx
+
+# Local challenge scratch inputs & graphify working caches
+scratch/
+.graphify_cache/
+graphify-out/

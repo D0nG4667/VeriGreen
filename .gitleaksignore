@@ -1,0 +1,4 @@
+# VeriGreen Gitleaks False-Positive Allowlist
+# Only add a fingerprint here after manual review confirms a non-secret constant
+# (e.g., deterministic SHA-256 test fixture or non-credential UI storage key),
+# with an explicit rationale comment above the fingerprint line.

@@ -1,0 +1,158 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan:
+    name: Secret Scan (Gitleaks & Env Guard)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run Deterministic Staged & Tracked Secret Guard
+        run: python scripts/check_staged_secrets.py --all
+
+  pr-title-lint:
+    name: PR Title Lint (Conventional Commits)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate PR Title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: python scripts/check_commit_msg.py --text "$PR_TITLE"
+
+  python-static-hygiene:
+    name: Python Static Check & Deliverable Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Run Deliverable & Em-Dash Hygiene Audit
+        run: python scripts/audit_deliverables.py
+      - name: Sync uv Workspace & Run Ruff + Strict Mypy
+        if: hashFiles('pyproject.toml') != ''
+        run: |
+          uv sync --frozen
+          uv run ruff check .
+          uv run ruff format --check .
+          if [ -d "packages/verigreen-domain/src" ]; then
+            uv run mypy --strict packages/verigreen-domain/src
+          fi
+      - name: Validate Docker Compose v2 Topology
+        if: hashFiles('compose.yaml') != ''
+        run: docker compose config --quiet
+
+  python-tests-calibration:
+    name: Grader Calibration & Python Test Suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Run Calibration Gate & Test Suite
+        if: hashFiles('pyproject.toml') != ''
+        run: |
+          uv sync --frozen
+          if [ -f "tests/eval_grader_calibration.py" ]; then
+            uv run pytest tests/eval_grader_calibration.py -v
+          fi
+          uv run pytest -v
+      - name: Skip Notice (Pre-Scaffold)
+        if: hashFiles('pyproject.toml') == ''
+        run: echo "pyproject.toml not scaffolded yet; skipping pytest until Phase 0."
+
+  web-check-build:
+    name: Next.js 16 Static Check & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        if: hashFiles('apps/web/package.json') != ''
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+          cache-dependency-path: 'apps/web/pnpm-lock.yaml'
+      - name: Install, Lint, Typecheck & Build Web App
+        if: hashFiles('apps/web/package.json') != ''
+        run: |
+          pnpm --dir apps/web install --frozen-lockfile
+          pnpm --dir apps/web biome check .
+          pnpm --dir apps/web tsc --noEmit
+          pnpm --dir apps/web build
+      - name: Skip Notice (Pre-Scaffold)
+        if: hashFiles('apps/web/package.json') == ''
+        run: echo "apps/web/package.json not scaffolded yet; skipping web build until Phase 0."
+
+  ci-gate:
+    name: CI Gate
+    if: always()
+    needs:
+      - secret-scan
+      - pr-title-lint
+      - python-static-hygiene
+      - python-tests-calibration
+      - web-check-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Evaluate Required Jobs
+        run: |
+          if [ "${{ needs.secret-scan.result }}" != "success" ] || \
+             [ "${{ needs.python-static-hygiene.result }}" != "success" ] || \
+             [ "${{ needs.python-tests-calibration.result }}" != "success" ] || \
+             [ "${{ needs.web-check-build.result }}" != "success" ] || \
+             { [ "${{ needs.pr-title-lint.result }}" != "success" ] && [ "${{ needs.pr-title-lint.result }}" != "skipped" ]; }; then
+            echo "One or more required CI jobs failed:"
+            echo "  secret-scan: ${{ needs.secret-scan.result }}"
+            echo "  pr-title-lint: ${{ needs.pr-title-lint.result }}"
+            echo "  python-static-hygiene: ${{ needs.python-static-hygiene.result }}"
+            echo "  python-tests-calibration: ${{ needs.python-tests-calibration.result }}"
+            echo "  web-check-build: ${{ needs.web-check-build.result }}"
+            exit 1
+          fi
+          echo "All required VeriGreen CI checks passed."

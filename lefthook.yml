@@ -1,0 +1,29 @@
+pre-commit:
+  parallel: true
+  jobs:
+    - name: ruff-check
+      glob: '*.py'
+      run: uv run ruff check --fix {staged_files}
+      stage_fixed: true
+
+    - name: biome-check
+      glob: 'apps/web/**/*.{ts,tsx,js,jsx,mjs,json,css}'
+      run: pnpm --dir apps/web exec biome check --write {staged_files}
+      stage_fixed: true
+
+    - name: staged-secret-guard
+      run: python scripts/check_staged_secrets.py
+
+    - name: deliverables-hygiene
+      run: python scripts/audit_deliverables.py
+
+commit-msg:
+  jobs:
+    - name: conventional-commits
+      run: python scripts/check_commit_msg.py {1}
+
+pre-push:
+  parallel: false
+  jobs:
+    - name: tbd-pre-push-gate
+      run: python scripts/pre_push_gate.py
