@@ -17,6 +17,10 @@ pre-commit:
     - name: deliverables-hygiene
       run: python scripts/audit_deliverables.py
 
+    - name: markdown-lint
+      glob: '*.md'
+      run: pnpm exec markdownlint-cli2 --no-globs {staged_files}
+
 commit-msg:
   jobs:
     - name: conventional-commits

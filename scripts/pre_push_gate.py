@@ -79,6 +79,9 @@ def main() -> int:
                 )
             )
 
+    if (root / ".markdownlint-cli2.jsonc").is_file() and shutil.which("pnpm"):
+        steps.append(("Markdown Lint", ["pnpm", "run", "md:lint"]))
+
     if (root / "apps" / "web" / "package.json").is_file() and shutil.which("pnpm"):
         steps.append(("Web Typecheck", ["pnpm", "--dir", "apps/web", "tsc", "--noEmit"]))
 

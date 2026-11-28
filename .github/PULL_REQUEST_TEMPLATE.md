@@ -1,3 +1,4 @@
+<!-- markdownlint-disable-file MD041 -->
 ## Summary
 
 <!-- Describe what changed, why it is needed, and the Phase or ADR reference. -->
@@ -45,6 +46,7 @@ uv run pytest -v
 pnpm --dir apps/web biome check .
 pnpm --dir apps/web tsc --noEmit
 pnpm --dir apps/web build
+pnpm run md:lint
 ```
 
 - [ ] `python scripts/check_staged_secrets.py --all` passed
@@ -52,3 +54,4 @@ pnpm --dir apps/web build
 - [ ] `uv run ruff check .` and `uv run mypy --strict packages/verigreen-domain/src` passed
 - [ ] `uv run pytest tests/eval_grader_calibration.py -v` (8/8) and `uv run pytest -v` passed
 - [ ] `apps/web` Biome, TypeScript, and build checks passed
+- [ ] `pnpm run md:lint` passed (`0` Markdown violations)
