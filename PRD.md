@@ -11,16 +11,21 @@
 ## 1. Executive Summary & Mission
 
 ### 1.1 Vision
+
 Create a globally scalable, mathematically verifiable financial inclusion and green-underwriting operating system that turns verified resource efficiency into affordable working capital for everyday citizens and small businesses, while giving banks, corporations, and governments cryptographic proof against greenwashing.
 
 ### 1.2 The Core Problem (Track 2 & SDG 12)
+
 Across Africa and emerging markets globally, access to formal finance and environmental sustainability fail in tandem:
+
 - **The Financial Exclusion Gap:** According to the World Bank Global Findex 2025, while global account ownership reached 79%, formal saving sits at just 40% in low- and middle-income countries (LMICs), and 1 in 4 LMIC adults experienced an income shock from a natural disaster. The IFC MSME Finance Gap (2026 benchmarks) documents a **$4 trillion** MSME credit gap across emerging markets (**$1.1 trillion** in LMICs).
 - **The Resource-Blind Lending Trap:** Financial institutions allocate trillions in capital without measuring operational energy waste, material intensity (UN SDG 12.2.2), or carbon footprint per dollar financed. Thin-file but highly resource-efficient small businesses are rejected for lacking traditional collateral, while resource-wasteful incumbents continue receiving cheap capital.
 - **The Greenwashing & Trust Deficit:** Voluntary sustainability-linked lending collapses under fabricated electricity bills, recycled receipt photos, inconsistent ESG definitions, and LLM hallucinations during automated underwriting.
 
 ### 1.3 The VeriGreen Solution
+
 **VeriGreen** bridges inclusive finance and SDG 12 through a **Quad-Stakeholder Flywheel** built on six core architectural pillars:
+
 1. **Dual-Axis Classical ML + SHAP (Off-Context Inference):** Off-context `LightGBM` (Axis 1: Financial Access & Qualification Probability, $P_{\text{access}}$) and `XGBoost` (Axis 2: Resource Efficiency & SDG 12 Potential, $S_{\text{green}}$) surface **"Underserved Green Alpha"**: creditworthy, resource-efficient borrowers currently locked out of formal finance.
 2. **Five-Phase LangGraph Pipeline with Adversarial Skeptic:** Structured multimodal extraction (`LangChain`) paired with an independent Skeptic node (`SKEPTIC_MODEL` isolated from `INVESTIGATOR_MODEL`) that runs deterministic forensic rules (`SK_ARITH`, `SK_TARIFF`, `SK_REPLAY`, `SK_PHYSICAL`, `SK_TEMPORAL`, `SK_CLAIM_VS_ESG`) and `pgvector` duplicate detection before trusting vision outputs.
 3. **Formal SMT Policy Gate:** A `z3-solver` theorem prover (`packages/verigreen-domain/src/verigreen_domain/policy/z3_gate.py`) mathematically verifies debt-service caps and SDG 12 resource covenants identically at loan origination and post-hoc audit (`SAT` with rate discount or `UNSAT` with exact violated covenant core).
@@ -44,6 +49,7 @@ Across Africa and emerging markets globally, access to formal finance and enviro
 ## 3. Functional Requirements
 
 ### FR-01: Zero-Login Split-Screen Dual Surface (`apps/web/` - Next.js 16)
+
 - **Left Surface (35% desktop / full mobile: Citizen & MSME Edge):**
   - Proof-first document upload (electricity bill, diesel/fuel receipt, supplier invoice, or pre-loaded sample bills) plus one-tap Voice Query button (Web Speech API with audio upload fallback).
   - Returns a single glanceable status banner, e.g., *"Verified Clean-Energy Shift | Green Score 78/100 | Eligible for $1,200 Working Capital (-230 bps APR)"*.
@@ -54,7 +60,39 @@ Across Africa and emerging markets globally, access to formal finance and enviro
   - Houses four navigation views: **4-Quadrant Capital Map**, **Live Underwriting & Trace Lineage**, **What-If Policy Simulator**, and **Ask the Certified Ledger (Auto Ontology)**.
 
 ### FR-02: Five-Phase LangGraph Underwriting Pipeline
+
+```mermaid
+---
+config:
+  layout: elk
+---
+flowchart LR
+  START_NODE(["START"]) --> PLAN["1. plan_node (ISO-3 + Sector + Artifact Plan)"]@{ shape: rounded }
+  PLAN --> EXEC["2. execute_node (INVESTIGATOR_MODEL OCR + Off-Context ML/SHAP)"]@{ shape: procs }
+  EXEC --> ANALYZE["3. analyze_node (Auto Ontology MCP Baselines + YAML Memo)"]@{ shape: procs }
+  ANALYZE --> SKEPTIC["4. skeptic_challenge_node (SKEPTIC_MODEL + SK_* + pgvector)"]@{ shape: diam }
+  SKEPTIC --> GATE["5. coverage_gap_and_z3_finalize_gate_node"]@{ shape: diam }
+
+  GATE -- "Missing required artifacts" --> MISS(["MISSING_EVIDENCE"])
+  GATE -- "Skeptic REFUTED or Z3 UNSAT" --> REJECT(["REJECTED + Minimal UNSAT Core"])
+  GATE -- "SURVIVED + Z3 SAT + >=3 Citations" --> HITL{"Human Consent interrupt()"}
+  HITL -- "Approved & Signed" --> COMMIT["commit_disbursement_node (SHA-256 REA Event)"]@{ shape: cyl }
+  HITL -- "Declined" --> REJECT
+  COMMIT --> END_NODE(["END"])
+
+  classDef emerald fill:#0D7A4E,stroke:#19B875,color:#FFFFFF
+  classDef gold fill:#E29E1C,stroke:#071A12,color:#11221B
+  classDef danger fill:#C83E37,stroke:#071A12,color:#FFFFFF
+  classDef forest fill:#071A12,stroke:#0D7A4E,color:#FFFFFF
+
+  class PLAN,EXEC,ANALYZE,COMMIT emerald
+  class SKEPTIC,GATE,HITL gold
+  class MISS,REJECT danger
+  class START_NODE,END_NODE forest
+```
+
 Every application executes through a deterministic `langgraph` `StateGraph` (`packages/verigreen-ai/`) backed by `PostgresSaver` checkpointing:
+
 1. **`plan_node`:** Classifies applicant country (`iso3`), sector (`ISIC`), and required evidence checks; emits initial `INGESTED` REA event.
 2. **`execute_node`:** Runs structured multimodal extraction (`INVESTIGATOR_MODEL` + Pydantic v2 schema) on uploaded proofs AND invokes off-context Python ML scoring (`Axis 1 LightGBM` + `Axis 2 XGBoost` + `SHAP`), returning compact JSON plus `execution_id`.
 3. **`analyze_node`:** Queries historical country/sector baselines via `auto-ontology-mcp` (`langchain-mcp-adapters`), synthesizes SHAP inclusion barriers and resource-efficiency strengths, and drafts a cited underwriting memo using versioned YAML prompts.
@@ -66,6 +104,7 @@ Every application executes through a deterministic `langgraph` `StateGraph` (`pa
    - Pauses at LangGraph `interrupt()` for human approval before writing the final `DISBURSED` REA event.
 
 ### FR-03: Formal Z3 SMT Policy & Green Covenant Engine
+
 - Executes identically at origination and post-hoc compliance audit.
 - Default named assertions tracked via `solver.assert_and_track(...)`:
   - `RULE_SKEPTIC_PROOF_SURVIVED`: `skeptic_ok == True`
@@ -78,6 +117,7 @@ Every application executes through a deterministic `langgraph` `StateGraph` (`pa
 - Returns exact minimal `unsat_core()` covenant names when `UNSAT` so borrowers receive actionable remediation steps.
 
 ### FR-04: Off-Context Dual-Axis Classical ML & SHAP Engine
+
 - Runs outside LLM context windows; models trained offline in CRISP-DM Notebooks `04` and `05`, serialized via `joblib` with version hashes.
 - **Axis 1 (`inclusion_model.joblib` - LightGBM Classifier):** Predicts formal financial access probability ($P_{\text{access}} \in [0, 1]$) trained on African & global microdata (`africa_inclusion_micro.csv` + causal country macro context), outputting top 5 SHAP feature attributions.
 - **Axis 2 (`efficiency_model.joblib` - XGBoost Model):** Predicts Resource-Efficiency & SDG 12 Potential ($S_{\text{green}} \in [0, 100]$) trained on corporate ESG/SDG 12 & financial health data (`corporate_esg_sdg12.csv`) fused with UNEP SDG 12.2.2 and Ember grid carbon intensity.
@@ -88,20 +128,24 @@ Every application executes through a deterministic `langgraph` `StateGraph` (`pa
   4. **Structural Priority** (`structural_priority`: Low Access, Low Efficiency)
 
 ### FR-05: Canonical REA Accounting Ledger & SHA-256 Tamper Verifier
+
 - Three core PostgreSQL 16 + `pgvector` tables: `agents`, `resources`, `rea_events`.
 - Every event stores `execution_id`, `evidence_call_ids[]`, `langsmith_run_id`, `prev_hash`, and `record_hash = SHA-256(prev_hash || canonical_json(payload) || execution_id || utc_timestamp)`.
 - Exposes `POST /api/v1/audit/verify-chain` and an interactive **"Simulate Rogue DB Tamper"** demo control (in a sandboxed verification copy) that mutates one historical field and proves instant cryptographic break detection at the exact `event_id`.
 
 ### FR-06: Certified Semantic Query Layer (NVIDIA Auto Ontology)
+
 - Connects to PostgreSQL via a strict read-only role (`verigreen_ontology_ro`, `default_transaction_read_only = on`, `statement_timeout = 15s`).
 - Certifies 6 domain `SqlAttribute` KPIs across VeriGreen's 6 tables and exports portable **Apache Ossie YAML** (`docs/ontology/verigreen_ossie.yaml`).
 - Exposed both to **LangGraph agents** via `auto-ontology-mcp` (`langchain-mcp-adapters`) and to **executives** via the Next.js **"Ask the Certified Ledger"** drawer (`POST /api/v1/ontology/ask` SSE), displaying natural-language answers alongside the exact executed SQL and row-set SHA-256 hash.
 
 ### FR-07: What-If Policy, Rate Subsidy & SDG 12 Impact Simulator
+
 - Interactive sliders for banks and central banks: Target Region/Country (`Africa`, `Global`, or specific `iso3`), Concessional Credit Pool ($M USD), Green Rate Subsidy (0 to 450 bps), and Minimum SDG 12 Efficiency Threshold (50 to 85).
 - Deterministic formula engine computing projected MSMEs banked, capital shifted into *Underserved Green Alpha*, MWh/diesel displaced, tonnes of $\text{CO}_2\text{e}$ avoided (anchored in country Ember $g\text{CO}_2/\text{kWh}$), and material intensity reduction (anchored in UNEP SDG 12.2.2).
 
 ### FR-08: Zero-Key Judge Replay Mode
+
 - Accessible directly from the landing page header with zero authentication and zero API keys required.
 - Pre-bundles **4 end-to-end deterministic replay traces** stored as signed JSON artifacts:
   1. *Lagos Cold-Chain Agro-Processor* - **APPROVED (`SAT`, +280 bps Green Discount)**
@@ -121,6 +165,7 @@ Every application executes through a deterministic `langgraph` `StateGraph` (`pa
 | **Citizen Micro** | `citizen_inclusion_micro` | `respondent_id` (~23k to 33k+ adults) | Zindi/Kaggle Financial Inclusion in Africa microdata (`bank_account` target + demographics/mobile access) | Country infrastructure & climate-vulnerability context joined via `iso3` |
 
 **Mandatory CRISP-DM Artifacts (`notebooks/`):**
+
 1. `01_business_understanding.ipynb` - Objective functions, SDG 12 KPIs, REA conservation equations.
 2. `02_data_understanding_eda.ipynb` - Missingness, wave alignment, regional & Africa vs. Global distributions.
 3. `03_data_preparation_external_enrichment.ipynb` - Deterministic causal `join_asof` (`iso3 x year`), winsorization, MECE quarantine & ranking-flip check, quadrant derivation, `DATA_MANIFEST.json` SHA-256 verification.
@@ -135,17 +180,21 @@ Every application executes through a deterministic `langgraph` `StateGraph` (`pa
 VeriGreen enforces **four automated evaluation layers** before release:
 
 ### Layer 0: Grader Calibration (`tests/eval_grader_calibration.py`)
+
 - Proves evaluators catch 6 deliberately sabotaged outputs + 1 clean positive control + summary F1/FAR check (`8/8` mandatory pass before gold suite execution).
 
 ### Layer 1: LangSmith Adversarial Underwriting & Greenwashing Gold Eval (`tests/eval_langsmith_suite.py`)
+
 - **Dataset (`verigreen-gold-underwriting-v1`):** 30 curated cases (`tests/fixtures/gold_30_cases.json`: 15 valid sustainable MSMEs + 15 adversarial traps covering cloned receipts, screen spoofs, impossible energy-to-revenue ratios, missing artifacts, debt-service violations, low SDG 12 scores, and prompt-injection payloads).
 - **Deterministic Evaluators:** `verdict_exact_match`, `zero_false_approval` (100% invariant), `z3_unsat_core_match`, `evidence_citations_non_empty`, `coverage_gap_enforced`, `pii_zero_leak`, and summary `adversarial_f1` / `false_approval_rate`.
 
 ### Layer 2: CRISP-DM Dual-Axis ML Ablation & Calibration Eval (`notebooks/05_evaluation_ablation_calibration.ipynb`)
+
 - Compares **Baseline (Core Finance features)** vs. **Enriched (Core + External UNEP/Ember/WDI SDG 12 features)** using 5-fold stratified & group cross-validation.
 - Logs ROC-AUC, PR-AUC, F1, RMSE, Brier Score, and calibration curves directly into `docs/ACCURACY_REPORT.md`.
 
 ### Layer 3: NVIDIA Auto Ontology Text-to-SQL Gold Eval (`tests/eval_ontology_sql.py`)
+
 - 12 domain questions with verified gold PostgreSQL queries comparing **Control (Raw DDL prompting)** vs. **Treatment (Certified Auto Ontology via MCP)**.
 - Scored deterministically by canonicalized PostgreSQL row-set equivalence (no LLM judge).
 

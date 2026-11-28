@@ -18,6 +18,7 @@ Save the four official VeriGreen brand assets inside `apps/web/public/brand/` an
 | **Hexagonal App Icon / Audit Mark** | `apps/web/public/brand/verigreen-mark-hex.jpg` | Minimalist hexagonal shield-leaf mark (emerald & gold split) centered on a cryptographic circuit grid. | PWA app icon, browser favicon, audit certificate seal, SHA-256 verification badge, social avatar. |
 
 ### Clearspace & Integrity Rules
+
 - Maintain minimum clearspace equal to the height of the capital **`V`** around all four sides of any logo lockup.
 - Never stretch, skew, recolor the emerald/amber split, or place the Dark Lockup on unstyled gray containers.
 - Preserve natural aspect ratios (`height: auto`) across all web and document placements.
@@ -44,6 +45,7 @@ Derived directly from the VeriGreen visual assets and calibrated for WCAG 2.1 AA
 | `--vg-danger-600` | `#C83E37` | Adversarial Skeptic refutations (`REFUTED`), Z3 covenant violations (`UNSAT`), tamper alerts |
 
 ### VeriGreen 4-Quadrant Data Visualization Palette
+
 - **Underserved Green Alpha (Primary Focus):** `#E29E1C` (Capital Gold: stands out immediately on emerald/slate maps)
 - **Green Leaders:** `#0D7A4E` (Primary Emerald)
 - **Brown Incumbents:** `#64748B` (Cool Slate)

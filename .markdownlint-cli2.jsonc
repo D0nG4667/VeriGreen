@@ -1,0 +1,27 @@
+{
+  "config": {
+    "default": true,
+    "MD009": {
+      "br_spaces": 2
+    },
+    "MD013": false,
+    "MD024": {
+      "siblings_only": true
+    },
+    "MD033": {
+      "allowed_elements": ["br", "details", "summary", "img", "sup", "sub"]
+    },
+    "MD041": true
+  },
+  "gitignore": true,
+  "globs": ["**/*.md"],
+  "ignores": [
+    "**/node_modules/**",
+    ".venv/**",
+    ".agents/**",
+    ".claude/**",
+    "scratch/**",
+    "**/.next/**",
+    ".git/**"
+  ]
+}
