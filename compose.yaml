@@ -1,0 +1,78 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-verigreen}
+      POSTGRES_USER: ${POSTGRES_USER:-verigreen_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-verigreen_dev_pw}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./packages/verigreen-db/sql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./packages/verigreen-db/sql/ontology_readonly_role.sql:/docker-entrypoint-initdb.d/02_ro_role.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-verigreen_app} -d ${POSTGRES_DB:-verigreen}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-verigreen_app}:${POSTGRES_PASSWORD:-verigreen_dev_pw}@postgres:5432/${POSTGRES_DB:-verigreen}
+      AUTO_ONTOLOGY_MCP_URL: ${AUTO_ONTOLOGY_MCP_URL:-http://auto-ontology-mcp:3003/mcp}
+      INVESTIGATOR_MODEL: ${INVESTIGATOR_MODEL:-google_genai:gemini-2.5-flash}
+      SKEPTIC_MODEL: ${SKEPTIC_MODEL:-anthropic:claude-sonnet-4-5}
+      LANGSMITH_TRACING: ${LANGSMITH_TRACING:-false}
+      LANGSMITH_PROJECT: ${LANGSMITH_PROJECT:-verigreen-hackathon-2026}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data/processed:/app/data/processed:ro
+      - ./data/gold:/app/data/gold:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  auto-ontology-mcp:
+    profiles: ["ontology"]
+    image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+    command:
+      - uvx
+      - --from
+      - git+https://github.com/NVIDIA/auto-ontology.git#subdirectory=mcp
+      - auto-ontology-mcp
+    environment:
+      AUTO_ONTOLOGY_API_URL: ${AUTO_ONTOLOGY_API_URL:-http://host.docker.internal:3005}
+      SOURCE_DATABASE_URL: postgresql://verigreen_ontology_ro:${ONTOLOGY_RO_PASSWORD:-change-me-in-env}@postgres:5432/${POSTGRES_DB:-verigreen}
+    ports:
+      - "3003:3003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:

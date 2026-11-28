@@ -52,7 +52,9 @@ def main() -> int:
         if args.strict_branch:
             print("[pre-push] BLOCKED: --strict-branch forbids direct pushes to main.")
             return 1
-        print("[pre-push] Note: pushing on 'main' (Scaled TBD recommends short-lived branches for PRs).")
+        print(
+            "[pre-push] Note: pushing on 'main' (Scaled TBD recommends short-lived branches for PRs)."
+        )
 
     py = sys.executable
     steps: list[tuple[str, list[str]]] = [
@@ -64,11 +66,17 @@ def main() -> int:
         steps.append(("Ruff Check", ["uv", "run", "ruff", "check", "."]))
         if (root / "packages" / "verigreen-domain" / "src").is_dir():
             steps.append(
-                ("Strict Domain Mypy", ["uv", "run", "mypy", "--strict", "packages/verigreen-domain/src"])
+                (
+                    "Strict Domain Mypy",
+                    ["uv", "run", "mypy", "--strict", "packages/verigreen-domain/src"],
+                )
             )
         if (root / "tests" / "eval_grader_calibration.py").is_file():
             steps.append(
-                ("Grader Calibration", ["uv", "run", "pytest", "tests/eval_grader_calibration.py", "-v"])
+                (
+                    "Grader Calibration",
+                    ["uv", "run", "pytest", "tests/eval_grader_calibration.py", "-v"],
+                )
             )
 
     if (root / "apps" / "web" / "package.json").is_file() and shutil.which("pnpm"):

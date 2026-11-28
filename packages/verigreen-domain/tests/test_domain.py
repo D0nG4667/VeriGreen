@@ -1,0 +1,239 @@
+"""100% statement coverage unit tests for pure hexagonal verigreen-domain."""
+
+from __future__ import annotations
+
+import pytest
+
+from verigreen_domain import __version__
+from verigreen_domain.audit import (
+    GENESIS_HASH,
+    ChainEntry,
+    canonical_json,
+    compute_record_hash,
+    verify_chain,
+)
+from verigreen_domain.policy import (
+    MAX_GREEN_DISCOUNT_BPS,
+    PolicyInput,
+    evaluate_green_covenants,
+)
+from verigreen_domain.rea import Agent, REAEvent, Resource
+from verigreen_domain.schemas import (
+    COVENANT_BY_ID,
+    MECE_BUCKETS,
+    QUADRANT_BY_ID,
+    REQUIRED_TIER_ARTIFACTS,
+    validate_required_columns,
+)
+from verigreen_domain.skeptic import BillForensicInput, evaluate_bill_forensics
+from verigreen_domain.viz import (
+    VERIGREEN_PALETTE,
+    build_css_root_vars,
+    build_print_stylesheet,
+    contrast_ratio,
+    hex_to_rgb,
+    palette_hex_bare,
+    wcag_aa_pass,
+)
+
+
+def test_version_and_registries() -> None:
+    assert __version__ == "0.1.0"
+    assert len(QUADRANT_BY_ID) == 4
+    assert len(MECE_BUCKETS) == 5
+    assert "RULE_MAX_DSR_40_PCT" in COVENANT_BY_ID
+    assert REQUIRED_TIER_ARTIFACTS["micro"] == ("utility_bill", "cashflow_3m")
+    validate_required_columns(["iso3", "year"], ["iso3", "year"], "macro")
+    with pytest.raises(ValueError, match="missing required columns"):
+        validate_required_columns(["iso3"], ["iso3", "year"], "macro")
+
+
+def test_theme_palette_and_wcag() -> None:
+    assert len(VERIGREEN_PALETTE) >= 12
+    assert hex_to_rgb("forest_950") == (7, 26, 18)
+    assert palette_hex_bare("emerald_700") == "0D7A4E"
+    assert contrast_ratio("ink_900", "canvas_white") > 12.0
+    assert wcag_aa_pass("ink_900", "canvas_white")
+    assert wcag_aa_pass("emerald_700", "canvas_white")
+    assert wcag_aa_pass("canvas_white", "forest_950")
+    assert not wcag_aa_pass("amber_500", "canvas_white")
+    css = build_css_root_vars()
+    assert "--vg-emerald-700:" in css
+    print_css = build_print_stylesheet()
+    assert "@page" in print_css
+
+
+def test_rea_entities() -> None:
+    agent = Agent("a1", "CITIZEN_MSME", "NGA", "Lagos Cold-Chain")
+    res = Resource("r1", "GREEN_CAPITAL_USD", "a1", 2400.0)
+    ev = REAEvent(
+        application_id="app1",
+        event_type="DISBURSED",
+        agent_id=agent.agent_id,
+        resource_id=res.resource_id,
+        execution_id="exec_1",
+        evidence_call_ids=("c1", "c2", "c3"),
+        payload={"amount_usd": 2400.0},
+        prev_hash=GENESIS_HASH,
+        record_hash="f" * 64,
+        created_at_iso="2026-11-29T00:00:00+00:00",
+    )
+    assert ev.resource_id == "r1"
+    with pytest.raises(ValueError, match="non-negative"):
+        Resource("r2", "GREEN_CAPITAL_USD", "a1", -5.0)
+
+
+def test_z3_covenants_sat_boundary_and_unsat_cores() -> None:
+    sat_res = evaluate_green_covenants(
+        PolicyInput(
+            requested_loan_usd=1200.0,
+            monthly_verified_revenue_usd=1800.0,
+            existing_monthly_debt_usd=150.0,
+            access_prob=0.72,
+            green_efficiency_score=83.0,
+            energy_intensity_ratio=0.14,
+            skeptic_survived=True,
+        )
+    )
+    assert sat_res["z3_status"] == "SAT"
+    assert sat_res["approved_eligible"] is True
+    assert sat_res["green_rate_discount_bps"] == 280
+    assert sat_res["approved_rate_bps"] == 1520
+    assert sat_res["violated_covenants"] == []
+
+    # Exact threshold boundary SAT and discount cap at 450 bps
+    capped = evaluate_green_covenants(
+        PolicyInput(
+            requested_loan_usd=3000.0,
+            monthly_verified_revenue_usd=1000.0,
+            existing_monthly_debt_usd=150.0,
+            access_prob=0.6,
+            green_efficiency_score=100.0,
+            energy_intensity_ratio=0.25,
+            skeptic_survived=True,
+            term_months=12,
+            base_rate_bps=2000,
+            bank_cost_of_funds_bps=1000,
+            min_spread_bps=250,
+        )
+    )
+    assert capped["z3_status"] == "SAT"
+    assert capped["green_rate_discount_bps"] == MAX_GREEN_DISCOUNT_BPS
+
+    # Multiple UNSAT violations
+    unsat = evaluate_green_covenants(
+        PolicyInput(
+            requested_loan_usd=6000.0,
+            monthly_verified_revenue_usd=1000.0,
+            existing_monthly_debt_usd=300.0,
+            access_prob=0.5,
+            green_efficiency_score=42.0,
+            energy_intensity_ratio=0.35,
+            skeptic_survived=False,
+        )
+    )
+    assert unsat["z3_status"] == "UNSAT"
+    assert unsat["approved_eligible"] is False
+    assert unsat["green_rate_discount_bps"] == 0
+    assert set(unsat["violated_covenants"]) >= {
+        "RULE_SKEPTIC_PROOF_SURVIVED",
+        "RULE_MAX_DSR_40_PCT",
+        "RULE_SDG12_MIN_GREEN_SCORE_55",
+        "RULE_MAX_ENERGY_INTENSITY_25_PCT",
+        "RULE_MAX_LOAN_3X_MONTHLY_REV",
+    }
+
+    with pytest.raises(ValueError, match="term_months"):
+        evaluate_green_covenants(
+            PolicyInput(100.0, 1000.0, 0.0, 0.5, 70.0, 0.1, True, term_months=0)
+        )
+
+
+def test_skeptic_deterministic_rules() -> None:
+    valid = evaluate_bill_forensics(
+        BillForensicInput(
+            kwh=1000.0,
+            unit_tariff_usd=0.18,
+            fixed_charges_usd=10.0,
+            taxes_usd=10.0,
+            declared_total_usd=200.0,
+            monthly_verified_revenue_usd=1800.0,
+            claimed_solar_share_pct=65.0,
+            diesel_receipts_usd=25.0,
+            energy_spend_usd=200.0,
+        )
+    )
+    assert valid.verdict_id == "PASS"
+    assert valid.skeptic_status == "SURVIVED"
+    assert valid.triggered_rules == ()
+
+    forged = evaluate_bill_forensics(
+        BillForensicInput(
+            kwh=100.0,
+            unit_tariff_usd=0.20,
+            fixed_charges_usd=5.0,
+            taxes_usd=5.0,
+            declared_total_usd=250.0,
+            monthly_verified_revenue_usd=500.0,
+            claimed_solar_share_pct=90.0,
+            diesel_receipts_usd=220.0,
+            energy_spend_usd=350.0,
+            is_duplicate_replay=True,
+            phash_similarity=0.97,
+            bill_end_iso="2026-11-10",
+            issue_date_iso="2026-11-01",
+            has_editing_software_exif=True,
+        )
+    )
+    assert forged.verdict_id == "REJECT_GREENWASH"
+    assert forged.skeptic_status == "REFUTED"
+    assert set(forged.triggered_rules) >= {
+        "SK_ARITH",
+        "SK_TARIFF",
+        "SK_REPLAY",
+        "SK_PHYSICAL",
+        "SK_TEMPORAL",
+    }
+
+    review_only = evaluate_bill_forensics(
+        BillForensicInput(
+            kwh=1000.0,
+            unit_tariff_usd=0.35,
+            fixed_charges_usd=0.0,
+            taxes_usd=0.0,
+            declared_total_usd=350.0,
+            monthly_verified_revenue_usd=800.0,
+            claimed_solar_share_pct=15.0,
+            diesel_receipts_usd=50.0,
+            energy_spend_usd=350.0,
+            peer_median_intensity=0.20,
+            claimed_sdg12_aligned=True,
+        )
+    )
+    assert review_only.verdict_id == "REVIEW"
+    assert "SK_CLAIM_VS_ESG" in review_only.triggered_rules
+
+
+def test_sha256_hash_chain_and_tamper_detection() -> None:
+    p1 = {"b": 2, "a": 1}
+    assert canonical_json(p1) == '{"a":1,"b":2}'
+    h1 = compute_record_hash(GENESIS_HASH, p1, "exec_1", "2026-11-29T00:00:00Z")
+    h2 = compute_record_hash(h1, {"verdict": "SAT"}, "exec_2", "2026-11-29T00:01:00Z")
+
+    e1 = ChainEntry(1, GENESIS_HASH, p1, "exec_1", "2026-11-29T00:00:00Z", h1)
+    e2 = ChainEntry(2, h1, {"verdict": "SAT"}, "exec_2", "2026-11-29T00:01:00Z", h2)
+    ok = verify_chain([e1, e2])
+    assert ok.valid is True
+    assert ok.checked_count == 2
+
+    tampered_payload = ChainEntry(
+        2, h1, {"verdict": "TAMPERED"}, "exec_2", "2026-11-29T00:01:00Z", h2
+    )
+    res_tamper = verify_chain([e1, tampered_payload])
+    assert res_tamper.valid is False
+    assert res_tamper.corrupted_event_id == 2
+
+    bad_prev = ChainEntry(2, "9" * 64, {"verdict": "SAT"}, "exec_2", "2026-11-29T00:01:00Z", h2)
+    res_prev = verify_chain([e1, bad_prev])
+    assert res_prev.valid is False
+    assert res_prev.corrupted_event_id == 2

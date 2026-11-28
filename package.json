@@ -1,0 +1,11 @@
+{
+  "name": "verigreen-workspace",
+  "private": true,
+  "scripts": {
+    "web:dev": "pnpm --dir apps/web dev",
+    "web:build": "pnpm --dir apps/web build",
+    "web:check": "pnpm --dir apps/web biome check .",
+    "web:typecheck": "pnpm --dir apps/web tsc --noEmit",
+    "openapi:types": "pnpm --dir apps/web exec openapi-typescript http://localhost:8000/openapi.json -o src/lib/api-types.generated.ts"
+  }
+}
