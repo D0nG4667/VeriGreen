@@ -1,0 +1,13 @@
+[project]
+name = "verigreen-observability"
+version = "0.1.0"
+description = "Structured JSON logging, LangSmith traceability helpers, and AI FinOps token/USD cost tracking"
+requires-python = ">=3.12"
+dependencies = []
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/verigreen_observability"]

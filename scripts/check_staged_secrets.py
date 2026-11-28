@@ -27,7 +27,20 @@ FORBIDDEN_SUFFIXES = frozenset({".pem", ".key", ".p12", ".pfx"})
 ALLOWED_ENV_TEMPLATES = frozenset({".env.example", ".env.template"})
 SKIP_DIRS = frozenset({".git", ".venv", "node_modules", ".next", "scratch", "__pycache__"})
 BINARY_SUFFIXES = frozenset(
-    {".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".xlsx", ".pptx", ".parquet", ".joblib", ".mp4", ".zip"}
+    {
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".webp",
+        ".pdf",
+        ".xlsx",
+        ".pptx",
+        ".parquet",
+        ".joblib",
+        ".mp4",
+        ".zip",
+    }
 )
 
 SECRET_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (

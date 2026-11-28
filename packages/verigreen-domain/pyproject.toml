@@ -1,0 +1,15 @@
+[project]
+name = "verigreen-domain"
+version = "0.1.0"
+description = "Pure hexagonal domain for VeriGreen (schemas, theme SSOT, REA entities, Skeptic rules, Z3 covenants, SHA-256 chain)"
+requires-python = ">=3.12"
+dependencies = [
+    "z3-solver>=4.13",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/verigreen_domain"]

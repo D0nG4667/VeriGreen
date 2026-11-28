@@ -161,7 +161,9 @@ def _check_palette_centralization(root: Path) -> list[str]:
                 p.read_text(encoding="utf-8", errors="ignore").splitlines(), start=1
             ):
                 if HEX_OR_RGB_RE.search(line):
-                    hits.append(f"Hardcoded color in {p.relative_to(root)}:{lineno}: {line.strip()}")
+                    hits.append(
+                        f"Hardcoded color in {p.relative_to(root)}:{lineno}: {line.strip()}"
+                    )
     return hits
 
 

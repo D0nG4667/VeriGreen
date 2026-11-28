@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@theme {
+  /* Brand Palette */
+  --color-vg-forest-950: #071a12;
+  --color-vg-forest-900: #0c291d;
+  --color-vg-emerald-700: #0d7a4e;
+  --color-vg-emerald-500: #19b875;
+  --color-vg-amber-500: #e29e1c;
+  --color-vg-amber-100: #fef6e4;
+  --color-vg-surface-50: #f4f9f6;
+  --color-vg-border-200: #d3e3db;
+  --color-vg-ink-900: #11221b;
+  --color-vg-ink-600: #4a6157;
+  --color-vg-danger-600: #c83e37;
+
+  /* Quadrant Semantics */
+  --color-quad-alpha: #e29e1c;
+  --color-quad-leader: #0d7a4e;
+  --color-quad-brown: #64748b;
+  --color-quad-priority: #c83e37;
+
+  /* Typography */
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Crisp Radii (Institutional Precision) */
+  --radius-card: 0.5rem;
+  --radius-control: 0.375rem;
+}
+
+.tabular-nums-strict {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
