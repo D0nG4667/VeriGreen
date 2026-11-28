@@ -1,0 +1,29 @@
+# Global default ownership
+* @D0nG4667
+
+# Pure hexagonal domain, formal Z3 policy, Skeptic forensics, SHA-256 ledger, guards, and REA DB
+/packages/verigreen-domain/ @D0nG4667
+/packages/verigreen-guards/ @D0nG4667
+/packages/verigreen-db/ @D0nG4667
+
+# Agentic workflows, YAML prompts, evaluation suites, and FinOps observability
+/packages/verigreen-ai/ @D0nG4667
+/packages/verigreen-evals/ @D0nG4667
+/packages/verigreen-observability/ @D0nG4667
+
+# Deployable applications: FastAPI inference edge, Polars Medallion/ML pipeline, Next.js 16 PWA
+/apps/api/ @D0nG4667
+/apps/pipeline/ @D0nG4667
+/apps/web/ @D0nG4667
+
+# Governance, CI/CD, security guards, hooks, ADRs, and contracts
+/.agents/ @D0nG4667
+/.github/ @D0nG4667
+/.gitleaksignore @D0nG4667
+/scripts/ @D0nG4667
+/docs/ @D0nG4667
+/AGENTS.md @D0nG4667
+/compose.yaml @D0nG4667
+/pyproject.toml @D0nG4667
+/lefthook.yml @D0nG4667
+/commitlint.config.mjs @D0nG4667

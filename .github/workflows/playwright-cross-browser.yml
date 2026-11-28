@@ -1,0 +1,50 @@
+name: Playwright Cross-Browser Nightly
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: playwright-nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  playwright-matrix:
+    name: Playwright WCAG 2.1 AA (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        if: hashFiles('apps/web/package.json') != ''
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+          cache-dependency-path: 'apps/web/pnpm-lock.yaml'
+      - name: Run Playwright WCAG Matrix
+        if: hashFiles('apps/web/playwright.config.ts') != ''
+        run: |
+          pnpm --dir apps/web install --frozen-lockfile
+          pnpm --dir apps/web build
+          pnpm --dir apps/web exec playwright install --with-deps ${{ matrix.browser }}
+          pnpm --dir apps/web exec playwright test --project=${{ matrix.browser }}
+      - name: Skip Notice (Pre-Phase 5)
+        if: hashFiles('apps/web/playwright.config.ts') == ''
+        run: echo "apps/web/playwright.config.ts not present yet; skipping cross-browser matrix."
+      - uses: actions/upload-artifact@v4
+        if: failure() && hashFiles('apps/web/playwright-report/**') != ''
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: apps/web/playwright-report
+          retention-days: 7
