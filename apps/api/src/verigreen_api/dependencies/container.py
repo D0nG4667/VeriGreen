@@ -57,7 +57,13 @@ class AppContainer:
         )
         self.replay_service = ReplayService()
         self.simulator_service = SimulatorService(self.repo_root)
-        self.ontology_service = OntologyService(self.repo_root, self.repo)
+        self.ontology_service = OntologyService(
+            self.repo_root,
+            self.repo,
+            mcp_url=self.settings.auto_ontology_mcp_url,
+            enable_mcp=self.settings.auto_ontology_enabled,
+            ontology_database_url=self.settings.ontology_database_url,
+        )
 
 
 @lru_cache(maxsize=1)

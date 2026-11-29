@@ -127,6 +127,28 @@ def write_accuracy_report(
             "- Formal covenant checks (`z3-solver`) are exact for verified inputs and depend on Phase 4 Skeptic proof validation.",
         ]
     )
+    ont_results_path = (
+        ROOT / "packages" / "verigreen-evals" / "results" / "ontology_eval_results.json"
+    )
+    if ont_results_path.is_file():
+        ont_summary = json.loads(ont_results_path.read_text(encoding="utf-8"))
+        lines.extend(
+            [
+                "",
+                "## 4. Certified Semantic Layer (Auto Ontology Control vs. Treatment SQL Eval)",
+                "",
+                "| Metric | Control (Raw DDL) | Treatment (Certified Ontology) |",
+                "| :--- | ---: | ---: |",
+                (
+                    f"| `exact_match_12q` | {ont_summary['control_exact_match']:.4f} "
+                    f"| {ont_summary['treatment_exact_match']:.4f} |"
+                ),
+                (
+                    f"| `unanswerable_refusal` | {ont_summary['control_unanswerable_refusal']:.4f} "
+                    f"| {ont_summary['treatment_unanswerable_refusal']:.4f} |"
+                ),
+            ]
+        )
     REPORT_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"[OK] Wrote {REPORT_PATH}")
 

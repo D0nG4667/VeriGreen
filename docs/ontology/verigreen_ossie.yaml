@@ -1,0 +1,157 @@
+version: "1.0"
+name: verigreen_certified_ontology
+author: Gabriel Okundaye
+database_role: verigreen_ontology_ro
+read_only: true
+statement_timeout_seconds: 15
+description: >
+  Certified semantic layer for VeriGreen linking sovereign dual-axis inclusion
+  and SDG 12 metrics, corporate ESG alignment, and the immutable REA ledger.
+
+datasets:
+  - name: country_latest_quadrant
+    grain: iso3
+    description: Latest sovereign snapshot per ISO-3 economy with MECE quarantine flag.
+    primary_key: iso3
+  - name: macro_green_finance_panel
+    grain: iso3_year
+    description: Historical causal-aligned sovereign panel (World Bank, IMF, UNEP, Ember).
+    primary_key: [iso3, year]
+  - name: corporate_sdg12_credit
+    grain: company_id
+    description: Corporate ESG and credit readiness benchmark aligned to sovereign ISO-3.
+    primary_key: company_id
+  - name: agents
+    grain: agent_id
+    description: Economic participants in the VeriGreen REA accounting ledger.
+    primary_key: agent_id
+  - name: resources
+    grain: resource_id
+    description: Financial and environmental resource stocks and proof perceptual hashes.
+    primary_key: resource_id
+  - name: rea_events
+    grain: event_id
+    description: Append-only SHA-256 hash-chained underwriting and disbursement ledger.
+    primary_key: event_id
+
+semantic_layer:
+  sql_attributes:
+    manual:
+      - id: kpi_africa_underserved_green_alpha_top10
+        name: Top 10 Verified African Underserved Green Alpha Sovereigns
+        term_id: underserved_green_alpha
+        description: >
+          Ranks verified African sovereigns with complete dual-axis evidence that fall into
+          the Underserved Green Alpha quadrant by descending resource efficiency score.
+        tables: [country_latest_quadrant]
+        grain_note: Sovereign ISO-3 latest verified panel; never presented as firm smart-meter data.
+        keywords: [africa, alpha, underserved, top, kenya, nigeria, uganda, country, sovereign]
+        max_rows: 10
+        sql: >
+          SELECT iso3, country_name,
+          ROUND(CAST(axis1_financial_access_score AS NUMERIC), 2) AS axis1_financial_access_score,
+          ROUND(CAST(axis2_resource_efficiency_score AS NUMERIC), 2) AS axis2_resource_efficiency_score,
+          ROUND(CAST(ext_ember_gco2_per_kwh AS NUMERIC), 2) AS ext_ember_gco2_per_kwh
+          FROM country_latest_quadrant
+          WHERE is_africa = TRUE
+            AND has_complete_dual_axis_evidence = TRUE
+            AND quadrant_id = 'underserved_green_alpha'
+          ORDER BY axis2_resource_efficiency_score DESC, iso3 ASC
+          LIMIT 10
+
+      - id: kpi_global_quadrant_distribution
+        name: Verified Global Capital Quadrant Distribution
+        term_id: quadrant_distribution
+        description: >
+          Counts verified sovereign economies and mean dual-axis scores across all four
+          MECE capital allocation quadrants, excluding quarantined records.
+        tables: [country_latest_quadrant]
+        grain_note: Verified sovereign ISO-3 aggregates after MECE quarantine separation.
+        keywords: [quadrant, global, distribution, summary, count, verified, markets]
+        max_rows: 100
+        sql: >
+          SELECT quadrant_id, COUNT(*) AS sovereign_count,
+          ROUND(CAST(AVG(axis1_financial_access_score) AS NUMERIC), 2) AS mean_access_score,
+          ROUND(CAST(AVG(axis2_resource_efficiency_score) AS NUMERIC), 2) AS mean_efficiency_score
+          FROM country_latest_quadrant
+          WHERE has_complete_dual_axis_evidence = TRUE
+          GROUP BY quadrant_id
+          ORDER BY sovereign_count DESC, quadrant_id ASC
+          LIMIT 100
+
+      - id: kpi_quarantined_sovereign_audit
+        name: MECE Quarantined Sovereign Defect Audit
+        term_id: mece_quarantine
+        description: >
+          Audits sovereign rows isolated from addressable green credit calculations due
+          to missing dual-axis evidence or statistical outlier anomalies.
+        tables: [country_latest_quadrant]
+        grain_note: Sovereign quarantine partition preserving strict MECE row conservation.
+        keywords: [quarantine, defect, incomplete, outlier, excluded, mece, missing]
+        max_rows: 100
+        sql: >
+          SELECT mece_bucket_id, COUNT(*) AS sovereign_count
+          FROM country_latest_quadrant
+          WHERE has_complete_dual_axis_evidence = FALSE
+          GROUP BY mece_bucket_id
+          ORDER BY sovereign_count DESC, mece_bucket_id ASC
+          LIMIT 100
+
+      - id: kpi_corporate_sdg12_sector_benchmark
+        name: Corporate SDG 12 Alignment & Credit Readiness by Sector
+        term_id: corporate_sdg12_alignment
+        description: >
+          Summarizes corporate borrower financial health (Altman Z-score), SDG 12
+          alignment rate, and green efficiency score grouped by industrial sector.
+        tables: [corporate_sdg12_credit]
+        grain_note: Corporate borrower benchmark grain joined to sovereign ISO-3 codes.
+        keywords: [corporate, sector, sdg12, sdg 12, altman, piotroski, company, firm, industry]
+        max_rows: 100
+        sql: >
+          SELECT sector, COUNT(*) AS firm_count,
+          ROUND(CAST(100.0 * SUM(CASE WHEN sdg12_aligned = TRUE THEN 1 ELSE 0 END) / COUNT(*) AS NUMERIC), 2) AS sdg12_aligned_pct,
+          ROUND(CAST(AVG(altman_z) AS NUMERIC), 2) AS mean_altman_z,
+          ROUND(CAST(AVG(green_efficiency_score) AS NUMERIC), 2) AS mean_green_score
+          FROM corporate_sdg12_credit
+          GROUP BY sector
+          ORDER BY mean_green_score DESC, sector ASC
+          LIMIT 100
+
+      - id: kpi_rea_ledger_disbursement_integrity
+        name: REA Hash-Chained Ledger Event Integrity
+        term_id: rea_ledger_integrity
+        description: >
+          Aggregates immutable underwriting and disbursement transitions stored in the
+          append-only SHA-256 REA event ledger.
+        tables: [rea_events]
+        grain_note: Event-level cryptographic audit grain across all underwriting runs.
+        keywords: [rea, ledger, tamper, event, disburse, disbursement, hash, chain, audit]
+        max_rows: 100
+        sql: >
+          SELECT event_type, COUNT(*) AS event_count
+          FROM rea_events
+          GROUP BY event_type
+          ORDER BY event_count DESC, event_type ASC
+          LIMIT 100
+
+      - id: kpi_ember_unep_carbon_intensity_leaders
+        name: Lowest Grid Carbon Intensity African Sovereigns (Ember + UNEP)
+        term_id: ember_unep_intensity
+        description: >
+          Lists verified African sovereigns with the cleanest electricity grids by Ember
+          gCO2 per kWh alongside UNEP SDG 12.2.2 material intensity per GDP.
+        tables: [country_latest_quadrant]
+        grain_note: National Ember grid factor and UNEP DMC intensity averages (macro grain).
+        keywords: [ember, unep, carbon, intensity, gco2, kwh, dmc, cleanest, grid, renewable]
+        max_rows: 10
+        sql: >
+          SELECT iso3, country_name,
+          ROUND(CAST(ext_ember_gco2_per_kwh AS NUMERIC), 2) AS ext_ember_gco2_per_kwh,
+          ROUND(CAST(ext_unep_dmc_per_gdp AS NUMERIC), 2) AS ext_unep_dmc_per_gdp,
+          quadrant_id
+          FROM country_latest_quadrant
+          WHERE is_africa = TRUE
+            AND has_complete_dual_axis_evidence = TRUE
+            AND ext_ember_gco2_per_kwh IS NOT NULL
+          ORDER BY ext_ember_gco2_per_kwh ASC, iso3 ASC
+          LIMIT 10

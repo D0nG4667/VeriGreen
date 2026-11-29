@@ -32,6 +32,8 @@ def test_openapi_schema_generated() -> None:
         "/api/v1/audit/verify-chain",
         "/api/v1/audit/simulate-tamper",
         "/api/v1/ontology/ask",
+        "/api/v1/ontology/ask/stream",
+        "/api/v1/ontology/kpis",
     ):
         assert required_path in paths
 
@@ -79,4 +81,36 @@ def test_replay_quadrants_simulate_and_ontology_contracts() -> None:
     assert ont.status_code == 200
     ont_body = ont.json()
     assert ont_body["source_mode"] == "certified_sql_fallback"
+    assert ont_body["answerable"] is True
+    assert ont_body["status"] == "ANSWERED"
+    assert ont_body["evidence_call_id"].startswith("ontology:")
     assert len(ont_body["result_sha256"]) == 64
+
+    kpis = client.get("/api/v1/ontology/kpis")
+    assert kpis.status_code == 200
+    assert len(kpis.json()["kpis"]) == 6
+
+    ont_sse = client.post(
+        "/api/v1/ontology/ask/stream",
+        json={"question": "Summarize global verified quadrant distribution"},
+    )
+    assert ont_sse.status_code == 200
+    assert "event: readiness" in ont_sse.text
+    assert "event: sql_executed" in ont_sse.text
+    assert "event: result" in ont_sse.text
+
+    unans = client.post(
+        "/api/v1/ontology/ask",
+        json={"question": "Show live hourly factory smart-meter kWh readings"},
+    )
+    assert unans.status_code == 200
+    assert unans.json()["answerable"] is False
+    assert unans.json()["status"] == "UNANSWERABLE"
+    assert unans.json()["rows"] == []
+
+    unans_sse = client.post(
+        "/api/v1/ontology/ask/stream",
+        json={"question": "Show live hourly factory smart-meter kWh readings"},
+    )
+    assert unans_sse.status_code == 200
+    assert "UNANSWERABLE" in unans_sse.text

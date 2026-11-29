@@ -92,6 +92,7 @@ CREATE TABLE IF NOT EXISTS country_latest_quadrant (
     ext_unep_dmc_per_capita DOUBLE PRECISION,
     axis1_financial_access_score DOUBLE PRECISION NOT NULL,
     axis2_resource_efficiency_score DOUBLE PRECISION NOT NULL,
+    has_complete_dual_axis_evidence BOOLEAN NOT NULL DEFAULT TRUE,
     verigreen_quadrant TEXT NOT NULL,
     quadrant_id TEXT NOT NULL,
     mece_bucket_id TEXT NOT NULL

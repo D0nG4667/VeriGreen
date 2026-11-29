@@ -16,6 +16,9 @@ class Settings(BaseSettings):
         "postgresql+psycopg://verigreen_app:verigreen_dev_pw@localhost:5432/verigreen"
     )
     use_postgres: bool = False
+    ontology_database_url: str | None = None
+    auto_ontology_enabled: bool = False
+    auto_ontology_mcp_url: str = "http://auto-ontology-mcp:3003/mcp"
     repo_root: str | None = None
     investigator_model: str = "google_genai:gemini-2.5-flash"
     skeptic_model: str = "anthropic:claude-sonnet-4-5"

@@ -1,0 +1,96 @@
+{
+  "generated_utc": "2026-11-29T03:12:48.238826+00:00",
+  "total_questions": 12,
+  "answerable_questions": 9,
+  "unanswerable_questions": 3,
+  "control_exact_match": 0.25,
+  "treatment_exact_match": 1.0,
+  "control_unanswerable_refusal": 0.0,
+  "treatment_unanswerable_refusal": 1.0,
+  "cases": [
+    {
+      "case_id": "ONT-01",
+      "expected_answerable": true,
+      "control_match": false,
+      "treatment_match": true,
+      "certified_kpi_id": "kpi_africa_underserved_green_alpha_top10"
+    },
+    {
+      "case_id": "ONT-02",
+      "expected_answerable": true,
+      "control_match": false,
+      "treatment_match": true,
+      "certified_kpi_id": "kpi_africa_underserved_green_alpha_top10"
+    },
+    {
+      "case_id": "ONT-03",
+      "expected_answerable": true,
+      "control_match": false,
+      "treatment_match": true,
+      "certified_kpi_id": "kpi_global_quadrant_distribution"
+    },
+    {
+      "case_id": "ONT-04",
+      "expected_answerable": true,
+      "control_match": true,
+      "treatment_match": true,
+      "certified_kpi_id": "kpi_global_quadrant_distribution"
+    },
+    {
+      "case_id": "ONT-05",
+      "expected_answerable": true,
+      "control_match": false,
+      "treatment_match": true,
+      "certified_kpi_id": "kpi_quarantined_sovereign_audit"
+    },
+    {
+      "case_id": "ONT-06",
+      "expected_answerable": true,
+      "control_match": true,
+      "treatment_match": true,
+      "certified_kpi_id": "kpi_quarantined_sovereign_audit"
+    },
+    {
+      "case_id": "ONT-07",
+      "expected_answerable": true,
+      "control_match": false,
+      "treatment_match": true,
+      "certified_kpi_id": "kpi_corporate_sdg12_sector_benchmark"
+    },
+    {
+      "case_id": "ONT-08",
+      "expected_answerable": true,
+      "control_match": true,
+      "treatment_match": true,
+      "certified_kpi_id": "kpi_rea_ledger_disbursement_integrity"
+    },
+    {
+      "case_id": "ONT-09",
+      "expected_answerable": true,
+      "control_match": false,
+      "treatment_match": true,
+      "certified_kpi_id": "kpi_ember_unep_carbon_intensity_leaders"
+    },
+    {
+      "case_id": "ONT-10",
+      "expected_answerable": false,
+      "control_match": false,
+      "treatment_match": true,
+      "certified_kpi_id": "unanswerable"
+    },
+    {
+      "case_id": "ONT-11",
+      "expected_answerable": false,
+      "control_match": false,
+      "treatment_match": true,
+      "certified_kpi_id": "unanswerable"
+    },
+    {
+      "case_id": "ONT-12",
+      "expected_answerable": false,
+      "control_match": false,
+      "treatment_match": true,
+      "certified_kpi_id": "unanswerable"
+    }
+  ]
+}

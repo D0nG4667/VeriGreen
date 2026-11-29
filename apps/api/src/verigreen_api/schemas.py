@@ -178,9 +178,33 @@ class OntologyAskResponse(BaseModel):
     """Certified SQL answer, query text, and canonical SHA-256 result proof."""
 
     question: str
+    answerable: bool = True
+    status: Literal["ANSWERED", "UNANSWERABLE"] = "ANSWERED"
     answer_summary: str
     certified_kpi_id: str
     sql_query: str
     result_sha256: str
+    evidence_call_id: str = ""
+    row_count: int = 0
+    truncated: bool = False
     rows: list[dict[str, Any]]
     source_mode: Literal["auto_ontology_mcp", "certified_sql_fallback"]
+
+
+class OntologyKPIItem(BaseModel):
+    """Metadata and certified ANSI SQL definition for one SqlAttribute KPI."""
+
+    kpi_id: str
+    name: str
+    term_id: str
+    description: str
+    tables: list[str]
+    grain_note: str
+    sql: str
+
+
+class OntologyKPIsResponse(BaseModel):
+    """Catalog response listing all certified Auto Ontology KPIs."""
+
+    database_role: str = "verigreen_ontology_ro"
+    kpis: list[OntologyKPIItem]
