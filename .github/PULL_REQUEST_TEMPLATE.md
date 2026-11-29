@@ -25,7 +25,7 @@
 - [ ] Deterministic Skeptic (`SK_*`), `INVESTIGATOR_MODEL` vs. `SKEPTIC_MODEL` isolation, and Phase 4 `MISSING_EVIDENCE` gate are enforced
 - [ ] Medallion SSOT enforces MECE quarantine conservation (`< 1e-6`), Post-Quarantine Ranking-Flip checks, and explicit 3-grain honesty
 - [ ] Zero `.env` files, API keys, or secrets staged or committed (`python scripts/check_staged_secrets.py --all` passes)
-- [ ] Zero em-dashes, zero hardcoded colors outside `theme.py`, zero AI cliches, and verified `Gabriel Okundaye` metadata (`python scripts/audit_deliverables.py` passes)
+- [ ] Zero em-dashes, zero hardcoded colors outside `theme.py`, zero AI cliches, and verified team author metadata (`Gabriel Okundaye, David Somenu, Nurudeen Akosile`) via `python scripts/audit_deliverables.py`
 
 ## Scaled TBD & Rollback
 

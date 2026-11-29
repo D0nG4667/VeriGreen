@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from verigreen_domain.schemas import ML_FEATURE_DISPLAY_NAMES, QUADRANT_BY_ID
+from verigreen_domain.schemas import ML_FEATURE_DISPLAY_NAMES, QUADRANT_BY_ID, TEAM_AUTHORS
 
 
 @dataclass(frozen=True)
@@ -180,7 +180,7 @@ class ReportContext:
         )
 
         return cls(
-            author="Gabriel Okundaye",
+            author=TEAM_AUTHORS,
             generated_utc=str(m.get("generated_utc") or datetime.now(UTC).isoformat()),
             total_sovereigns=int(
                 _first_present(mece.get("total_sovereigns"), m.get("total_sovereigns"), default=0)

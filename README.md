@@ -1,7 +1,7 @@
 # VeriGreen
 
 **Verified Resource Efficiency. Unlocked Inclusive Capital.**  
-*10Alytics Global Hackathon 2026 | Track 2: Finance & UN SDG 12 | Author: Gabriel Okundaye*
+*10Alytics Global Hackathon 2026 | Track 2: Finance & UN SDG 12 | Authors: Gabriel Okundaye, David Somenu, Nurudeen Akosile*
 
 ![VeriGreen Hero Telemetry Banner](apps/web/public/brand/verigreen-hero-banner.jpg)
 

@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-11-28T22:29:17.129035+00:00",
+  "generated_utc": "2026-11-29T08:38:58.977228+00:00",
   "analytical_grain": "country_year (macro sovereign benchmarks; never metered firm emissions)",
   "used_sample_fallback": false,
   "panel_rows": 2796,
@@ -168,9 +168,9 @@
     "dropped_incomplete_from_top10": []
   },
   "findex_alignment_breakdown": {
-    "unmapped": 976,
+    "asof_backward_carry": 1258,
     "exact_year": 562,
-    "asof_backward_carry": 1258
+    "unmapped": 976
   },
   "silver_defects_summary": [
     {

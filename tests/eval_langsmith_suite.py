@@ -90,7 +90,7 @@ def write_accuracy_report(
     lines = [
         "# VeriGreen Accuracy, Calibration & Adversarial Evaluation Report",
         "",
-        "- **Author:** Gabriel Okundaye",
+        "- **Authors:** Gabriel Okundaye, David Somenu, Nurudeen Akosile",
         f"- **Generated (UTC):** {datetime.now(UTC).isoformat()}",
         f"- **Evaluation Mode:** `{mode}`",
         f"- **Gold Dataset Cases Evaluated:** {total_cases}",

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from verigreen_domain import __version__
+from verigreen_domain import TEAM_AUTHORS, __version__
 from verigreen_domain.audit import (
     GENESIS_HASH,
     ChainEntry,
@@ -42,6 +42,7 @@ from verigreen_domain.viz import (
 
 def test_version_and_registries() -> None:
     assert __version__ == "0.1.0"
+    assert TEAM_AUTHORS == "Gabriel Okundaye, David Somenu, Nurudeen Akosile"
     assert len(QUADRANT_BY_ID) == 4
     assert len(MECE_BUCKETS) == 5
     assert "RULE_MAX_DSR_40_PCT" in COVENANT_BY_ID

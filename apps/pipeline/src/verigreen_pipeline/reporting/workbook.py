@@ -1,4 +1,4 @@
-"""Dynamic Excel workbook compiler with live Excel formulas and Gabriel Okundaye metadata."""
+"""Dynamic Excel workbook compiler with live Excel formulas and team author metadata."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from verigreen_domain.schemas import QUADRANTS
+from verigreen_domain.schemas import QUADRANTS, TEAM_AUTHORS
 from verigreen_domain.viz.theme import palette_hex_bare
 from verigreen_pipeline.reporting.context import ReportContext
 
@@ -33,7 +33,7 @@ def _style_header(ws: object, row: int, headers: tuple[str, ...]) -> None:
         cell.alignment = Alignment(horizontal="left", vertical="center")
 
 
-def sanitize_ooxml_author(package_path: Path, author: str = "Gabriel Okundaye") -> None:
+def sanitize_ooxml_author(package_path: Path, author: str = TEAM_AUTHORS) -> None:
     """Rewrite docProps/core.xml and strip third-party tool signatures inside XLSX/PPTX."""
     now_iso = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     core_xml = (
@@ -210,7 +210,7 @@ def build_financial_workbook(ctx: ReportContext, out_path: Path) -> Path:
         row=1, column=1, value="VeriGreen Proof-Verified Green Credit Financial Model"
     ).font = _font(bold=True, size=14, token="forest_950")
     ws_exec.cell(
-        row=2, column=1, value=f"Author: {ctx.author} | UTC Snapshot: {ctx.generated_utc}"
+        row=2, column=1, value=f"Authors: {ctx.author} | UTC Snapshot: {ctx.generated_utc}"
     ).font = _font(size=10, token="ink_600")
     row = 4
     _style_header(ws_exec, row, ("Metric", "Value", "Source / Formula Basis"))

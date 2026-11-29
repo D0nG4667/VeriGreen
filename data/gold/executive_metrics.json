@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
-  "author": "Gabriel Okundaye",
-  "generated_utc": "2026-11-28T22:29:17.129035+00:00",
+  "author": "Gabriel Okundaye, David Somenu, Nurudeen Akosile",
+  "generated_utc": "2026-11-29T08:38:58.977228+00:00",
   "headline_kpis": {
     "verified_sovereigns_count": 156,
     "quarantined_sovereigns_count": 75,

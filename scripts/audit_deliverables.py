@@ -13,7 +13,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-EXPECTED_AUTHOR = "Gabriel Okundaye"
+EXPECTED_AUTHOR = "Gabriel Okundaye, David Somenu, Nurudeen Akosile"
 
 ROOT_DOC_CANDIDATES = (
     "README.md",

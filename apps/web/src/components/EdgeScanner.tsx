@@ -274,7 +274,7 @@ export function EdgeScanner({ onResult }: EdgeScannerProps) {
     if (!outcome) return;
     const card = {
       platform: "VeriGreen SDG 12 Impact Certificate",
-      author: "Gabriel Okundaye",
+      author: "Gabriel Okundaye, David Somenu, Nurudeen Akosile",
       application_id: outcome.application_id,
       country_iso3: outcome.country_iso3,
       final_decision: outcome.final_decision,

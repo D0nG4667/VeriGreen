@@ -7,7 +7,7 @@ from pathlib import Path
 
 from fpdf import FPDF
 
-from verigreen_domain.schemas import COVENANT_RULES, QUADRANTS
+from verigreen_domain.schemas import COVENANT_RULES, QUADRANTS, TEAM_AUTHORS
 from verigreen_domain.viz.theme import hex_to_rgb
 from verigreen_pipeline.reporting.context import ReportContext, build_roadmap_phases
 
@@ -40,15 +40,15 @@ class _VeriGreenPDF(FPDF):
         self.cell(
             0,
             5,
-            f"VeriGreen SSOT Report | Author: {self.author_name} | Page {self.page_no()}",
+            f"VeriGreen SSOT Report | Authors: {self.author_name} | Page {self.page_no()}",
             align="R",
         )
 
 
-def stamp_pdf_metadata(pdf_path: Path, *, title: str, author: str = "Gabriel Okundaye") -> None:
-    """Append an ISO 32000-1 incremental update so /Author (Gabriel Okundaye) is exact ASCII."""
+def stamp_pdf_metadata(pdf_path: Path, *, title: str, author: str = TEAM_AUTHORS) -> None:
+    """Append an ISO 32000-1 incremental update so /Author ASCII metadata matches TEAM_AUTHORS."""
     raw = pdf_path.read_bytes()
-    if b"/Author (Gabriel Okundaye)" in raw and author == "Gabriel Okundaye":
+    if f"/Author ({author})".encode("ascii", "replace") in raw:
         return
 
     safe_title = (
@@ -414,7 +414,7 @@ def render_all_pdfs(
     use_browser: bool = True,
     brand_dir: Path | None = None,
 ) -> dict[str, Path]:
-    """Render all 4 executive PDFs with embedded SVGs and strict Gabriel Okundaye stamping."""
+    """Render all 4 executive PDFs with embedded SVGs and TEAM_AUTHORS metadata stamping."""
     _ = use_browser
     charts = chart_paths or {}
     reports_dir.mkdir(parents=True, exist_ok=True)

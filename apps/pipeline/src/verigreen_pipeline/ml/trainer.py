@@ -29,7 +29,7 @@ from sklearn.model_selection import GroupKFold, KFold, StratifiedGroupKFold, Str
 from sklearn.pipeline import Pipeline
 from xgboost import XGBRegressor
 
-from verigreen_domain.schemas import validate_required_columns
+from verigreen_domain.schemas import TEAM_AUTHORS, validate_required_columns
 from verigreen_pipeline.ml.features import (
     AXIS1_ALL_FEATURES,
     AXIS1_CORE_FEATURES,
@@ -41,7 +41,7 @@ from verigreen_pipeline.ml.features import (
     assert_no_target_leakage,
 )
 
-AUTHOR_NAME = "Gabriel Okundaye"
+AUTHOR_NAME = TEAM_AUTHORS
 MODEL_VERSION = "verigreen-ml-v1.0"
 SHAP_ADDITIVITY_TOL = 1e-4
 AFRICA_SHOWCASE_ISO3: tuple[str, ...] = ("KEN", "NGA", "UGA", "ETH", "ZAF", "GHA")

@@ -15,5 +15,5 @@
 <rect x="135" y="236" width="460" height="26" rx="6" fill="#F4F9F6"/>
 <rect x="135" y="236" width="390" height="26" rx="6" fill="#E29E1C"/>
 <text x="610" y="254" font-size="13" font-weight="700" font-family="JetBrains Mono, monospace" fill="#11221B">84.89 / 100</text>
-<text x="28" y="346" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" fill="#4A6157">VeriGreen SSOT Telemetry | Author: Gabriel Okundaye</text>
+<text x="28" y="346" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" fill="#4A6157">VeriGreen SSOT Telemetry | Authors: Gabriel Okundaye, David Somenu, Nurudeen Akosile</text>
 </svg>

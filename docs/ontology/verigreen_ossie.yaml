@@ -1,6 +1,6 @@
 version: "1.0"
 name: verigreen_certified_ontology
-author: Gabriel Okundaye
+author: Gabriel Okundaye, David Somenu, Nurudeen Akosile
 database_role: verigreen_ontology_ro
 read_only: true
 statement_timeout_seconds: 15

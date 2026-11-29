@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
-  "author": "Gabriel Okundaye",
+  "author": "Gabriel Okundaye, David Somenu, Nurudeen Akosile",
   "model_version": "verigreen-ml-v1.0",
-  "generated_utc": "2026-11-28T23:55:04.402076+00:00",
+  "generated_utc": "2026-11-29T08:40:02.421450+00:00",
   "additivity_tolerance": 0.0001,
   "axis1_max_additivity_error": 9.769962616701378e-15,
   "axis2_max_additivity_error": 7.051974534988403e-05,

@@ -44,7 +44,7 @@ def _svg_footer(author: str, width: int, height: int) -> list[str]:
     muted = VERIGREEN_PALETTE["ink_600"]
     return [
         f'<text x="28" y="{height - 14}" font-family="Inter, Segoe UI, Arial, sans-serif" '
-        f'font-size="10" fill="{muted}">VeriGreen SSOT Telemetry | Author: {_esc(author)}</text>',
+        f'font-size="10" fill="{muted}">VeriGreen SSOT Telemetry | Authors: {_esc(author)}</text>',
         "</svg>",
     ]
 

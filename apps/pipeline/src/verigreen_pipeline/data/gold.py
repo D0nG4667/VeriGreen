@@ -258,7 +258,7 @@ def build_medallion_gold(root: Path) -> dict[str, Any]:
 
     executive_metrics: dict[str, Any] = {
         "schema_version": "1.0",
-        "author": "Gabriel Okundaye",
+        "author": "Gabriel Okundaye, David Somenu, Nurudeen Akosile",
         "generated_utc": quality_report["generated_utc"],
         "headline_kpis": {
             "verified_sovereigns_count": verified_df.height,
@@ -305,7 +305,7 @@ def build_medallion_gold(root: Path) -> dict[str, Any]:
     )
     global_manifest = {
         "schema_version": "1.0",
-        "author": "Gabriel Okundaye",
+        "author": "Gabriel Okundaye, David Somenu, Nurudeen Akosile",
         "generated_utc": quality_report["generated_utc"],
         "bronze": bronze_manifest,
         "artifacts": [
