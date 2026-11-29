@@ -141,6 +141,25 @@ export const SimulateSwitchesResponseSchema = z.object({
 
 export type SimulateSwitchesResponse = z.infer<typeof SimulateSwitchesResponseSchema>;
 
+export const BillExtractResponseSchema = z.object({
+  proof_phash: z.string(),
+  sha256_hex: z.string(),
+  filename: z.string(),
+  mime_type: z.string(),
+  size_bytes: z.number(),
+  extracted_text: z.string(),
+  energy_spend_usd: z.number().nullable().optional(),
+  kwh: z.number().nullable().optional(),
+  unit_tariff_usd: z.number().nullable().optional(),
+  claimed_solar_share_pct: z.number().nullable().optional(),
+  has_editing_software_exif: z.boolean().default(false),
+  prompt_injection_hits: z.array(z.string()).default([]),
+  extraction_mode: z.enum(["vision_llm", "deterministic_parser"]),
+  ephemeral_photo_deleted: z.boolean().default(true),
+});
+
+export type BillExtractResponse = z.infer<typeof BillExtractResponseSchema>;
+
 export const ReaChainEventSchema = z.object({
   event_id: z.number(),
   application_id: z.string().optional(),

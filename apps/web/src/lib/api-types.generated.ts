@@ -98,6 +98,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/underwrite/extract-bill": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Extract Bill Upload
+     * @description Inspect an uploaded utility bill strictly in RAM, screen for tampering, and discard bytes.
+     */
+    post: operations["extract_bill_upload_api_v1_underwrite_extract_bill_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/underwrite/stream": {
     parameters: {
       query?: never;
@@ -363,6 +383,59 @@ export interface components {
       corrupted_event_id?: number | null;
       /** Reason */
       reason: string;
+    };
+    /**
+     * BillExtractResponse
+     * @description Ephemeral bill inspection response returned without persisting raw upload bytes.
+     */
+    BillExtractResponse: {
+      /** Proof Phash */
+      proof_phash: string;
+      /** Sha256 Hex */
+      sha256_hex: string;
+      /** Filename */
+      filename: string;
+      /** Mime Type */
+      mime_type: string;
+      /** Size Bytes */
+      size_bytes: number;
+      /** Extracted Text */
+      extracted_text: string;
+      /** Energy Spend Usd */
+      energy_spend_usd?: number | null;
+      /** Kwh */
+      kwh?: number | null;
+      /** Unit Tariff Usd */
+      unit_tariff_usd?: number | null;
+      /** Claimed Solar Share Pct */
+      claimed_solar_share_pct?: number | null;
+      /**
+       * Has Editing Software Exif
+       * @default false
+       */
+      has_editing_software_exif: boolean;
+      /** Prompt Injection Hits */
+      prompt_injection_hits?: string[];
+      /**
+       * Extraction Mode
+       * @enum {string}
+       */
+      extraction_mode: "vision_llm" | "deterministic_parser";
+      /**
+       * Ephemeral Photo Deleted
+       * @default true
+       */
+      ephemeral_photo_deleted: boolean;
+    };
+    /** Body_extract_bill_upload_api_v1_underwrite_extract_bill_post */
+    Body_extract_bill_upload_api_v1_underwrite_extract_bill_post: {
+      /** File */
+      file: string;
+      /**
+       * Country Iso3
+       * @default NGA
+       */
+      country_iso3: string;
     };
     /**
      * ConsentRequest
@@ -1182,6 +1255,39 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["SimulateSwitchesResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  extract_bill_upload_api_v1_underwrite_extract_bill_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_extract_bill_upload_api_v1_underwrite_extract_bill_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BillExtractResponse"];
         };
       };
       /** @description Validation Error */

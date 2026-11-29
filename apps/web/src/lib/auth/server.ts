@@ -10,7 +10,15 @@ declare global {
   var __verigreenNeonAuthMiddleware: NeonAuthMiddleware | undefined;
 }
 
-const PUBLIC_ROUTES = ["/", "/simulator", "/trace", "/ontology", "/use-cases", "/api/health/neon"];
+const PUBLIC_ROUTES = [
+  "/",
+  "/apply",
+  "/simulator",
+  "/trace",
+  "/ontology",
+  "/use-cases",
+  "/api/health/neon",
+];
 
 function normalizeBaseUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, "");
@@ -30,7 +38,7 @@ function isPlaceholderSecret(secret: string): boolean {
 }
 
 /**
- * Return true when Managed Better Auth URL and non-placeholder >=32 char cookie secret are set.
+ * Return true when authentication service URL and non-placeholder >=32 char cookie secret are set.
  */
 export function isNeonAuthConfigured(): boolean {
   const rawBaseUrl = process.env.NEON_AUTH_BASE_URL?.trim() ?? "";
