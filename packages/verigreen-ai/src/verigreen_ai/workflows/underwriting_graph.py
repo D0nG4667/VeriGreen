@@ -18,6 +18,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
 from verigreen_ai.llm.factory import ModelRoutingConfig, assert_distinct_models, try_init_chat_model
+from verigreen_ai.mcp.ontology_client import AutoOntologyMCPClient
 from verigreen_ai.ml.scorer import score_applicant_off_context
 from verigreen_ai.prompts.loader import load_prompt
 from verigreen_ai.workflows.state import UnderwritingState
@@ -109,9 +110,13 @@ def _load_country_baselines(path_str: str, mtime_ns: int) -> dict[str, dict[str,
 
 
 def _default_ontology_lookup(repo_root: Path) -> OntologyLookup:
+    ont_yaml = repo_root / "docs" / "ontology" / "verigreen_ossie.yaml"
+    client = AutoOntologyMCPClient(repo_root=repo_root) if ont_yaml.is_file() else None
     quad_path = repo_root / "data" / "processed" / "country_latest_quadrant.json"
 
     def _lookup(iso3: str, industry_isic: str) -> dict[str, Any]:
+        if client is not None:
+            return client.ask_country_baseline(iso3, industry_isic)
         mtime = quad_path.stat().st_mtime_ns if quad_path.is_file() else 0
         baselines = _load_country_baselines(str(quad_path), mtime)
         row = baselines.get(iso3.upper(), {})
@@ -274,7 +279,7 @@ def build_underwriting_graph(
         isic = state["industry_isic"]
         ontology_ctx = lookup_fn(iso3, isic)
         ml_res = state.get("ml_scoring") or {}
-        call_id = f"ontology_chk_{uuid4().hex[:8]}"
+        call_id = str(ontology_ctx.get("evidence_call_id") or f"ontology_chk_{uuid4().hex[:8]}")
 
         drivers = ", ".join(
             str(d.get("display_name", d.get("feature")))

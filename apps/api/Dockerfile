@@ -6,6 +6,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 COPY packages ./packages
 COPY apps/api ./apps/api
+COPY docs/ontology ./docs/ontology
 
 RUN uv sync --frozen --no-dev --package verigreen-api
 

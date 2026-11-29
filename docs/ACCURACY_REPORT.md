@@ -1,7 +1,7 @@
 # VeriGreen Accuracy, Calibration & Adversarial Evaluation Report
 
 - **Author:** Gabriel Okundaye
-- **Generated (UTC):** 2026-11-29T02:26:59.409589+00:00
+- **Generated (UTC):** 2026-11-29T02:50:36.570772+00:00
 - **Evaluation Mode:** `local-deterministic-zero-key`
 - **Gold Dataset Cases Evaluated:** 30
 
@@ -30,3 +30,10 @@
 - OCR extraction accuracy degrades on severely crumpled or faded thermal utility receipts.
 - Emissions avoided use national grid factors (Ember) when borrower smart-meter telemetry is unavailable.
 - Formal covenant checks (`z3-solver`) are exact for verified inputs and depend on Phase 4 Skeptic proof validation.
+
+## 4. Certified Semantic Layer (Auto Ontology Control vs. Treatment SQL Eval)
+
+| Metric | Control (Raw DDL) | Treatment (Certified Ontology) |
+| :--- | ---: | ---: |
+| `exact_match_12q` | 0.2500 | 1.0000 |
+| `unanswerable_refusal` | 0.0000 | 1.0000 |
