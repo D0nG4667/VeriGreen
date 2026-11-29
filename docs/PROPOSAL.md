@@ -45,3 +45,4 @@ flowchart LR
 - National macro baselines (`Ember` gCO2e/kWh and `UNEP` material productivity) benchmark grid and sector context and must not be mistaken for metered firm emissions when borrower telemetry is absent.
 - Five restricted third-party microdata files remain gated as `AWAITING_MANUAL_DROPIN` until dropped into Bronze storage, so live panel metrics currently run strictly on verified public World Bank, IMF, UNEP, and Ember series.
 - Formal `z3-solver` proofs guarantee exact mathematical compliance on verified inputs, making Phase 1 prompt-injection defense and Phase 4 Skeptic rules mandatory gates rather than optional steps.
+- Hackathon deployments run in zero-login inline-metadata mode per [ADR-006](adr/ADR-006.md) for instant judging; commercial production hardening adds Better Auth (JWKS RBAC) and MinIO/S3 WORM binary proof storage per [ADR-009](adr/ADR-009.md) and [docs/PRODUCTION_SECURITY_STORAGE_PLAN.md](PRODUCTION_SECURITY_STORAGE_PLAN.md).

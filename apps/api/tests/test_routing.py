@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
 from verigreen_ai.llm.factory import ModelRoutingConfig, assert_distinct_models
+from verigreen_ai.mcp.ontology_client import _hash_rows, _normalize_sql_value
 from verigreen_ai.prompts.loader import load_prompt
 from verigreen_api.dependencies import AppContainer, get_container
 from verigreen_api.main import create_app
@@ -185,3 +189,12 @@ def test_langgraph_missing_evidence_skeptic_z3_hitl_and_sse() -> None:
     assert sse.status_code == 200
     assert "event: phase_update" in sse.text
     assert "event: workflow_complete" in sse.text
+
+
+def test_ontology_hash_rows_normalizes_postgres_decimal_and_uuid() -> None:
+    sample_uuid = uuid4()
+    ts = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
+    pg_rows = [{"avg_score": Decimal("48.93"), "ts": ts, "agent_id": sample_uuid}]
+    sqlite_rows = [{"avg_score": 48.93, "ts": ts.isoformat(), "agent_id": str(sample_uuid)}]
+    assert _normalize_sql_value(Decimal("48.93")) == 48.93
+    assert _hash_rows(pg_rows) == _hash_rows(sqlite_rows)

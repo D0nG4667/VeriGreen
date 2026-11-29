@@ -10,6 +10,7 @@ const NAV_LINKS = [
   { href: "/simulator", label: "Policy Simulator" },
   { href: "/trace", label: "SHA-256 Trace & Tamper" },
   { href: "/ontology", label: "Certified Ledger SQL" },
+  { href: "/account", label: "Pilot Account" },
 ] as const;
 
 export function AppShell({ children }: Readonly<{ children: ReactNode }>) {

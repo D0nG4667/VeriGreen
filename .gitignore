@@ -35,6 +35,8 @@ data/silver/*.parquet
 data/gold/*.parquet
 data/processed/*.parquet
 data/processed/*.joblib
+!data/processed/inclusion_model.joblib
+!data/processed/efficiency_model.joblib
 
 # OS & Editor artifacts
 .DS_Store
@@ -49,3 +51,4 @@ Thumbs.db
 scratch/
 .graphify_cache/
 graphify-out/
+.neon

@@ -3,10 +3,15 @@ FROM python:3.12-slim
 COPY --from=ghcr.io/astral-sh/uv:0.6 /uv /uvx /bin/
 
 WORKDIR /app
+ENV REPO_ROOT=/app
 COPY pyproject.toml uv.lock ./
 COPY packages ./packages
 COPY apps/api ./apps/api
 COPY docs/ontology ./docs/ontology
+COPY data/processed/inclusion_model.joblib /app/data/processed/inclusion_model.joblib
+COPY data/processed/efficiency_model.joblib /app/data/processed/efficiency_model.joblib
+COPY data/processed/country_latest_quadrant.json /app/data/processed/country_latest_quadrant.json
+COPY data/gold/executive_metrics.json /app/data/gold/executive_metrics.json
 
 RUN uv sync --frozen --no-dev --package verigreen-api
 

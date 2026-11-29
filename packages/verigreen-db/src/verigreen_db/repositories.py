@@ -6,6 +6,7 @@ import asyncio
 import copy
 import json
 import math
+import sys
 import threading
 from collections.abc import Coroutine, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -96,14 +97,20 @@ def _format_pgvector(embedding: Sequence[float], dims: int = _PGVECTOR_DIM) -> s
     return "[" + ",".join(f"{v:.8f}" for v in values) + "]"
 
 
+def _asyncio_run[T](coro: Coroutine[Any, Any, T]) -> T:
+    if sys.platform == "win32":
+        return asyncio.run(coro, loop_factory=asyncio.SelectorEventLoop)
+    return asyncio.run(coro)
+
+
 def _run_async[T](coro: Coroutine[Any, Any, T]) -> T:
     """Run an async repository coroutine safely from sync callers even under an active loop."""
     try:
         asyncio.get_running_loop()
     except RuntimeError:
-        return asyncio.run(coro)
+        return _asyncio_run(coro)
     with ThreadPoolExecutor(max_workers=1) as pool:
-        return pool.submit(asyncio.run, coro).result()
+        return pool.submit(_asyncio_run, coro).result()
 
 
 class REALedgerRepository(Protocol):

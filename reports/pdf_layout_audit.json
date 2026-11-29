@@ -5,7 +5,7 @@
     "VeriGreen_Executive_Audit_Report.pdf": {
       "page_count": 8,
       "min_non_final_fill": 0.8019,
-      "final_fill": 0.7564,
+      "final_fill": 0.8857,
       "max_overflow_mm": 0.0,
       "pages": [
         {
@@ -59,9 +59,9 @@
         },
         {
           "page": 8,
-          "used_mm": 201.19,
+          "used_mm": 235.59,
           "usable_mm": 266.0,
-          "fill_ratio": 0.7564,
+          "fill_ratio": 0.8857,
           "overflow_mm": 0.0
         }
       ]
@@ -80,9 +80,9 @@
         },
         {
           "page": 2,
-          "used_mm": 236.21,
+          "used_mm": 247.61,
           "usable_mm": 266.0,
-          "fill_ratio": 0.888,
+          "fill_ratio": 0.9309,
           "overflow_mm": 0.0
         }
       ]
