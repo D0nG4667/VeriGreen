@@ -29,6 +29,7 @@ from sklearn.model_selection import GroupKFold, KFold, StratifiedGroupKFold, Str
 from sklearn.pipeline import Pipeline
 from xgboost import XGBRegressor
 
+from verigreen_domain.schemas import validate_required_columns
 from verigreen_pipeline.ml.features import (
     AXIS1_ALL_FEATURES,
     AXIS1_CORE_FEATURES,
@@ -88,15 +89,12 @@ def _build_axis2_pipeline() -> Pipeline:
 
 
 def _to_feature_matrix(df: pl.DataFrame, feature_cols: tuple[str, ...]) -> NDArray[np.float64]:
-    exprs = [
-        (
-            pl.col(col).cast(pl.Float64)
-            if df.schema.get(col) == pl.Boolean
-            else pl.col(col).cast(pl.Float64)
-        )
-        for col in feature_cols
-    ]
-    return df.select(exprs).to_numpy().astype(np.float64)
+    validate_required_columns(df.columns, feature_cols, "ml_feature_panel")
+    return (
+        df.select([pl.col(col).cast(pl.Float64, strict=False) for col in feature_cols])
+        .to_numpy()
+        .astype(np.float64)
+    )
 
 
 def _extract_tree_shap(
@@ -151,8 +149,14 @@ def _eval_axis1_cv(
     use_group_cv: bool,
     compute_shap: bool = False,
 ) -> dict[str, Any]:
+    if len(y_vec) < 2:
+        raise ValueError("Axis 1 training requires at least 2 observations.")
     unique_groups = len(set(groups.tolist()))
     min_class = int(min(np.sum(y_vec == 0), np.sum(y_vec == 1)))
+    if min_class < 2:
+        raise ValueError("Axis 1 training requires at least 2 samples in each class.")
+    if use_group_cv and unique_groups < 2:
+        raise ValueError("Axis 1 StratifiedGroupKFold requires at least 2 unique country groups.")
     n_splits = max(2, min(5, unique_groups if use_group_cv else len(y_vec), min_class))
 
     if use_group_cv:
@@ -170,7 +174,13 @@ def _eval_axis1_cv(
     for tr_idx, va_idx in splits:
         pipe = _build_axis1_pipeline()
         pipe.fit(x_mat[tr_idx], y_vec[tr_idx])
-        probs = np.asarray(pipe.predict_proba(x_mat[va_idx])[:, 1], dtype=np.float64)
+        model = pipe.named_steps["model"]
+        classes = list(getattr(model, "classes_", [0, 1]))
+        proba_mat = np.asarray(pipe.predict_proba(x_mat[va_idx]), dtype=np.float64)
+        if 1 in classes:
+            probs = proba_mat[:, classes.index(1)]
+        else:
+            probs = np.zeros(len(va_idx), dtype=np.float64)
         oof_prob[va_idx] = probs
         if compute_shap and oof_shap is not None:
             fold_shap, _, fold_err = _extract_tree_shap(pipe, x_mat[va_idx], is_classifier=True)
@@ -201,7 +211,11 @@ def _eval_axis2_cv(
     use_group_cv: bool,
     compute_shap: bool = False,
 ) -> dict[str, Any]:
+    if len(y_vec) < 2:
+        raise ValueError("Axis 2 training requires at least 2 observations.")
     unique_groups = len(set(groups.tolist()))
+    if use_group_cv and unique_groups < 2:
+        raise ValueError("Axis 2 GroupKFold requires at least 2 unique country groups.")
     n_splits = max(2, min(5, unique_groups if use_group_cv else len(y_vec)))
 
     if use_group_cv:
@@ -272,7 +286,7 @@ def _compute_subgroup_fairness(
     y_true: NDArray[np.int64],
     y_prob: NDArray[np.float64],
 ) -> dict[str, Any]:
-    is_africa = df["is_africa"].to_numpy().astype(bool)
+    is_africa = df["is_africa"].fill_null(False).to_numpy().astype(bool)
     gdp_col = df["wb_gdp_per_capita_usd"].cast(pl.Float64).to_numpy()
     valid_gdp = gdp_col[~np.isnan(gdp_col)]
     median_gdp = float(np.median(valid_gdp)) if valid_gdp.size else 0.0
@@ -404,6 +418,19 @@ def train_dual_axis_models(
     repo_root = (root or Path.cwd()).resolve()
     gold_panel_path = repo_root / "data" / "gold" / "macro_green_finance_panel.parquet"
     df = panel_df if panel_df is not None else pl.read_parquet(gold_panel_path)
+    validate_required_columns(
+        df.columns,
+        (
+            "iso3",
+            "country_name",
+            "year",
+            "is_africa",
+            "source_baseline_findex_account_pct",
+            "ext_ember_gco2_per_kwh",
+            "ember_ci_source_year",
+        ),
+        "gold_panel",
+    )
 
     assert_no_target_leakage(AXIS1_CORE_FEATURES, AXIS1_FORBIDDEN_LEAKAGE_COLS, "axis1_core")
     assert_no_target_leakage(AXIS1_ALL_FEATURES, AXIS1_FORBIDDEN_LEAKAGE_COLS, "axis1_enriched")

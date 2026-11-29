@@ -5,6 +5,10 @@ from __future__ import annotations
 from collections.abc import Sequence
 from collections.abc import Set as AbstractSet
 
+from verigreen_domain.schemas import ML_FEATURE_DISPLAY_NAMES
+
+FEATURE_DISPLAY_NAMES: dict[str, str] = ML_FEATURE_DISPLAY_NAMES
+
 AXIS1_CORE_FEATURES: tuple[str, ...] = (
     "imf_fas_branches_per_100k",
     "imf_fas_atms_per_100k",
@@ -72,24 +76,6 @@ AXIS2_FORBIDDEN_LEAKAGE_COLS: frozenset[str] = frozenset(
         "has_complete_dual_axis_evidence",
     }
 )
-
-FEATURE_DISPLAY_NAMES: dict[str, str] = {
-    "findex_account_pct": "Formal Financial Account Ownership (% Adults)",
-    "imf_fas_branches_per_100k": "Bank Branches per 100k Adults (IMF FAS)",
-    "imf_fas_atms_per_100k": "ATMs per 100k Adults (IMF FAS)",
-    "wb_private_credit_pct_gdp": "Domestic Private Credit (% of GDP)",
-    "wb_gdp_per_capita_usd": "GDP per Capita (USD)",
-    "population": "National Population",
-    "is_africa": "Africa Sovereign Indicator",
-    "year": "Observation Year",
-    "wb_electricity_access_pct": "Population with Electricity Access (%)",
-    "wb_clean_cooking_pct": "Clean Cooking Access (%)",
-    "wb_renewable_energy_pct": "Renewable Final Energy Share (%)",
-    "ext_unep_dmc_per_gdp": "Material Consumption per GDP (UNEP SDG 12.2.2)",
-    "ext_unep_dmc_per_capita": "Material Consumption per Capita (Tonnes, UNEP)",
-    "ext_ember_gco2_per_kwh": "Grid Carbon Intensity (gCO2e/kWh, Ember)",
-    "ext_ember_renewables_share_pct": "Grid Renewables Share (%, Ember)",
-}
 
 
 def assert_no_target_leakage(
