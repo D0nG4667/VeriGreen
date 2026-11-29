@@ -3,7 +3,13 @@ name = "verigreen-observability"
 version = "0.1.0"
 description = "Structured JSON logging, LangSmith traceability helpers, and AI FinOps token/USD cost tracking"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "verigreen-guards",
+    "langsmith>=0.3",
+]
+
+[tool.uv.sources]
+verigreen-guards = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

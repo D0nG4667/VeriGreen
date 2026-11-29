@@ -5,8 +5,15 @@ description = "Versioned YAML prompts, LangGraph 5-phase underwriting workflow, 
 requires-python = ">=3.12"
 dependencies = [
     "verigreen-domain",
+    "verigreen-db",
     "verigreen-guards",
     "verigreen-observability",
+    "langgraph>=0.3",
+    "langchain-core>=0.3",
+    "langchain>=0.3",
+    "langsmith>=0.3",
+    "pyyaml>=6.0",
+    "pydantic>=2.10",
     "lightgbm>=4.5",
     "xgboost>=2.1",
     "shap>=0.46",
@@ -17,6 +24,7 @@ dependencies = [
 
 [tool.uv.sources]
 verigreen-domain = { workspace = true }
+verigreen-db = { workspace = true }
 verigreen-guards = { workspace = true }
 verigreen-observability = { workspace = true }
 

@@ -1,6 +1,15 @@
-"""Telemetry, structured JSON logging, and AI FinOps cost tracking."""
+"""VeriGreen structured logging, PII-safe LangSmith tracing, and FinOps cost tracking."""
 
 from __future__ import annotations
 
-__all__ = ["__version__"]
-__version__ = "0.1.0"
+from verigreen_observability.cost_tracker import ModelUsageRecord, RunCostLedger
+from verigreen_observability.logger import get_logger
+from verigreen_observability.tracer import sanitize_trace_metadata, trace_underwriting_step
+
+__all__ = [
+    "ModelUsageRecord",
+    "RunCostLedger",
+    "get_logger",
+    "sanitize_trace_metadata",
+    "trace_underwriting_step",
+]

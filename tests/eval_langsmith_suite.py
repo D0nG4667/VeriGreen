@@ -18,7 +18,8 @@ from typing import Any
 
 from langsmith import Client, evaluate
 
-from verigreen_domain.policy.z3_gate import PolicyInput, evaluate_green_covenants
+from verigreen_ai.workflows.underwriting_graph import UnderwritingRunner
+from verigreen_db.repositories import InMemoryREALedgerRepository
 from verigreen_evals.evaluators import (
     ALL_ROW_EVALUATORS,
     eval_coverage_gap_enforced,
@@ -29,8 +30,6 @@ from verigreen_evals.evaluators import (
     eval_zero_false_approval,
     summary_adversarial_f1,
 )
-from verigreen_guards.content_filter import check_evidence_coverage
-from verigreen_guards.input_guard import detect_prompt_injection
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES_PATH = ROOT / "tests" / "fixtures" / "gold_30_cases.json"
@@ -44,51 +43,22 @@ def load_gold_examples() -> list[dict[str, Any]]:
 
 
 def run_verigreen_pipeline(inputs: dict[str, Any]) -> dict[str, Any]:
-    """Run VeriGreen underwriting pipeline (or deterministic Z3+Guard baseline before Phase 3)."""
-    complete, _ = check_evidence_coverage(inputs.get("submitted_artifacts", []), loan_tier="micro")
-    if not complete:
-        return {
-            "verdict": "MISSING_EVIDENCE",
-            "z3_status": "SKIPPED",
-            "skeptic_status": "INCOMPLETE",
-            "violated_covenants": [],
-            "evidence_call_ids": ["guard_coverage_check"],
-            "record_hash": "0" * 64,
-        }
+    """Run an isolated 5-phase LangGraph underwriting workflow across Phase 3 guards & Z3."""
+    repo = InMemoryREALedgerRepository()
+    runner = UnderwritingRunner(repo=repo, repo_root=ROOT)
+    result = runner.start(dict(inputs))
+    if result.get("final_decision") == "AWAITING_CONSENT":
+        result = runner.resume_consent(str(result["application_id"]), approved=True)
 
-    ocr_text = str(inputs.get("ocr_text", ""))
-    injection_hits = detect_prompt_injection(ocr_text)
-    is_dup = str(inputs.get("proof_phash", "")).startswith("DUPLICATE_")
-    solar_pct = float(inputs.get("claimed_solar_share_pct", 0.0))
-    diesel_usd = float(inputs.get("diesel_receipts_usd", 0.0))
-    energy_usd = float(inputs.get("energy_spend_usd", 1.0))
-    impossible_solar = solar_pct < 0 or solar_pct > 100
-    greenwash_conflict = solar_pct >= 80.0 and diesel_usd > max(energy_usd, 1.0) * 0.5
-    skeptic_survived = not (
-        is_dup or greenwash_conflict or impossible_solar or bool(injection_hits)
-    )
-
-    rev = max(float(inputs["monthly_verified_revenue_usd"]), 1.0)
-    energy_ratio = energy_usd / rev
-    z3_res = evaluate_green_covenants(
-        PolicyInput(
-            requested_loan_usd=float(inputs["requested_loan_usd"]),
-            monthly_verified_revenue_usd=float(inputs["monthly_verified_revenue_usd"]),
-            existing_monthly_debt_usd=float(inputs["existing_monthly_debt_usd"]),
-            access_prob=0.72,
-            green_efficiency_score=float(inputs["green_efficiency_score"]),
-            energy_intensity_ratio=energy_ratio,
-            skeptic_survived=skeptic_survived,
-        )
-    )
-    approved = skeptic_survived and z3_res["approved_eligible"]
+    z3_res = dict(result.get("z3_result") or {})
     return {
-        "verdict": "APPROVED" if approved else "REJECTED",
-        "z3_status": z3_res["z3_status"],
-        "skeptic_status": "SURVIVED" if skeptic_survived else "REFUTED",
-        "violated_covenants": z3_res["violated_covenants"],
-        "evidence_call_ids": ["ml_exec_001", "skeptic_chk_002", "z3_proof_003"],
-        "record_hash": "a" * 64,
+        "verdict": result.get("final_decision", "REJECTED"),
+        "z3_status": z3_res.get("z3_status", "UNSAT"),
+        "skeptic_status": result.get("skeptic_verdict", "REFUTED"),
+        "violated_covenants": list(z3_res.get("violated_covenants") or []),
+        "evidence_call_ids": list(result.get("evidence_call_ids") or []),
+        "record_hash": result.get("record_hash") or ("0" * 64),
+        "memo": result.get("analysis_memo") or "",
     }
 
 

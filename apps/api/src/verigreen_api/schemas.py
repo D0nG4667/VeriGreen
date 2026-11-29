@@ -1,0 +1,182 @@
+"""Strict Pydantic v2 request/response DTO contracts for VeriGreen API v1."""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+
+class UnderwriteRequest(BaseModel):
+    """Applicant submission payload for 5-phase LangGraph green underwriting."""
+
+    application_id: str | None = Field(default=None, max_length=64)
+    agent_id: str | None = Field(default=None, max_length=64)
+    country_iso3: str = Field(default="NGA", min_length=3, max_length=3)
+    industry_isic: str = Field(default="C10_AGRO_COLDCHAIN", min_length=2, max_length=64)
+    loan_tier: Literal["micro", "sme", "corporate"] = "micro"
+    requested_loan_usd: float = Field(gt=0.0, le=5_000_000.0)
+    monthly_verified_revenue_usd: float = Field(gt=0.0, le=50_000_000.0)
+    existing_monthly_debt_usd: float = Field(default=0.0, ge=0.0)
+    energy_spend_usd: float = Field(default=120.0, ge=0.0)
+    claimed_solar_share_pct: float = Field(default=0.0)
+    diesel_receipts_usd: float = Field(default=0.0, ge=0.0)
+    green_efficiency_score: float | None = Field(default=None, ge=0.0, le=100.0)
+    submitted_artifacts: list[str] = Field(default_factory=lambda: ["utility_bill", "cashflow_3m"])
+    proof_phash: str | None = Field(default=None, max_length=128)
+    proof_embedding: list[float] | None = None
+    ocr_text: str = Field(default="", max_length=20_000)
+    kwh: float | None = Field(default=None, ge=0.0)
+    unit_tariff_usd: float | None = Field(default=None, gt=0.0)
+    fixed_charges_usd: float = Field(default=0.0, ge=0.0)
+    taxes_usd: float = Field(default=0.0, ge=0.0)
+    declared_total_usd: float | None = Field(default=None, ge=0.0)
+    has_storage_battery: bool = False
+    has_editing_software_exif: bool = False
+    bill_end_iso: str = "2026-10-31"
+    issue_date_iso: str = "2026-11-02"
+
+
+class ConsentRequest(BaseModel):
+    """Explicit borrower consent resuming LangGraph interrupt()."""
+
+    approved: bool
+
+
+class UnderwriteResponse(BaseModel):
+    """Unified underwriting response serialized for Next.js 16 and REST clients."""
+
+    application_id: str
+    country_iso3: str
+    final_decision: Literal[
+        "PENDING", "AWAITING_CONSENT", "APPROVED", "REJECTED", "MISSING_EVIDENCE"
+    ]
+    skeptic_verdict: Literal["PENDING", "SURVIVED", "REFUTED", "INCOMPLETE"]
+    skeptic_rule_hits: list[str] = Field(default_factory=list)
+    skeptic_findings: list[str] = Field(default_factory=list)
+    missing_artifacts: list[str] = Field(default_factory=list)
+    z3_result: dict[str, Any] = Field(default_factory=dict)
+    ml_scoring: dict[str, Any] = Field(default_factory=dict)
+    ontology_context: dict[str, Any] = Field(default_factory=dict)
+    analysis_memo: str = ""
+    evidence_call_ids: list[str] = Field(default_factory=list)
+    record_hash: str | None = None
+    interrupt_payload: list[dict[str, Any]] = Field(default_factory=list)
+    phase_trace: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class ReplayScenarioSummary(BaseModel):
+    """Catalog summary for a Zero-Key Judge Replay trace."""
+
+    replay_id: str
+    title: str
+    country_iso3: str
+    outcome_label: str
+    final_decision: str
+    z3_status: str
+    skeptic_verdict: str
+    green_rate_discount_bps: int
+
+
+class ReplayTraceResponse(ReplayScenarioSummary):
+    """Complete signed trace payload for instant zero-key judge playback."""
+
+    summary_banner: str
+    ml_scoring: dict[str, Any]
+    z3_result: dict[str, Any]
+    skeptic_rule_hits: list[str]
+    skeptic_findings: list[str]
+    evidence_call_ids: list[str]
+    phase_trace: list[dict[str, Any]]
+    rea_chain: list[dict[str, Any]]
+    chain_verified: bool
+    sdg12_impact: dict[str, Any]
+
+
+class QuadrantsResponse(BaseModel):
+    """Global and Africa sovereign quadrant snapshot from Medallion Gold SSOT."""
+
+    headline_kpis: dict[str, Any]
+    quadrant_counts_global: dict[str, int]
+    quadrant_counts_africa: dict[str, int]
+    sovereigns: list[dict[str, Any]]
+
+
+class SimulateRequest(BaseModel):
+    """Parameters for What-If Concessional Pool, Subsidy & Threshold Simulator."""
+
+    region: Literal["Africa", "Global", "Country"] = "Africa"
+    country_iso3: str | None = Field(default=None, min_length=3, max_length=3)
+    concessional_pool_usd_millions: float = Field(default=25.0, gt=0.0, le=5000.0)
+    green_rate_subsidy_bps: int = Field(default=250, ge=0, le=450)
+    min_green_score_threshold: float = Field(default=55.0, ge=50.0, le=85.0)
+    avg_msme_loan_usd: float = Field(default=2500.0, ge=250.0, le=100_000.0)
+
+
+class SimulateResponse(BaseModel):
+    """Deterministic capital, CO2e, and UNEP SDG 12 material intensity projection."""
+
+    region: str
+    country_iso3: str | None
+    eligible_markets_count: int
+    underserved_alpha_markets_count: int
+    msmes_banked_projected: int
+    capital_deployed_usd: float
+    capital_shifted_to_alpha_usd: float
+    energy_mwh_displaced_annual: float
+    co2e_tonnes_avoided_annual: float
+    material_intensity_reduction_pct: float
+    weighted_ember_gco2_per_kwh: float
+    estimated_borrower_interest_saved_usd: float
+
+
+class AuditVerifyRequest(BaseModel):
+    """Optional application scope filter for REA ledger verification."""
+
+    application_id: str | None = None
+
+
+class AuditVerifyResponse(BaseModel):
+    """Cryptographic hash-chain audit response."""
+
+    valid: bool
+    checked_count: int
+    corrupted_event_id: int | None = None
+    reason: str
+
+
+class SimulateTamperRequest(BaseModel):
+    """Target event selection for non-destructive tamper-detection demonstration."""
+
+    target_event_id: int | None = None
+    mutated_field: str = "tampered_discount_override"
+
+
+class SimulateTamperResponse(BaseModel):
+    """Result proving single-byte mutation breaks SHA-256 verification cleanly."""
+
+    tampered: bool
+    target_event_id: int | None = None
+    chain_valid: bool
+    checked_count: int
+    corrupted_event_id: int | None = None
+    reason: str
+    live_ledger_intact: bool
+
+
+class OntologyAskRequest(BaseModel):
+    """Natural-language question targeting the certified VeriGreen semantic ledger."""
+
+    question: str = Field(min_length=3, max_length=500)
+
+
+class OntologyAskResponse(BaseModel):
+    """Certified SQL answer, query text, and canonical SHA-256 result proof."""
+
+    question: str
+    answer_summary: str
+    certified_kpi_id: str
+    sql_query: str
+    result_sha256: str
+    rows: list[dict[str, Any]]
+    source_mode: Literal["auto_ontology_mcp", "certified_sql_fallback"]
