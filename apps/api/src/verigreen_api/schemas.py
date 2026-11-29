@@ -2,9 +2,18 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
+
+
+def _default_bill_end_iso() -> str:
+    return (datetime.now(UTC).date() - timedelta(days=5)).isoformat()
+
+
+def _default_issue_date_iso() -> str:
+    return (datetime.now(UTC).date() - timedelta(days=2)).isoformat()
 
 
 class UnderwriteRequest(BaseModel):
@@ -31,8 +40,8 @@ class UnderwriteRequest(BaseModel):
     declared_total_usd: float | None = Field(default=None, ge=0.0)
     has_storage_battery: bool = False
     has_editing_software_exif: bool = False
-    bill_end_iso: str = "2026-10-31"
-    issue_date_iso: str = "2026-11-02"
+    bill_end_iso: str = Field(default_factory=_default_bill_end_iso)
+    issue_date_iso: str = Field(default_factory=_default_issue_date_iso)
 
 
 class ConsentRequest(BaseModel):
@@ -97,7 +106,23 @@ class QuadrantsResponse(BaseModel):
     headline_kpis: dict[str, Any]
     quadrant_counts_global: dict[str, int]
     quadrant_counts_africa: dict[str, int]
+    latest_median_thresholds: dict[str, float] = Field(
+        default_factory=lambda: {"axis1_access": 53.53, "axis2_efficiency": 60.02}
+    )
     sovereigns: list[dict[str, Any]]
+
+
+class RuntimeStatusResponse(BaseModel):
+    """Live runtime operational telemetry distinguishing storage, ML, and ontology modes."""
+
+    status: Literal["ok"] = "ok"
+    service: str = "verigreen-api"
+    version: str
+    storage_mode: Literal["postgres", "in_memory"]
+    ml_mode: Literal["joblib_live", "country_prior_fallback"]
+    ontology_mode: Literal["auto_ontology_mcp", "postgres_ro", "sqlite_mirror"]
+    rea_event_count: int
+    verified_sovereigns_count: int
 
 
 class SimulateRequest(BaseModel):

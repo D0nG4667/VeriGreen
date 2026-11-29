@@ -817,6 +817,7 @@ class PostgresREALedgerRepository:
         resource_id: str | None = None,
         langsmith_run_id: str | None = None,
     ) -> StoredREAEvent:
+        inferred_iso3 = str(payload.get("country_iso3") or "NGA").strip().upper()[:3] or "NGA"
         return _run_async(
             self.append_event_async(
                 application_id=application_id,
@@ -825,6 +826,7 @@ class PostgresREALedgerRepository:
                 execution_id=execution_id,
                 evidence_call_ids=evidence_call_ids,
                 payload=payload,
+                country_iso3=inferred_iso3,
                 resource_id=resource_id,
                 langsmith_run_id=langsmith_run_id,
             )

@@ -1,5 +1,6 @@
 "use client";
 
+import { QUADRANT_COLORS, VERIGREEN_CHART_PALETTE } from "@/lib/palette";
 import type { SovereignPoint } from "@/lib/schemas";
 import { useState } from "react";
 import {
@@ -14,15 +15,10 @@ import {
   YAxis,
 } from "recharts";
 
-const QUADRANT_COLORS: Record<string, string> = {
-  underserved_green_alpha: "#E29E1C",
-  green_leaders: "#0D7A4E",
-  brown_incumbents: "#64748B",
-  structural_priority: "#C83E37",
-};
-
 interface QuadrantChartProps {
   sovereigns: SovereignPoint[];
+  thresholds?: { axis1_access: number; axis2_efficiency: number };
+  offline?: boolean;
 }
 
 interface TooltipPayloadEntry {
@@ -46,8 +42,8 @@ function CustomTooltip({
       </p>
       <p className="font-medium text-vg-emerald-700">{point.verigreen_quadrant}</p>
       <div className="mt-1 space-y-0.5 font-mono text-[11px] text-vg-ink-600 tabular-nums-strict">
-        <p>Financial Access: {point.axis1_financial_access_score.toFixed(1)} / 100</p>
-        <p>SDG 12 Efficiency: {point.axis2_resource_efficiency_score.toFixed(1)} / 100</p>
+        <p>Financial Access: {(point.axis1_financial_access_score ?? 0).toFixed(1)} / 100</p>
+        <p>SDG 12 Efficiency: {(point.axis2_resource_efficiency_score ?? 0).toFixed(1)} / 100</p>
         {point.ext_ember_gco2_per_kwh != null ? (
           <p>Ember Grid: {point.ext_ember_gco2_per_kwh.toFixed(1)} gCO2/kWh</p>
         ) : null}
@@ -56,23 +52,43 @@ function CustomTooltip({
   );
 }
 
-export function QuadrantChart({ sovereigns }: QuadrantChartProps) {
+export function QuadrantChart({ sovereigns, thresholds, offline }: QuadrantChartProps) {
   const [scope, setScope] = useState<"Africa" | "Global">("Africa");
 
+  const medianAccess = thresholds?.axis1_access ?? 53.53;
+  const medianEfficiency = thresholds?.axis2_efficiency ?? 60.02;
+
   const verified = sovereigns.filter(
-    (row) => row.has_complete_dual_axis_evidence && (scope === "Global" || row.is_africa),
+    (row) =>
+      row.has_complete_dual_axis_evidence &&
+      row.axis1_financial_access_score != null &&
+      row.axis2_resource_efficiency_score != null &&
+      (scope === "Global" || row.is_africa),
   );
 
   return (
     <section className="rounded-lg border border-vg-border-200 bg-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="font-display text-sm font-bold text-vg-forest-950">
-            Dual-Axis Capital Allocation Quadrants ({scope})
-          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-display text-sm font-bold text-vg-forest-950">
+              Dual-Axis Capital Allocation Quadrants ({scope}: {verified.length} Verified)
+            </h3>
+            {offline !== undefined ? (
+              <span
+                className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                  offline
+                    ? "border-vg-amber-500/50 bg-vg-amber-100 text-vg-forest-950"
+                    : "border-vg-emerald-700/30 bg-vg-surface-50 text-vg-emerald-700"
+                }`}
+              >
+                {offline ? "Offline Snapshot" : "Live FastAPI SSOT"}
+              </span>
+            ) : null}
+          </div>
           <p className="text-xs text-vg-ink-600">
-            Verified sovereigns after MECE quarantine: Financial Access (median 53.53) vs. SDG 12
-            Efficiency (median 60.02)
+            Verified sovereigns after MECE quarantine: Financial Access (median{" "}
+            {medianAccess.toFixed(2)}) vs. SDG 12 Efficiency (median {medianEfficiency.toFixed(2)})
           </p>
         </div>
         <div className="inline-flex rounded border border-vg-border-200 bg-vg-surface-50 p-0.5 text-xs">
@@ -92,21 +108,21 @@ export function QuadrantChart({ sovereigns }: QuadrantChartProps) {
       </div>
 
       <div className="mt-3 h-64 w-full">
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={220}>
           <ScatterChart margin={{ top: 12, right: 16, bottom: 16, left: 4 }}>
-            <CartesianGrid stroke="#D3E3DB" strokeDasharray="3 3" />
+            <CartesianGrid stroke={VERIGREEN_CHART_PALETTE.border200} strokeDasharray="3 3" />
             <XAxis
               type="number"
               dataKey="axis1_financial_access_score"
               name="Financial Access"
               domain={[0, 100]}
-              tick={{ fontSize: 11, fill: "#4A6157" }}
+              tick={{ fontSize: 11, fill: VERIGREEN_CHART_PALETTE.ink600 }}
               label={{
                 value: "Axis 1: Financial Access (0-100)",
                 position: "insideBottom",
                 offset: -8,
                 fontSize: 11,
-                fill: "#4A6157",
+                fill: VERIGREEN_CHART_PALETTE.ink600,
               }}
             />
             <YAxis
@@ -114,23 +130,31 @@ export function QuadrantChart({ sovereigns }: QuadrantChartProps) {
               dataKey="axis2_resource_efficiency_score"
               name="Resource Efficiency"
               domain={[0, 100]}
-              tick={{ fontSize: 11, fill: "#4A6157" }}
+              tick={{ fontSize: 11, fill: VERIGREEN_CHART_PALETTE.ink600 }}
               label={{
                 value: "Axis 2: SDG 12 Score",
                 angle: -90,
                 position: "insideLeft",
                 fontSize: 11,
-                fill: "#4A6157",
+                fill: VERIGREEN_CHART_PALETTE.ink600,
               }}
             />
-            <ReferenceLine x={53.53} stroke="#4A6157" strokeDasharray="4 4" />
-            <ReferenceLine y={60.02} stroke="#4A6157" strokeDasharray="4 4" />
+            <ReferenceLine
+              x={medianAccess}
+              stroke={VERIGREEN_CHART_PALETTE.ink600}
+              strokeDasharray="4 4"
+            />
+            <ReferenceLine
+              y={medianEfficiency}
+              stroke={VERIGREEN_CHART_PALETTE.ink600}
+              strokeDasharray="4 4"
+            />
             <Tooltip cursor={{ strokeDasharray: "3 3" }} content={<CustomTooltip />} />
             <Scatter name="Verified Sovereigns" data={verified}>
               {verified.map((entry) => (
                 <Cell
                   key={entry.iso3}
-                  fill={QUADRANT_COLORS[entry.quadrant_id] ?? "#64748B"}
+                  fill={QUADRANT_COLORS[entry.quadrant_id] ?? VERIGREEN_CHART_PALETTE.slate500}
                   fillOpacity={0.9}
                 />
               ))}

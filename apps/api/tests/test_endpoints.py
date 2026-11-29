@@ -114,3 +114,47 @@ def test_replay_quadrants_simulate_and_ontology_contracts() -> None:
     )
     assert unans_sse.status_code == 200
     assert "UNANSWERABLE" in unans_sse.text
+
+    # Runtime operational status endpoint
+    st = client.get("/api/v1/status")
+    assert st.status_code == 200
+    st_body = st.json()
+    assert st_body["status"] == "ok"
+    assert st_body["storage_mode"] in {"postgres", "in_memory"}
+    assert st_body["ml_mode"] in {"joblib_live", "country_prior_fallback"}
+    assert st_body["verified_sovereigns_count"] >= 150
+
+    # Zero-eligible country scope (ZAF at threshold 55) must return 0 MSMEs and $0 shifted
+    zaf_sim = client.post(
+        "/api/v1/simulate",
+        json={
+            "region": "Country",
+            "country_iso3": "ZAF",
+            "concessional_pool_usd_millions": 25.0,
+            "green_rate_subsidy_bps": 250,
+            "min_green_score_threshold": 55.0,
+            "avg_msme_loan_usd": 2500.0,
+        },
+    )
+    assert zaf_sim.status_code == 200
+    zaf_body = zaf_sim.json()
+    assert zaf_body["eligible_markets_count"] == 0
+    assert zaf_body["msmes_banked_projected"] == 0
+    assert zaf_body["capital_shifted_to_alpha_usd"] == 0.0
+    assert zaf_body["co2e_tonnes_avoided_annual"] == 0.0
+
+    # Africa SDG 12 query must route to Africa Alpha (never hijacked into synthetic corporate table)
+    africa_sdg = client.post(
+        "/api/v1/ontology/ask",
+        json={"question": "What is the SDG 12 score of Kenya in Africa?"},
+    )
+    assert africa_sdg.status_code == 200
+    assert africa_sdg.json()["certified_kpi_id"] == "kpi_africa_underserved_green_alpha_top10"
+
+    # Words containing substring "rea" ("greatest", "break") must not hijack into REA ledger
+    greatest_q = client.post(
+        "/api/v1/ontology/ask",
+        json={"question": "Which African countries have the greatest SDG 12 score?"},
+    )
+    assert greatest_q.status_code == 200
+    assert greatest_q.json()["certified_kpi_id"] == "kpi_africa_underserved_green_alpha_top10"

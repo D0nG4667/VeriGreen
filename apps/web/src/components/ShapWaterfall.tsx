@@ -1,5 +1,6 @@
 "use client";
 
+import { VERIGREEN_CHART_PALETTE } from "@/lib/palette";
 import type { ShapDriver } from "@/lib/schemas";
 import Link from "next/link";
 import { useState } from "react";
@@ -22,6 +23,40 @@ interface ShapWaterfallProps {
   violatedCovenants: string[];
   evidenceCallIds: string[];
   phaseTrace: Array<{ phase: string; status: string; summary?: string }>;
+  applicationId?: string | null;
+}
+
+interface ShapRow {
+  rowKey: string;
+  shortLabel: string;
+  fullLabel: string;
+  axisTag: string;
+  shap_impact: number;
+  isPositive: boolean;
+}
+
+interface ShapTooltipPayload {
+  payload?: ShapRow;
+}
+
+function ShapTooltip({
+  active,
+  payload,
+}: {
+  active?: boolean;
+  payload?: ShapTooltipPayload[];
+}) {
+  const row = payload?.[0]?.payload;
+  if (!active || !row) return null;
+  return (
+    <div className="rounded border border-vg-border-200 bg-white p-2 text-xs shadow-sm">
+      <p className="font-semibold text-vg-forest-950">{row.fullLabel}</p>
+      <p className="font-mono text-[11px] text-vg-ink-600 tabular-nums-strict">
+        Axis: {row.axisTag} | Impact: {row.shap_impact >= 0 ? "+" : ""}
+        {row.shap_impact.toFixed(4)}
+      </p>
+    </div>
+  );
 }
 
 export function ShapWaterfall({
@@ -31,14 +66,44 @@ export function ShapWaterfall({
   violatedCovenants,
   evidenceCallIds,
   phaseTrace,
+  applicationId,
 }: ShapWaterfallProps) {
   const [selectedHandle, setSelectedHandle] = useState<string | null>(null);
 
-  const chartData = drivers.map((d) => ({
-    label: (d.display_name ?? d.feature).slice(0, 26),
-    shap_impact: Number(d.shap_impact.toFixed(4)),
-    isPositive: d.shap_impact >= 0,
-  }));
+  const chartData: ShapRow[] = drivers.map((d, idx) => {
+    const axisTag =
+      d.axis === "financial_access"
+        ? "Access"
+        : d.axis === "resource_efficiency"
+          ? "SDG 12"
+          : "Driver";
+    const baseName = d.display_name ?? d.feature;
+    const prefix = d.axis ? `[${axisTag}] ` : "";
+    const rawLabel = `${prefix}${baseName}`;
+    const shortLabel = rawLabel.length > 28 ? `${rawLabel.slice(0, 26)}...` : rawLabel;
+    return {
+      rowKey: `${d.axis ?? "all"}-${d.feature}-${idx}`,
+      shortLabel,
+      fullLabel: baseName,
+      axisTag,
+      shap_impact: Number(d.shap_impact.toFixed(4)),
+      isPositive: d.shap_impact >= 0,
+    };
+  });
+
+  const z3BadgeClass =
+    z3Status === "SAT"
+      ? "bg-vg-emerald-700 text-white"
+      : z3Status === "SKIPPED"
+        ? "bg-vg-amber-500 text-vg-forest-950"
+        : "bg-vg-danger-600 text-white";
+
+  const traceHref =
+    applicationId && !applicationId.startsWith("offline_")
+      ? `/trace?application_id=${encodeURIComponent(applicationId)}`
+      : "/trace";
+  const activeHandle =
+    selectedHandle && evidenceCallIds.includes(selectedHandle) ? selectedHandle : null;
 
   return (
     <section className="rounded-lg border border-vg-border-200 bg-white p-4">
@@ -52,35 +117,40 @@ export function ShapWaterfall({
           </p>
         </div>
         <span
-          className={`rounded px-2.5 py-1 font-mono text-xs font-bold tabular-nums-strict ${
-            z3Status === "SAT" ? "bg-vg-emerald-700 text-white" : "bg-vg-danger-600 text-white"
-          }`}
+          className={`rounded px-2.5 py-1 font-mono text-xs font-bold tabular-nums-strict ${z3BadgeClass}`}
         >
           Z3 {z3Status} {z3Status === "SAT" ? `(-${discountBps} bps)` : ""}
         </span>
       </div>
 
       {chartData.length > 0 ? (
-        <div className="mt-3 h-44 w-full">
-          <ResponsiveContainer width="100%" height="100%">
+        <div className="mt-3 h-48 w-full">
+          <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={170}>
             <BarChart
               data={chartData}
               layout="vertical"
               margin={{ top: 4, right: 18, left: 10, bottom: 4 }}
             >
-              <CartesianGrid stroke="#D3E3DB" strokeDasharray="3 3" />
-              <XAxis type="number" tick={{ fontSize: 10, fill: "#4A6157" }} />
+              <CartesianGrid stroke={VERIGREEN_CHART_PALETTE.border200} strokeDasharray="3 3" />
+              <XAxis type="number" tick={{ fontSize: 10, fill: VERIGREEN_CHART_PALETTE.ink600 }} />
               <YAxis
                 type="category"
-                dataKey="label"
-                width={150}
-                tick={{ fontSize: 10, fill: "#11221B" }}
+                dataKey="shortLabel"
+                width={175}
+                tick={{ fontSize: 10, fill: VERIGREEN_CHART_PALETTE.ink900 }}
               />
-              <ReferenceLine x={0} stroke="#11221B" />
-              <Tooltip />
+              <ReferenceLine x={0} stroke={VERIGREEN_CHART_PALETTE.ink900} />
+              <Tooltip content={<ShapTooltip />} />
               <Bar dataKey="shap_impact" radius={[2, 2, 2, 2]}>
                 {chartData.map((row) => (
-                  <Cell key={row.label} fill={row.isPositive ? "#0D7A4E" : "#C83E37"} />
+                  <Cell
+                    key={row.rowKey}
+                    fill={
+                      row.isPositive
+                        ? VERIGREEN_CHART_PALETTE.emerald700
+                        : VERIGREEN_CHART_PALETTE.danger600
+                    }
+                  />
                 ))}
               </Bar>
             </BarChart>
@@ -90,7 +160,7 @@ export function ShapWaterfall({
 
       {violatedCovenants.length > 0 ? (
         <div className="mt-3 rounded border border-vg-danger-600/30 bg-vg-amber-100 px-3 py-2 text-xs text-vg-ink-900">
-          <span className="font-semibold">Minimal Z3 UNSAT Core: </span>
+          <span className="font-semibold">Violated Z3 Covenants (UNSAT Core): </span>
           <span className="font-mono">{violatedCovenants.join(", ")}</span>
         </div>
       ) : null}
@@ -131,17 +201,17 @@ export function ShapWaterfall({
           })}
         </div>
 
-        {selectedHandle ? (
+        {activeHandle ? (
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded border border-vg-emerald-700/40 bg-vg-surface-50 px-3 py-2 text-xs">
             <div>
-              <span className="font-mono font-bold text-vg-forest-950">{selectedHandle}</span>
+              <span className="font-mono font-bold text-vg-forest-950">{activeHandle}</span>
               <span className="ml-2 text-vg-ink-600">
                 Bound to canonical SHA-256 REA event chain &amp; Z3 verification trace.
               </span>
             </div>
             <div className="flex gap-2">
               <Link
-                href="/trace"
+                href={traceHref}
                 className="font-semibold text-vg-emerald-700 underline hover:text-vg-forest-950"
               >
                 Inspect Hash Chain

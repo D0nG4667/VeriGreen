@@ -104,7 +104,7 @@ semantic_layer:
           Summarizes corporate borrower financial health (Altman Z-score), SDG 12
           alignment rate, and green efficiency score grouped by industrial sector.
         tables: [corporate_sdg12_credit]
-        grain_note: Corporate borrower benchmark grain joined to sovereign ISO-3 codes.
+        grain_note: Corporate borrower benchmark grain (8 illustrative seeded sector rows until gated Kaggle corporate_esg_sdg12.csv drop-in is provided).
         keywords: [corporate, sector, sdg12, sdg 12, altman, piotroski, company, firm, industry]
         max_rows: 100
         sql: >

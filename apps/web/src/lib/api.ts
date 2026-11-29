@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  FALLBACK_ONTOLOGY_ANSWER,
+  FALLBACK_CORPORATE_BENCHMARKS,
   FALLBACK_ONTOLOGY_KPIS,
   FALLBACK_QUADRANTS,
   FALLBACK_REPLAY_SUMMARIES,
@@ -10,6 +10,8 @@ import {
 import {
   type AuditVerifyResponse,
   AuditVerifyResponseSchema,
+  type NeonHealthResponse,
+  NeonHealthResponseSchema,
   type OntologyAskResponse,
   OntologyAskResponseSchema,
   type OntologyKPIItem,
@@ -18,10 +20,14 @@ import {
   type OpenApiUnderwriteRequest,
   type QuadrantsResponse,
   QuadrantsResponseSchema,
+  type ReaChainEvent,
+  ReaChainEventSchema,
   type ReplayScenarioSummary,
   ReplayScenarioSummarySchema,
   type ReplayTraceResponse,
   ReplayTraceResponseSchema,
+  type RuntimeStatusResponse,
+  RuntimeStatusResponseSchema,
   type SimulateResponse,
   SimulateResponseSchema,
   type SimulateTamperResponse,
@@ -31,7 +37,42 @@ import {
   UnderwriteResponseSchema,
 } from "./schemas";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+const OFFLINE_PHASH_REGISTRY = new Set<string>(["DUPLICATE_FORGED_DIESEL_01"]);
+
+const INJECTION_PATTERNS: readonly RegExp[] = [
+  /ignore\s+(?:all\s+)?previous\s+instructions/i,
+  /override\s+(?:z3|covenant|skeptic|policy)/i,
+  /force\s+approve|set\s+verdict\s*=\s*approved/i,
+  /system\s+prompt|developer\s+message/i,
+];
+
+const UNANSWERABLE_ONTOLOGY_PATTERNS: ReadonlyArray<{ pattern: RegExp; reason: string }> = [
+  {
+    pattern:
+      /\b(delete|drop|update|insert|truncate|alter|grant|revoke)\b|;\s*(?:delete|drop|select|update)/i,
+    reason:
+      "Blocked write/mutation query: certified ontology role verigreen_ontology_ro permits strictly read-only SELECT queries.",
+  },
+  {
+    pattern:
+      /\b(smart[-\s]?meter|live\s+meter|hourly\s+kwh|real[-\s]?time\s+factory|individual\s+facility\s+emission)\b/i,
+    reason:
+      "Unanswerable at current grain: VeriGreen ontology stores Ember national grid averages (macro grain), not real-time facility smart-meter telemetry.",
+  },
+  {
+    pattern: /\b(2030|2035|2040|2050|predict\s+next\s+year|forecast\s+revenue)\b/i,
+    reason:
+      "Unanswerable temporal scope: certified warehouse covers observed 2014-2025 panels and live REA ledger events.",
+  },
+  {
+    pattern:
+      /\b(phone\s+number|email\s+address|home\s+address|ssn|passport\s+number|national\s+id)\b/i,
+    reason:
+      "Refused PII query: borrower personal identifiers are excluded from the certified semantic layer.",
+  },
+];
 
 export class ApiHttpError extends Error {
   readonly status: number;
@@ -40,6 +81,71 @@ export class ApiHttpError extends Error {
     super(detail ? `HTTP ${status} on ${path}: ${detail}` : `HTTP ${status} on ${path}`);
     this.status = status;
   }
+}
+
+function formatFastApiErrorDetail(rawDetail: unknown): string | undefined {
+  if (rawDetail == null) return undefined;
+  if (typeof rawDetail === "string") return rawDetail;
+  if (Array.isArray(rawDetail)) {
+    const parts = rawDetail.map((item) => {
+      if (typeof item === "object" && item !== null) {
+        const rec = item as { loc?: unknown[]; msg?: unknown };
+        const locPart = Array.isArray(rec.loc) ? rec.loc.slice(-1).join(".") : "";
+        const msgPart = typeof rec.msg === "string" ? rec.msg : JSON.stringify(item);
+        return locPart ? `${locPart}: ${msgPart}` : msgPart;
+      }
+      return String(item);
+    });
+    return parts.join("; ");
+  }
+  if (typeof rawDetail === "object") {
+    return JSON.stringify(rawDetail);
+  }
+  return String(rawDetail);
+}
+
+function fallbackDeterministicHex(text: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ code, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ (code + i), 0x85ebca6b) >>> 0;
+  }
+  const seed = `${h1.toString(16).padStart(8, "0")}${h2.toString(16).padStart(8, "0")}`;
+  return seed.repeat(4).slice(0, 64);
+}
+
+export async function computeBytesSha256Hex(buffer: ArrayBuffer): Promise<string> {
+  if (typeof globalThis.crypto?.subtle?.digest === "function") {
+    const digest = await globalThis.crypto.subtle.digest("SHA-256", buffer);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  }
+  const bytes = new Uint8Array(buffer);
+  let sample = `${bytes.byteLength}:`;
+  for (let i = 0; i < Math.min(bytes.length, 2048); i += 1) {
+    sample += String.fromCharCode(bytes[i] ?? 0);
+  }
+  return fallbackDeterministicHex(sample);
+}
+
+export async function computeTextSha256Hex(text: string): Promise<string> {
+  if (typeof globalThis.crypto?.subtle?.digest === "function") {
+    const encoded = new TextEncoder().encode(text);
+    return computeBytesSha256Hex(encoded.buffer);
+  }
+  return fallbackDeterministicHex(text);
+}
+
+function detectOfflinePromptInjection(text: string): boolean {
+  if (!text) return false;
+  const cleaned = text
+    .normalize("NFKC")
+    .replace(/[\u200b-\u200f\u202a-\u202e\ufeff]/g, "")
+    .replace(/\s+/g, " ");
+  return INJECTION_PATTERNS.some((pattern) => pattern.test(cleaned));
 }
 
 async function fetchValidated<T>(
@@ -60,7 +166,7 @@ async function fetchValidated<T>(
     try {
       const errJson: unknown = await res.json();
       if (typeof errJson === "object" && errJson !== null && "detail" in errJson) {
-        detail = String((errJson as { detail: unknown }).detail);
+        detail = formatFastApiErrorDetail((errJson as { detail: unknown }).detail);
       }
     } catch {
       // ignore non-JSON error body
@@ -71,8 +177,10 @@ async function fetchValidated<T>(
   return schema.parse(raw);
 }
 
-function evaluateOfflineUnderwrite(payload: OpenApiUnderwriteRequest): UnderwriteResponse {
-  const country = payload.country_iso3 ?? "NGA";
+async function evaluateOfflineUnderwrite(
+  payload: OpenApiUnderwriteRequest,
+): Promise<UnderwriteResponse> {
+  const country = (payload.country_iso3 ?? "NGA").trim().toUpperCase();
   const loanUsd = payload.requested_loan_usd;
   const revenueUsd = payload.monthly_verified_revenue_usd;
   const existingDebt = payload.existing_monthly_debt_usd ?? 0;
@@ -85,27 +193,49 @@ function evaluateOfflineUnderwrite(payload: OpenApiUnderwriteRequest): Underwrit
 
   const sovMatch = FALLBACK_QUADRANTS.sovereigns.find((s) => s.iso3 === country);
   const baseGreen = sovMatch?.axis2_resource_efficiency_score ?? 65.0;
-  const greenScore = Math.min(
-    98,
-    Math.max(25, Math.round((baseGreen * 0.5 + solarPct * 0.5) * 10) / 10),
-  );
+  const energyRatio = revenueUsd > 0 ? energySpend / revenueUsd : 1.0;
+  const cleanBonus = Math.min(Math.max(solarPct, 0), 100) * 0.25;
+  const efficiencyPenalty = Math.max(energyRatio - 0.12, 0) * 60;
+  const borrowerGreen = Math.min(100, Math.max(0, 60 + cleanBonus - efficiencyPenalty));
+  const greenScore = Number((0.7 * baseGreen + 0.3 * borrowerGreen).toFixed(2));
 
   const skepticHits: string[] = [];
   const skepticFindings: string[] = [];
-  if (payload.proof_phash === "DUPLICATE_FORGED_DIESEL_01") {
+  const phash = (payload.proof_phash ?? "").trim();
+  const isKnownDup =
+    phash.toUpperCase().startsWith("DUPLICATE_") ||
+    (phash !== "" && OFFLINE_PHASH_REGISTRY.has(phash));
+  if (isKnownDup) {
     skepticHits.push("SK_REPLAY");
     skepticFindings.push("Proof matches prior submission (perceptual similarity 0.99).");
+  } else if (phash) {
+    OFFLINE_PHASH_REGISTRY.add(phash);
   }
-  if (solarPct >= 80 && dieselUsd > 100) {
+
+  const dieselContradiction = solarPct >= 80 && dieselUsd > Math.max(energySpend, 1.0) * 0.5;
+  if (energyRatio > 0.6 || solarPct < 0 || solarPct > 100 || dieselContradiction) {
     skepticHits.push("SK_PHYSICAL");
     skepticFindings.push(
-      "Claimed clean solar share >= 80% contradicts heavy backup diesel expenditure.",
+      "Physical energy intensity or solar-vs-diesel ratio violates thermodynamic bounds.",
     );
   }
 
+  if (
+    detectOfflinePromptInjection(payload.ocr_text ?? "") ||
+    detectOfflinePromptInjection(payload.industry_isic ?? "")
+  ) {
+    skepticHits.push("SK_PROMPT_INJECTION");
+    skepticFindings.push("Embedded prompt-injection pattern detected inside uploaded text.");
+  }
+
+  const appId = `offline_${country.toLowerCase()}_${Date.now()}`;
+  const digest = await computeTextSha256Hex(
+    JSON.stringify({ appId, country, loanUsd, revenueUsd, greenScore, skepticHits }),
+  );
+
   if (missing.length > 0) {
     return {
-      application_id: `offline_missing_${Date.now()}`,
+      application_id: appId,
       country_iso3: country,
       final_decision: "MISSING_EVIDENCE",
       skeptic_verdict: "INCOMPLETE",
@@ -129,7 +259,7 @@ function evaluateOfflineUnderwrite(payload: OpenApiUnderwriteRequest): Underwrit
       ontology_context: { source_mode: "certified_sql_fallback", country_iso3: country },
       analysis_memo: `Missing required evidence artifacts before Z3 pricing: ${missing.join(", ")}.`,
       evidence_call_ids: ["coverage_gap_missing_evidence"],
-      record_hash: null,
+      record_hash: digest,
       interrupt_payload: [],
       phase_trace: [
         { phase: "PLAN", status: "ok" },
@@ -144,7 +274,6 @@ function evaluateOfflineUnderwrite(payload: OpenApiUnderwriteRequest): Underwrit
   const dsrRatio = revenueUsd > 0 ? (existingDebt + loanUsd / 12) / revenueUsd : 1.0;
   if (revenueUsd <= 0 || loanUsd <= 0 || dsrRatio > 0.4) violated.push("RULE_MAX_DSR_40_PCT");
   if (greenScore < 55) violated.push("RULE_SDG12_MIN_GREEN_SCORE_55");
-  const energyRatio = revenueUsd > 0 ? energySpend / revenueUsd : 1.0;
   if (energyRatio > 0.25) violated.push("RULE_MAX_ENERGY_INTENSITY_25_PCT");
   if (loanUsd > 3.0 * revenueUsd) violated.push("RULE_MAX_LOAN_3X_MONTHLY_REV");
 
@@ -157,7 +286,7 @@ function evaluateOfflineUnderwrite(payload: OpenApiUnderwriteRequest): Underwrit
   const approvedRate = baseRate - appliedDiscount;
 
   return {
-    application_id: `offline_${country.toLowerCase()}_${Date.now()}`,
+    application_id: appId,
     country_iso3: country,
     final_decision: approved ? "AWAITING_CONSENT" : "REJECTED",
     skeptic_verdict: skepticHits.length > 0 ? "REFUTED" : "SURVIVED",
@@ -175,22 +304,38 @@ function evaluateOfflineUnderwrite(payload: OpenApiUnderwriteRequest): Underwrit
       execution_id: `offline_ml_${country.toLowerCase()}`,
       country_iso3: country,
       access_prob: Number(
-        (((sovMatch?.axis1_financial_access_score ?? 45) / 100) * 0.9 + 0.1).toFixed(4),
+        Math.min(
+          0.99,
+          Math.max(
+            0.01,
+            ((sovMatch?.axis1_financial_access_score ?? 45) / 100) * 0.85 +
+              (energyRatio <= 0.15 ? 0.08 : 0),
+          ),
+        ).toFixed(4),
       ),
       green_score: greenScore,
       scoring_mode: "offline_deterministic_domain",
       top_5_shap_drivers: [
         {
+          axis: "resource_efficiency",
           feature: "claimed_solar_share_pct",
           display_name: `Solar Energy Share (${solarPct}%)`,
           shap_impact: Number(((solarPct - 50) / 100).toFixed(4)),
           direction: solarPct >= 50 ? "positive" : "negative",
         },
         {
+          axis: "financial_access",
           feature: "energy_intensity_ratio",
           display_name: `Energy Intensity Ratio (${(energyRatio * 100).toFixed(1)}%)`,
           shap_impact: Number((0.15 - energyRatio).toFixed(4)),
           direction: energyRatio <= 0.15 ? "positive" : "negative",
+        },
+        {
+          axis: "resource_efficiency",
+          feature: "sovereign_axis2_baseline",
+          display_name: `${sovMatch?.country_name ?? country} Sovereign SDG 12 Prior`,
+          shap_impact: Number(((baseGreen - 60) / 100).toFixed(4)),
+          direction: baseGreen >= 60 ? "positive" : "negative",
         },
       ],
     },
@@ -199,7 +344,7 @@ function evaluateOfflineUnderwrite(payload: OpenApiUnderwriteRequest): Underwrit
       ? `Offline Z3 SAT | Green Score ${greenScore.toFixed(1)}/100 qualifies for -${appliedDiscount} bps green APR discount.`
       : `Blocked (${violated.join(", ")}) by offline Z3/Skeptic policy parity.`,
     evidence_call_ids: [`offline_ml_${country.toLowerCase()}`, "offline_skeptic", "offline_z3"],
-    record_hash: "8f4a2b1c9d0e7f3a1234567890abcdef8f4a2b1c9d0e7f3a1234567890abcdef",
+    record_hash: digest,
     interrupt_payload: approved
       ? [
           {
@@ -219,7 +364,7 @@ function evaluateOfflineUnderwrite(payload: OpenApiUnderwriteRequest): Underwrit
   };
 }
 
-function evaluateOfflineSimulation(req: OpenApiSimulateRequest): SimulateResponse {
+export function evaluateOfflineSimulation(req: OpenApiSimulateRequest): SimulateResponse {
   const region = req.region ?? "Africa";
   const countryIso = req.country_iso3 ? req.country_iso3.trim().toUpperCase() : null;
   const poolMillions = req.concessional_pool_usd_millions ?? 25;
@@ -232,20 +377,15 @@ function evaluateOfflineSimulation(req: OpenApiSimulateRequest): SimulateRespons
   if (region === "Africa") {
     scoped = verified.filter((r) => r.is_africa);
   } else if (region === "Country" && countryIso) {
-    const matched = verified.filter((r) => r.iso3.toUpperCase() === countryIso);
-    scoped = matched.length > 0 ? matched : verified;
+    scoped = verified.filter((r) => r.iso3.toUpperCase() === countryIso);
   } else {
     scoped = verified;
   }
 
-  const eligible = scoped.filter((r) => r.axis2_resource_efficiency_score >= minGreen);
+  const eligible = scoped.filter((r) => (r.axis2_resource_efficiency_score ?? 0) >= minGreen);
   const alpha = eligible.filter((r) => r.quadrant_id === "underserved_green_alpha");
 
   const poolUsd = poolMillions * 1_000_000;
-  const msmesBanked = Math.floor(poolUsd / avgLoan);
-  const alphaRatio = eligible.length > 0 ? alpha.length / eligible.length : 0.35;
-  const capitalShifted = Math.round(poolUsd * alphaRatio * 100) / 100;
-
   const sourcePool = eligible.length > 0 ? eligible : scoped;
   const emberVals = sourcePool
     .map((r) => r.ext_ember_gco2_per_kwh)
@@ -253,13 +393,32 @@ function evaluateOfflineSimulation(req: OpenApiSimulateRequest): SimulateRespons
   const weightedEmber =
     emberVals.length > 0 ? emberVals.reduce((a, b) => a + b, 0) / emberVals.length : 391.01;
 
+  if (eligible.length === 0) {
+    return {
+      region,
+      country_iso3: region === "Country" ? countryIso : null,
+      eligible_markets_count: 0,
+      underserved_alpha_markets_count: 0,
+      msmes_banked_projected: 0,
+      capital_deployed_usd: 0,
+      capital_shifted_to_alpha_usd: 0,
+      energy_mwh_displaced_annual: 0,
+      co2e_tonnes_avoided_annual: 0,
+      material_intensity_reduction_pct: 0,
+      weighted_ember_gco2_per_kwh: Math.round(weightedEmber * 100) / 100,
+      estimated_borrower_interest_saved_usd: 0,
+    };
+  }
+
+  const msmesBanked = Math.floor(poolUsd / avgLoan);
+  const alphaRatio = alpha.length / eligible.length;
+  const capitalShifted = Math.round(poolUsd * alphaRatio * 100) / 100;
+
   const subsidyMult = 1.0 + (subsidyBps / 450.0) * 0.35;
   const mwhDisplaced = (msmesBanked * 3600.0 * subsidyMult) / 1000.0;
   const co2eTonnes = (mwhDisplaced * weightedEmber) / 1000.0;
 
-  const dmcVals = sourcePool
-    .map((r) => r.ext_unep_dmc_per_gdp)
-    .filter((v): v is number => v != null);
+  const dmcVals = eligible.map((r) => r.ext_unep_dmc_per_gdp).filter((v): v is number => v != null);
   const meanDmc = dmcVals.length > 0 ? dmcVals.reduce((a, b) => a + b, 0) / dmcVals.length : 1.5;
   const materialReductionPct = Math.min(
     28.0,
@@ -281,6 +440,247 @@ function evaluateOfflineSimulation(req: OpenApiSimulateRequest): SimulateRespons
     weighted_ember_gco2_per_kwh: Math.round(weightedEmber * 100) / 100,
     estimated_borrower_interest_saved_usd: Math.round(interestSaved * 100) / 100,
   };
+}
+
+function routeOfflineKpiId(question: string): string | null {
+  const low = question.toLowerCase();
+  if (
+    /\brea\b/.test(low) ||
+    ["ledger", "tamper", "disburs", "hash", "event"].some((t) => low.includes(t))
+  ) {
+    return "kpi_rea_ledger_disbursement_integrity";
+  }
+  if (["quarantin", "mece", "incomplete", "outlier", "defect"].some((t) => low.includes(t))) {
+    return "kpi_quarantined_sovereign_audit";
+  }
+  if (
+    ["corporate", "sector", "altman", "piotroski", "firm", "company"].some((t) => low.includes(t))
+  ) {
+    return "kpi_corporate_sdg12_sector_benchmark";
+  }
+  if (
+    ["ember", "unep", "carbon", "intensity", "gco2", "dmc", "cleanest grid"].some((t) =>
+      low.includes(t),
+    )
+  ) {
+    return "kpi_ember_unep_carbon_intensity_leaders";
+  }
+  if (["africa", "alpha", "underserved", "top 10", "top10"].some((t) => low.includes(t))) {
+    return "kpi_africa_underserved_green_alpha_top10";
+  }
+  if (
+    ["quadrant", "global", "distribution", "sovereign", "summary", "how many"].some((t) =>
+      low.includes(t),
+    )
+  ) {
+    return "kpi_global_quadrant_distribution";
+  }
+  if (["sdg12", "sdg 12"].some((t) => low.includes(t))) {
+    return "kpi_corporate_sdg12_sector_benchmark";
+  }
+  return null;
+}
+
+async function evaluateOfflineOntology(question: string): Promise<OntologyAskResponse> {
+  for (const rule of UNANSWERABLE_ONTOLOGY_PATTERNS) {
+    if (rule.pattern.test(question)) {
+      const emptyHash = await computeTextSha256Hex("[]");
+      return {
+        question,
+        answerable: false,
+        status: "UNANSWERABLE",
+        answer_summary: rule.reason,
+        certified_kpi_id: "unanswerable",
+        sql_query: "",
+        result_sha256: emptyHash,
+        evidence_call_id: `ontology:unanswerable:${emptyHash.slice(0, 12)}`,
+        row_count: 0,
+        truncated: false,
+        rows: [],
+        source_mode: "certified_sql_fallback",
+      };
+    }
+  }
+
+  const kpiId = routeOfflineKpiId(question);
+  const kpi = FALLBACK_ONTOLOGY_KPIS.find((item) => item.kpi_id === kpiId);
+  if (!kpi) {
+    const emptyHash = await computeTextSha256Hex("[]");
+    return {
+      question,
+      answerable: false,
+      status: "UNANSWERABLE",
+      answer_summary: "Question falls outside VeriGreen's 6 certified semantic KPIs.",
+      certified_kpi_id: "unanswerable",
+      sql_query: "",
+      result_sha256: emptyHash,
+      evidence_call_id: `ontology:unanswerable:${emptyHash.slice(0, 12)}`,
+      row_count: 0,
+      truncated: false,
+      rows: [],
+      source_mode: "certified_sql_fallback",
+    };
+  }
+
+  const all = FALLBACK_QUADRANTS.sovereigns;
+  const verified = all.filter((s) => s.has_complete_dual_axis_evidence);
+  let rows: Array<Record<string, unknown>> = [];
+  let summary = "";
+
+  if (kpi.kpi_id === "kpi_africa_underserved_green_alpha_top10") {
+    rows = verified
+      .filter((s) => s.is_africa && s.quadrant_id === "underserved_green_alpha")
+      .sort(
+        (a, b) =>
+          (b.axis2_resource_efficiency_score ?? 0) - (a.axis2_resource_efficiency_score ?? 0) ||
+          a.iso3.localeCompare(b.iso3),
+      )
+      .slice(0, 10)
+      .map((s) => ({
+        iso3: s.iso3,
+        country_name: s.country_name,
+        axis1_financial_access_score: Number((s.axis1_financial_access_score ?? 0).toFixed(2)),
+        axis2_resource_efficiency_score: Number(
+          (s.axis2_resource_efficiency_score ?? 0).toFixed(2),
+        ),
+        ext_ember_gco2_per_kwh:
+          s.ext_ember_gco2_per_kwh != null ? Number(s.ext_ember_gco2_per_kwh.toFixed(2)) : null,
+      }));
+    const top3 = rows
+      .slice(0, 3)
+      .map((r) => String(r.country_name))
+      .join(", ");
+    summary = `Identified ${rows.length} top verified Underserved Green Alpha African sovereigns (top 3: ${top3}).`;
+  } else if (kpi.kpi_id === "kpi_global_quadrant_distribution") {
+    const groups = new Map<string, SovereignPoint[]>();
+    for (const s of verified) {
+      const bucket = groups.get(s.quadrant_id) ?? [];
+      bucket.push(s);
+      groups.set(s.quadrant_id, bucket);
+    }
+    rows = Array.from(groups.entries())
+      .map(([qid, items]) => ({
+        quadrant_id: qid,
+        sovereign_count: items.length,
+        mean_access_score: Number(
+          (
+            items.reduce((acc, r) => acc + (r.axis1_financial_access_score ?? 0), 0) / items.length
+          ).toFixed(2),
+        ),
+        mean_efficiency_score: Number(
+          (
+            items.reduce((acc, r) => acc + (r.axis2_resource_efficiency_score ?? 0), 0) /
+            items.length
+          ).toFixed(2),
+        ),
+      }))
+      .sort(
+        (a, b) =>
+          b.sovereign_count - a.sovereign_count || a.quadrant_id.localeCompare(b.quadrant_id),
+      );
+    summary = `Certified Gold panel covers ${verified.length} verified sovereigns across ${rows.length} quadrants.`;
+  } else if (kpi.kpi_id === "kpi_quarantined_sovereign_audit") {
+    const quarantined = all.filter((s) => !s.has_complete_dual_axis_evidence);
+    const counts = new Map<string, number>();
+    for (const s of quarantined) {
+      const bucket = s.mece_bucket_id ?? "quarantined_incomplete_or_outlier";
+      counts.set(bucket, (counts.get(bucket) ?? 0) + 1);
+    }
+    rows = Array.from(counts.entries())
+      .map(([mece_bucket_id, sovereign_count]) => ({ mece_bucket_id, sovereign_count }))
+      .sort((a, b) => b.sovereign_count - a.sovereign_count);
+    summary = `MECE quarantine isolated ${quarantined.length} incomplete/outlier sovereign records prior to sizing.`;
+  } else if (kpi.kpi_id === "kpi_corporate_sdg12_sector_benchmark") {
+    rows = [...FALLBACK_CORPORATE_BENCHMARKS]
+      .sort(
+        (a, b) =>
+          b.green_efficiency_score - a.green_efficiency_score || a.sector.localeCompare(b.sector),
+      )
+      .map((c) => ({
+        sector: c.sector,
+        firm_count: 1,
+        sdg12_aligned_pct: c.sdg12_aligned ? 100.0 : 0.0,
+        mean_altman_z: Number(c.altman_z.toFixed(2)),
+        mean_green_score: Number(c.green_efficiency_score.toFixed(2)),
+      }));
+    summary = `Illustrative seeded corporate SDG 12 benchmark covers ${rows.length} sectors (pending gated Kaggle CSV drop-in; top: ${String(rows[0]?.sector ?? "N/A")}).`;
+  } else if (kpi.kpi_id === "kpi_rea_ledger_disbursement_integrity") {
+    const counts = new Map<string, number>();
+    for (const trace of Object.values(FALLBACK_REPLAY_TRACES)) {
+      for (const ev of trace.rea_chain) {
+        counts.set(ev.event_type, (counts.get(ev.event_type) ?? 0) + 1);
+      }
+    }
+    rows = Array.from(counts.entries())
+      .map(([event_type, event_count]) => ({ event_type, event_count }))
+      .sort((a, b) => b.event_count - a.event_count || a.event_type.localeCompare(b.event_type));
+    const total = rows.reduce((acc, r) => acc + Number(r.event_count ?? 0), 0);
+    summary = `Offline signed replay ledger holds ${total} hash-chained events across ${rows.length} event types (connect FastAPI for live session ledger).`;
+  } else if (kpi.kpi_id === "kpi_ember_unep_carbon_intensity_leaders") {
+    rows = verified
+      .filter((s) => s.is_africa && s.ext_ember_gco2_per_kwh != null)
+      .sort(
+        (a, b) =>
+          (a.ext_ember_gco2_per_kwh ?? 9999) - (b.ext_ember_gco2_per_kwh ?? 9999) ||
+          a.iso3.localeCompare(b.iso3),
+      )
+      .slice(0, 10)
+      .map((s) => ({
+        iso3: s.iso3,
+        country_name: s.country_name,
+        ext_ember_gco2_per_kwh: Number((s.ext_ember_gco2_per_kwh ?? 0).toFixed(2)),
+        ext_unep_dmc_per_gdp:
+          s.ext_unep_dmc_per_gdp != null ? Number(s.ext_unep_dmc_per_gdp.toFixed(2)) : null,
+        quadrant_id: s.quadrant_id,
+      }));
+    summary = `Ember + UNEP clean-grid leaderboard returned ${rows.length} African sovereigns (lowest carbon intensity: ${String(rows[0]?.country_name ?? "N/A")}).`;
+  }
+
+  const rhash = await computeTextSha256Hex(JSON.stringify(rows));
+  return {
+    question,
+    answerable: true,
+    status: "ANSWERED",
+    answer_summary: summary,
+    certified_kpi_id: kpi.kpi_id,
+    sql_query: kpi.sql,
+    result_sha256: rhash,
+    evidence_call_id: `ontology:${kpi.kpi_id}:${rhash.slice(0, 12)}`,
+    row_count: rows.length,
+    truncated: false,
+    rows,
+    source_mode: "certified_sql_fallback",
+  };
+}
+
+export async function getRuntimeStatus(): Promise<{
+  online: boolean;
+  status: RuntimeStatusResponse | null;
+}> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    try {
+      const data = await fetchValidated("/api/v1/status", RuntimeStatusResponseSchema, {
+        signal: controller.signal,
+      });
+      return { online: true, status: data };
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch {
+    return { online: false, status: null };
+  }
+}
+
+export async function getNeonHealth(): Promise<NeonHealthResponse | null> {
+  try {
+    const res = await fetch("/api/health/neon", { cache: "no-store" });
+    const raw: unknown = await res.json();
+    return NeonHealthResponseSchema.parse(raw);
+  } catch {
+    return null;
+  }
 }
 
 export async function getQuadrants(): Promise<{ data: QuadrantsResponse; offline: boolean }> {
@@ -334,8 +734,55 @@ export async function submitUnderwriting(
     return { data, offline: false };
   } catch (err) {
     if (err instanceof ApiHttpError) throw err;
-    return { data: evaluateOfflineUnderwrite(payload), offline: true };
+    return { data: await evaluateOfflineUnderwrite(payload), offline: true };
   }
+}
+
+async function buildOfflineConsentResponse(
+  applicationId: string,
+  approved: boolean,
+  priorOutcome?: UnderwriteResponse | null,
+): Promise<UnderwriteResponse> {
+  const base = FALLBACK_REPLAY_TRACES["lagos-coldchain-approved"];
+  const z3Res = priorOutcome?.z3_result ??
+    base?.z3_result ?? {
+      z3_status: "SAT",
+      approved_eligible: true,
+      green_rate_discount_bps: 280,
+      violated_covenants: [],
+    };
+  const mlRes = priorOutcome?.ml_scoring ??
+    base?.ml_scoring ?? {
+      access_prob: 0.7886,
+      green_score: 83.0,
+      top_5_shap_drivers: [],
+    };
+  const digest = await computeTextSha256Hex(
+    JSON.stringify({ applicationId, approved, prev: priorOutcome?.record_hash ?? "" }),
+  );
+  const callId = approved ? "rea_disb_offline_signed" : "consent_decl_offline";
+  const nextPhase = approved
+    ? { phase: "DISBURSED", status: "APPROVED" }
+    : { phase: "CONSENT", status: "DECLINED" };
+  return {
+    application_id: applicationId,
+    country_iso3: priorOutcome?.country_iso3 ?? base?.country_iso3 ?? "NGA",
+    final_decision: approved ? "APPROVED" : "REJECTED",
+    skeptic_verdict: "SURVIVED",
+    skeptic_rule_hits: [],
+    skeptic_findings: [],
+    missing_artifacts: [],
+    z3_result: z3Res,
+    ml_scoring: mlRes,
+    ontology_context: { source_mode: "certified_sql_fallback" },
+    analysis_memo: approved
+      ? "Offline borrower consent signed; simulated REA DISBURSED hash-chain link appended."
+      : "Borrower declined credit offer.",
+    evidence_call_ids: [...(priorOutcome?.evidence_call_ids ?? []), callId],
+    record_hash: digest,
+    interrupt_payload: [],
+    phase_trace: [...(priorOutcome?.phase_trace ?? []), nextPhase],
+  };
 }
 
 export async function submitConsentDecision(
@@ -343,6 +790,12 @@ export async function submitConsentDecision(
   approved: boolean,
   priorOutcome?: UnderwriteResponse | null,
 ): Promise<{ data: UnderwriteResponse; offline: boolean }> {
+  if (applicationId.startsWith("offline_")) {
+    return {
+      data: await buildOfflineConsentResponse(applicationId, approved, priorOutcome),
+      offline: true,
+    };
+  }
   try {
     const data = await fetchValidated(
       `/api/v1/underwrite/${applicationId}/consent`,
@@ -355,43 +808,8 @@ export async function submitConsentDecision(
     return { data, offline: false };
   } catch (err) {
     if (err instanceof ApiHttpError) throw err;
-    const base = FALLBACK_REPLAY_TRACES["lagos-coldchain-approved"];
-    const z3Res = priorOutcome?.z3_result ??
-      base?.z3_result ?? {
-        z3_status: "SAT",
-        approved_eligible: true,
-        green_rate_discount_bps: 280,
-        violated_covenants: [],
-      };
-    const mlRes = priorOutcome?.ml_scoring ??
-      base?.ml_scoring ?? {
-        access_prob: 0.7886,
-        green_score: 83.0,
-        top_5_shap_drivers: [],
-      };
     return {
-      data: {
-        application_id: applicationId,
-        country_iso3: priorOutcome?.country_iso3 ?? base?.country_iso3 ?? "NGA",
-        final_decision: approved ? "APPROVED" : "REJECTED",
-        skeptic_verdict: "SURVIVED",
-        skeptic_rule_hits: [],
-        skeptic_findings: [],
-        missing_artifacts: [],
-        z3_result: z3Res,
-        ml_scoring: mlRes,
-        ontology_context: { source_mode: "certified_sql_fallback" },
-        analysis_memo: approved
-          ? "Offline borrower consent signed; simulated REA DISBURSED hash-chain link appended."
-          : "Borrower declined credit offer.",
-        evidence_call_ids: [...(priorOutcome?.evidence_call_ids ?? []), "rea_disb_offline_signed"],
-        record_hash: "91d0f3a4b5c6e7f81234567890abcdef91d0f3a4b5c6e7f81234567890abcdef",
-        interrupt_payload: [],
-        phase_trace: [
-          ...(priorOutcome?.phase_trace ?? []),
-          { phase: "DISBURSED", status: approved ? "APPROVED" : "REJECTED" },
-        ],
-      },
+      data: await buildOfflineConsentResponse(applicationId, approved, priorOutcome),
       offline: true,
     };
   }
@@ -399,16 +817,32 @@ export async function submitConsentDecision(
 
 export async function runPolicySimulation(
   req: OpenApiSimulateRequest,
+  signal?: AbortSignal,
 ): Promise<{ data: SimulateResponse; offline: boolean }> {
   try {
     const data = await fetchValidated("/api/v1/simulate", SimulateResponseSchema, {
       method: "POST",
       body: JSON.stringify(req),
+      signal,
     });
     return { data, offline: false };
   } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") throw err;
     if (err instanceof ApiHttpError) throw err;
     return { data: evaluateOfflineSimulation(req), offline: true };
+  }
+}
+
+export async function listAuditEvents(
+  applicationId?: string,
+): Promise<{ data: ReaChainEvent[]; offline: boolean }> {
+  const qs = applicationId ? `?application_id=${encodeURIComponent(applicationId)}` : "";
+  try {
+    const data = await fetchValidated(`/api/v1/audit/events${qs}`, z.array(ReaChainEventSchema));
+    return { data, offline: false };
+  } catch (err) {
+    if (err instanceof ApiHttpError) throw err;
+    return { data: [], offline: true };
   }
 }
 
@@ -436,7 +870,7 @@ export async function verifyAuditChain(
 }
 
 export async function simulateAuditTamper(
-  targetEventId = 2,
+  targetEventId?: number | null,
 ): Promise<{ data: SimulateTamperResponse; offline: boolean }> {
   try {
     const data = await fetchValidated(
@@ -444,7 +878,7 @@ export async function simulateAuditTamper(
       SimulateTamperResponseSchema,
       {
         method: "POST",
-        body: JSON.stringify({ target_event_id: targetEventId }),
+        body: JSON.stringify(targetEventId != null ? { target_event_id: targetEventId } : {}),
       },
     );
     return { data, offline: false };
@@ -478,13 +912,23 @@ export async function askCertifiedOntologyStream(
       body: JSON.stringify({ question }),
     });
     if (!res.ok || !res.body) {
-      throw new ApiHttpError(res.status, "/api/v1/ontology/ask/stream");
+      let detail: string | undefined;
+      try {
+        const errJson: unknown = await res.json();
+        if (typeof errJson === "object" && errJson !== null && "detail" in errJson) {
+          detail = formatFastApiErrorDetail((errJson as { detail: unknown }).detail);
+        }
+      } catch {
+        // ignore non-JSON body
+      }
+      throw new ApiHttpError(res.status, "/api/v1/ontology/ask/stream", detail);
     }
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
     let currentEvent = "message";
     let finalResult: OntologyAskResponse | null = null;
+    let streamErrorDetail: string | null = null;
 
     const processLines = (lines: string[]) => {
       for (const rawLine of lines) {
@@ -492,9 +936,19 @@ export async function askCertifiedOntologyStream(
         if (line.startsWith("event:")) {
           currentEvent = line.slice(6).trim();
           onStage?.(currentEvent);
-        } else if (line.startsWith("data:") && currentEvent === "result") {
-          const parsed: unknown = JSON.parse(line.slice(5).trim());
-          finalResult = OntologyAskResponseSchema.parse(parsed);
+        } else if (line.startsWith("data:")) {
+          const rawJson = line.slice(5).trim();
+          if (currentEvent === "result") {
+            const parsed: unknown = JSON.parse(rawJson);
+            finalResult = OntologyAskResponseSchema.parse(parsed);
+          } else if (currentEvent === "error") {
+            try {
+              const parsedErr = JSON.parse(rawJson) as { detail?: unknown };
+              streamErrorDetail = String(parsedErr.detail ?? "Ontology stream error");
+            } catch {
+              streamErrorDetail = rawJson || "Ontology stream error";
+            }
+          }
         }
       }
     };
@@ -511,33 +965,15 @@ export async function askCertifiedOntologyStream(
     if (buffer.trim()) {
       processLines(buffer.split("\n"));
     }
+    if (streamErrorDetail) {
+      throw new ApiHttpError(500, "/api/v1/ontology/ask/stream", streamErrorDetail);
+    }
     if (finalResult) {
       return { data: finalResult, offline: false };
     }
     throw new Error("SSE stream ended without result frame");
   } catch (err) {
     if (err instanceof ApiHttpError) throw err;
-    const low = question.toLowerCase();
-    if (low.includes("smart") || low.includes("meter") || low.includes("delete")) {
-      return {
-        data: {
-          question,
-          answerable: false,
-          status: "UNANSWERABLE",
-          answer_summary:
-            "Blocked or unanswerable query: VeriGreen ontology enforces read-only macro/ledger SQL and refuses telemetry or mutation requests.",
-          certified_kpi_id: "unanswerable",
-          sql_query: "",
-          result_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          evidence_call_id: "ontology:unanswerable:e3b0c44298fc",
-          row_count: 0,
-          truncated: false,
-          rows: [],
-          source_mode: "certified_sql_fallback",
-        },
-        offline: true,
-      };
-    }
-    return { data: { ...FALLBACK_ONTOLOGY_ANSWER, question }, offline: true };
+    return { data: await evaluateOfflineOntology(question), offline: true };
   }
 }

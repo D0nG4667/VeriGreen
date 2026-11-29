@@ -11,8 +11,10 @@
   --color-vg-surface-50: #f4f9f6;
   --color-vg-border-200: #d3e3db;
   --color-vg-ink-900: #11221b;
+  --color-vg-ink-700: #2b4037;
   --color-vg-ink-600: #4a6157;
   --color-vg-danger-600: #c83e37;
+  --color-vg-danger-400: #f87171;
 
   /* Quadrant Semantics */
   --color-quad-alpha: #e29e1c;

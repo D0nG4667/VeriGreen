@@ -46,7 +46,7 @@ export function ReplayStrip({ scenarios, activeId, onSelect }: ReplayStripProps)
                 {isApproved ? (
                   <ShieldCheck className="h-3.5 w-3.5 text-vg-emerald-500" />
                 ) : (
-                  <XCircle className="h-3.5 w-3.5 text-vg-danger-600" />
+                  <XCircle className="h-3.5 w-3.5 text-vg-danger-400" />
                 )}
               </div>
               <p className="mt-1 line-clamp-1 text-xs font-semibold text-white">{item.title}</p>

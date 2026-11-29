@@ -46,16 +46,32 @@ def compute_policy_simulation(
     alpha = [r for r in eligible if r.get("quadrant_id") == "underserved_green_alpha"]
 
     pool_usd = params.concessional_pool_usd_millions * 1_000_000.0
-    msmes_banked = int(pool_usd / params.avg_msme_loan_usd)
-    alpha_ratio = len(alpha) / len(eligible) if eligible else 0.35
-    capital_shifted_to_alpha = round(pool_usd * alpha_ratio, 2)
-
     ember_vals = [
         float(r["ext_ember_gco2_per_kwh"])
         for r in (eligible or scoped)
         if r.get("ext_ember_gco2_per_kwh") is not None
     ]
     weighted_ember = sum(ember_vals) / len(ember_vals) if ember_vals else 391.01
+
+    if not eligible:
+        return {
+            "region": params.region,
+            "country_iso3": params.country_iso3.upper() if params.country_iso3 else None,
+            "eligible_markets_count": 0,
+            "underserved_alpha_markets_count": 0,
+            "msmes_banked_projected": 0,
+            "capital_deployed_usd": 0.0,
+            "capital_shifted_to_alpha_usd": 0.0,
+            "energy_mwh_displaced_annual": 0.0,
+            "co2e_tonnes_avoided_annual": 0.0,
+            "material_intensity_reduction_pct": 0.0,
+            "weighted_ember_gco2_per_kwh": round(weighted_ember, 2),
+            "estimated_borrower_interest_saved_usd": 0.0,
+        }
+
+    msmes_banked = int(pool_usd / params.avg_msme_loan_usd)
+    alpha_ratio = len(alpha) / len(eligible)
+    capital_shifted_to_alpha = round(pool_usd * alpha_ratio, 2)
 
     subsidy_multiplier = 1.0 + (params.green_rate_subsidy_bps / 450.0) * 0.35
     kwh_displaced_per_msme = 3600.0 * subsidy_multiplier
@@ -64,7 +80,7 @@ def compute_policy_simulation(
 
     dmc_vals = [
         float(r["ext_unep_dmc_per_gdp"])
-        for r in (eligible or scoped)
+        for r in eligible
         if r.get("ext_unep_dmc_per_gdp") is not None
     ]
     mean_dmc = sum(dmc_vals) / len(dmc_vals) if dmc_vals else 1.5

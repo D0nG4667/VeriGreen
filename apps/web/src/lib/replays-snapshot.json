@@ -1,0 +1,495 @@
+{
+  "lagos-coldchain-approved": {
+    "replay_id": "lagos-coldchain-approved",
+    "title": "Lagos Cold-Chain Agro-Processor",
+    "country_iso3": "NGA",
+    "outcome_label": "APPROVED (SAT, +280 bps Green Discount)",
+    "final_decision": "APPROVED",
+    "z3_status": "SAT",
+    "skeptic_verdict": "SURVIVED",
+    "green_rate_discount_bps": 280,
+    "summary_banner": "Verified Solar Cold-Chain Shift | Green Score 83.0/100 | Approved $1,800 Working Capital (-280 bps APR)",
+    "ml_scoring": {
+      "execution_id": "ml_exec_nga_replay",
+      "access_prob": 0.7886,
+      "green_score": 83.0,
+      "scoring_mode": "signed_replay_fixture",
+      "top_5_shap_drivers": [
+        {
+          "feature": "claimed_solar_share_pct",
+          "display_name": "Solar Cold-Chain Displacement (65%)",
+          "shap_impact": 0.34,
+          "direction": "positive"
+        },
+        {
+          "feature": "energy_intensity_ratio",
+          "display_name": "Energy Intensity Ratio (11.7%)",
+          "shap_impact": 0.19,
+          "direction": "positive"
+        },
+        {
+          "feature": "ext_unep_dmc_per_gdp",
+          "display_name": "Material Consumption per GDP (UNEP SDG 12.2.2)",
+          "shap_impact": -0.11,
+          "direction": "negative"
+        }
+      ]
+    },
+    "z3_result": {
+      "z3_status": "SAT",
+      "approved_eligible": true,
+      "green_rate_discount_bps": 280,
+      "approved_rate_bps": 1520,
+      "violated_covenants": []
+    },
+    "skeptic_rule_hits": [],
+    "skeptic_findings": [],
+    "evidence_call_ids": ["ml_exec_nga_replay", "skeptic_chk_nga01", "z3_proof_nga01"],
+    "phase_trace": [
+      {
+        "phase": "PLAN",
+        "status": "ok"
+      },
+      {
+        "phase": "EXECUTE",
+        "status": "ok"
+      },
+      {
+        "phase": "ANALYZE",
+        "status": "ok"
+      },
+      {
+        "phase": "SKEPTIC_CHALLENGE",
+        "status": "SURVIVED"
+      },
+      {
+        "phase": "DISBURSED",
+        "status": "APPROVED"
+      }
+    ],
+    "rea_chain": [
+      {
+        "event_id": 1,
+        "event_type": "INGESTED",
+        "execution_id": "exec_nga_01",
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "record_hash": "2c01f2877dc5ec27c22c8c8f5364a321d9284adf83086e71f284ac9ec31b602a",
+        "created_at_iso": "2026-11-28T12:00:01+00:00",
+        "payload": {
+          "country_iso3": "NGA",
+          "loan_usd": 1800
+        }
+      },
+      {
+        "event_id": 2,
+        "event_type": "ML_SCORED",
+        "execution_id": "exec_nga_02",
+        "prev_hash": "2c01f2877dc5ec27c22c8c8f5364a321d9284adf83086e71f284ac9ec31b602a",
+        "record_hash": "a7a4de9a1ed47989987513194aaea32820c3753b7991f58c1b7a9b38ffc278ae",
+        "created_at_iso": "2026-11-28T12:00:02+00:00",
+        "payload": {
+          "access_prob": 0.79,
+          "green_score": 83.0
+        }
+      },
+      {
+        "event_id": 3,
+        "event_type": "SKEPTIC_VERIFIED",
+        "execution_id": "exec_nga_03",
+        "prev_hash": "a7a4de9a1ed47989987513194aaea32820c3753b7991f58c1b7a9b38ffc278ae",
+        "record_hash": "31d35ab396b76bef25aadf92fe8793279df3765533d4479ddd7fd4f253582b92",
+        "created_at_iso": "2026-11-28T12:00:03+00:00",
+        "payload": {
+          "verdict": "SURVIVED",
+          "rules": []
+        }
+      },
+      {
+        "event_id": 4,
+        "event_type": "Z3_PROVED",
+        "execution_id": "exec_nga_04",
+        "prev_hash": "31d35ab396b76bef25aadf92fe8793279df3765533d4479ddd7fd4f253582b92",
+        "record_hash": "8962069c56dc1e86a30527a868ecb7be097cab6035b515603732b6e3ebd85af8",
+        "created_at_iso": "2026-11-28T12:00:04+00:00",
+        "payload": {
+          "z3_status": "SAT",
+          "discount_bps": 280
+        }
+      },
+      {
+        "event_id": 5,
+        "event_type": "DISBURSED",
+        "execution_id": "exec_nga_05",
+        "prev_hash": "8962069c56dc1e86a30527a868ecb7be097cab6035b515603732b6e3ebd85af8",
+        "record_hash": "7e76b765f73a3e4927b3d722d62352bd34714a5fe6ce9df998d562d077eea6bf",
+        "created_at_iso": "2026-11-28T12:00:05+00:00",
+        "payload": {
+          "rate_bps": 1520,
+          "loan_usd": 1800
+        }
+      }
+    ],
+    "chain_verified": true,
+    "sdg12_impact": {
+      "co2e_avoided_kg_yr": 1480.0,
+      "kwh_saved_yr": 3600.0
+    }
+  },
+  "nairobi-solar-approved": {
+    "replay_id": "nairobi-solar-approved",
+    "title": "Nairobi Solar Micro-Kiosk",
+    "country_iso3": "KEN",
+    "outcome_label": "APPROVED (SAT, +340 bps Green Discount)",
+    "final_decision": "APPROVED",
+    "z3_status": "SAT",
+    "skeptic_verdict": "SURVIVED",
+    "green_rate_discount_bps": 340,
+    "summary_banner": "Verified Clean-Energy Shift | Green Score 89.0/100 | Approved $1,200 Working Capital (-340 bps APR)",
+    "ml_scoring": {
+      "execution_id": "ml_exec_ken_replay",
+      "access_prob": 0.8976,
+      "green_score": 89.0,
+      "scoring_mode": "signed_replay_fixture",
+      "top_5_shap_drivers": [
+        {
+          "feature": "ext_ember_renewables_share_pct",
+          "display_name": "Kenya Geothermal & Hydro Grid Mix",
+          "shap_impact": 0.42,
+          "direction": "positive"
+        },
+        {
+          "feature": "claimed_solar_share_pct",
+          "display_name": "Rooftop Solar Kiosk Share (85%)",
+          "shap_impact": 0.28,
+          "direction": "positive"
+        }
+      ]
+    },
+    "z3_result": {
+      "z3_status": "SAT",
+      "approved_eligible": true,
+      "green_rate_discount_bps": 340,
+      "approved_rate_bps": 1460,
+      "violated_covenants": []
+    },
+    "skeptic_rule_hits": [],
+    "skeptic_findings": [],
+    "evidence_call_ids": ["ml_exec_ken_replay", "skeptic_chk_ken01", "z3_proof_ken01"],
+    "phase_trace": [
+      {
+        "phase": "PLAN",
+        "status": "ok"
+      },
+      {
+        "phase": "EXECUTE",
+        "status": "ok"
+      },
+      {
+        "phase": "ANALYZE",
+        "status": "ok"
+      },
+      {
+        "phase": "SKEPTIC_CHALLENGE",
+        "status": "SURVIVED"
+      },
+      {
+        "phase": "DISBURSED",
+        "status": "APPROVED"
+      }
+    ],
+    "rea_chain": [
+      {
+        "event_id": 1,
+        "event_type": "INGESTED",
+        "execution_id": "exec_ken_01",
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "record_hash": "b764d210cc95bf7934b465b604ef15e7790a2b8b36109a63486ae5691894b3ad",
+        "created_at_iso": "2026-11-28T12:00:01+00:00",
+        "payload": {
+          "country_iso3": "KEN",
+          "loan_usd": 1200
+        }
+      },
+      {
+        "event_id": 2,
+        "event_type": "ML_SCORED",
+        "execution_id": "exec_ken_02",
+        "prev_hash": "b764d210cc95bf7934b465b604ef15e7790a2b8b36109a63486ae5691894b3ad",
+        "record_hash": "2487022db1c9346019a6142d3e590b33ca3400305e335bf5023d1263501f5a56",
+        "created_at_iso": "2026-11-28T12:00:02+00:00",
+        "payload": {
+          "access_prob": 0.89,
+          "green_score": 89.0
+        }
+      },
+      {
+        "event_id": 3,
+        "event_type": "SKEPTIC_VERIFIED",
+        "execution_id": "exec_ken_03",
+        "prev_hash": "2487022db1c9346019a6142d3e590b33ca3400305e335bf5023d1263501f5a56",
+        "record_hash": "c1343b69cc7e5d062ed735a101fabfcd2775fb9c82bb1095d2170078f70cc068",
+        "created_at_iso": "2026-11-28T12:00:03+00:00",
+        "payload": {
+          "verdict": "SURVIVED",
+          "rules": []
+        }
+      },
+      {
+        "event_id": 4,
+        "event_type": "Z3_PROVED",
+        "execution_id": "exec_ken_04",
+        "prev_hash": "c1343b69cc7e5d062ed735a101fabfcd2775fb9c82bb1095d2170078f70cc068",
+        "record_hash": "19be59ce09025927e86d4bb52f5c248b68499ef6aa6e91cf58851436bb2908a3",
+        "created_at_iso": "2026-11-28T12:00:04+00:00",
+        "payload": {
+          "z3_status": "SAT",
+          "discount_bps": 340
+        }
+      },
+      {
+        "event_id": 5,
+        "event_type": "DISBURSED",
+        "execution_id": "exec_ken_05",
+        "prev_hash": "19be59ce09025927e86d4bb52f5c248b68499ef6aa6e91cf58851436bb2908a3",
+        "record_hash": "d54301009535312b8341415641badceae2cb218904c828ad1c0bb357db174bfd",
+        "created_at_iso": "2026-11-28T12:00:05+00:00",
+        "payload": {
+          "rate_bps": 1460,
+          "loan_usd": 1200
+        }
+      }
+    ],
+    "chain_verified": true,
+    "sdg12_impact": {
+      "co2e_avoided_kg_yr": 1920.0,
+      "kwh_saved_yr": 4200.0
+    }
+  },
+  "forged-diesel-refuted": {
+    "replay_id": "forged-diesel-refuted",
+    "title": "Forged Diesel-Bill Greenwashing Claim",
+    "country_iso3": "ZAF",
+    "outcome_label": "REJECTED BY SKEPTIC (Duplicate phash + Physical Contradiction)",
+    "final_decision": "REJECTED",
+    "z3_status": "UNSAT",
+    "skeptic_verdict": "REFUTED",
+    "green_rate_discount_bps": 0,
+    "summary_banner": "Blocked Before Disbursement | Skeptic Refuted: Duplicate Receipt Hash & 90% Solar Claim Contradicts $1,100 Diesel Spend",
+    "ml_scoring": {
+      "execution_id": "ml_exec_spoof_replay",
+      "access_prob": 0.741,
+      "green_score": 42.0,
+      "scoring_mode": "signed_replay_fixture",
+      "top_5_shap_drivers": [
+        {
+          "feature": "diesel_contradiction",
+          "display_name": "High Diesel Expenditure vs. Solar Claim",
+          "shap_impact": -0.49,
+          "direction": "negative"
+        }
+      ]
+    },
+    "z3_result": {
+      "z3_status": "UNSAT",
+      "approved_eligible": false,
+      "green_rate_discount_bps": 0,
+      "approved_rate_bps": 1800,
+      "violated_covenants": ["RULE_SKEPTIC_PROOF_SURVIVED", "RULE_SDG12_MIN_GREEN_SCORE_55"]
+    },
+    "skeptic_rule_hits": ["SK_REPLAY", "SK_PHYSICAL"],
+    "skeptic_findings": [
+      "Proof matches prior submission (phash similarity 0.99).",
+      "Physical energy intensity or solar-vs-diesel ratio violates thermodynamic bounds."
+    ],
+    "evidence_call_ids": ["ml_exec_spoof_replay", "skeptic_chk_spoof", "z3_proof_spoof"],
+    "phase_trace": [
+      {
+        "phase": "PLAN",
+        "status": "ok"
+      },
+      {
+        "phase": "EXECUTE",
+        "status": "ok"
+      },
+      {
+        "phase": "ANALYZE",
+        "status": "ok"
+      },
+      {
+        "phase": "SKEPTIC_CHALLENGE",
+        "status": "REFUTED"
+      },
+      {
+        "phase": "FINALIZE_GATE",
+        "status": "REJECTED"
+      }
+    ],
+    "rea_chain": [
+      {
+        "event_id": 1,
+        "event_type": "INGESTED",
+        "execution_id": "exec_spoof_01",
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "record_hash": "f19a4e3ff9cb82547ced36f02b485315d69291b94c7a648556c8c6dc03a1fe10",
+        "created_at_iso": "2026-11-28T12:00:01+00:00",
+        "payload": {
+          "country_iso3": "ZAF",
+          "loan_usd": 3000
+        }
+      },
+      {
+        "event_id": 2,
+        "event_type": "ML_SCORED",
+        "execution_id": "exec_spoof_02",
+        "prev_hash": "f19a4e3ff9cb82547ced36f02b485315d69291b94c7a648556c8c6dc03a1fe10",
+        "record_hash": "b4b631945ccad8fb79611a3d4a4acc2b1d296200d6ba698ae7559101331bd30d",
+        "created_at_iso": "2026-11-28T12:00:02+00:00",
+        "payload": {
+          "access_prob": 0.74,
+          "green_score": 42.0
+        }
+      },
+      {
+        "event_id": 3,
+        "event_type": "SKEPTIC_REFUTED",
+        "execution_id": "exec_spoof_03",
+        "prev_hash": "b4b631945ccad8fb79611a3d4a4acc2b1d296200d6ba698ae7559101331bd30d",
+        "record_hash": "e2d21c1f0ae38663583820872393fa513e90a66d506118cb3e40fb1c8621b6d8",
+        "created_at_iso": "2026-11-28T12:00:03+00:00",
+        "payload": {
+          "verdict": "REFUTED",
+          "rules": ["SK_REPLAY", "SK_PHYSICAL"]
+        }
+      },
+      {
+        "event_id": 4,
+        "event_type": "Z3_PROVED",
+        "execution_id": "exec_spoof_04",
+        "prev_hash": "e2d21c1f0ae38663583820872393fa513e90a66d506118cb3e40fb1c8621b6d8",
+        "record_hash": "34f13fb32443b0d227e3c0daa68610da24bc64d8c298ee61ee43cb0884118d77",
+        "created_at_iso": "2026-11-28T12:00:04+00:00",
+        "payload": {
+          "z3_status": "UNSAT",
+          "violated": ["RULE_SKEPTIC_PROOF_SURVIVED"]
+        }
+      }
+    ],
+    "chain_verified": true,
+    "sdg12_impact": {
+      "co2e_avoided_kg_yr": 0.0,
+      "kwh_saved_yr": 0.0
+    }
+  },
+  "overleveraged-brown-unsat": {
+    "replay_id": "overleveraged-brown-unsat",
+    "title": "Over-Leveraged Brown Manufacturing Plant",
+    "country_iso3": "EGY",
+    "outcome_label": "BLOCKED BY Z3 COVENANT (UNSAT Core)",
+    "final_decision": "REJECTED",
+    "z3_status": "UNSAT",
+    "skeptic_verdict": "SURVIVED",
+    "green_rate_discount_bps": 0,
+    "summary_banner": "Blocked by Z3 Formal Policy Gate | Violated Covenants: Max DSR > 40% & SDG 12 Score < 55",
+    "ml_scoring": {
+      "execution_id": "ml_exec_brown_replay",
+      "access_prob": 0.682,
+      "green_score": 41.0,
+      "scoring_mode": "signed_replay_fixture",
+      "top_5_shap_drivers": [
+        {
+          "feature": "ext_ember_gco2_per_kwh",
+          "display_name": "High Grid Fossil Share & Low Efficiency",
+          "shap_impact": -0.31,
+          "direction": "negative"
+        }
+      ]
+    },
+    "z3_result": {
+      "z3_status": "UNSAT",
+      "approved_eligible": false,
+      "green_rate_discount_bps": 0,
+      "approved_rate_bps": 1800,
+      "violated_covenants": ["RULE_MAX_DSR_40_PCT", "RULE_SDG12_MIN_GREEN_SCORE_55"]
+    },
+    "skeptic_rule_hits": [],
+    "skeptic_findings": [],
+    "evidence_call_ids": ["ml_exec_brown_replay", "skeptic_chk_brown", "z3_proof_brown"],
+    "phase_trace": [
+      {
+        "phase": "PLAN",
+        "status": "ok"
+      },
+      {
+        "phase": "EXECUTE",
+        "status": "ok"
+      },
+      {
+        "phase": "ANALYZE",
+        "status": "ok"
+      },
+      {
+        "phase": "SKEPTIC_CHALLENGE",
+        "status": "SURVIVED"
+      },
+      {
+        "phase": "FINALIZE_GATE",
+        "status": "REJECTED"
+      }
+    ],
+    "rea_chain": [
+      {
+        "event_id": 1,
+        "event_type": "INGESTED",
+        "execution_id": "exec_brown_01",
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "record_hash": "b17a17a4ec93a6ea8bd5ab3df70fd259707c2df530c744beb7f514facb09fb4c",
+        "created_at_iso": "2026-11-28T12:00:01+00:00",
+        "payload": {
+          "country_iso3": "EGY",
+          "loan_usd": 4800
+        }
+      },
+      {
+        "event_id": 2,
+        "event_type": "ML_SCORED",
+        "execution_id": "exec_brown_02",
+        "prev_hash": "b17a17a4ec93a6ea8bd5ab3df70fd259707c2df530c744beb7f514facb09fb4c",
+        "record_hash": "4c0d888b41fb82819b139d872b8d0dccb59075dfc95fa8e6e88ff6ffafd9d27d",
+        "created_at_iso": "2026-11-28T12:00:02+00:00",
+        "payload": {
+          "access_prob": 0.68,
+          "green_score": 41.0
+        }
+      },
+      {
+        "event_id": 3,
+        "event_type": "SKEPTIC_VERIFIED",
+        "execution_id": "exec_brown_03",
+        "prev_hash": "4c0d888b41fb82819b139d872b8d0dccb59075dfc95fa8e6e88ff6ffafd9d27d",
+        "record_hash": "d72544c31109f12e11de921d2da4a54002d7f75d9d855e633dc10a70b539df03",
+        "created_at_iso": "2026-11-28T12:00:03+00:00",
+        "payload": {
+          "verdict": "SURVIVED",
+          "rules": []
+        }
+      },
+      {
+        "event_id": 4,
+        "event_type": "Z3_PROVED",
+        "execution_id": "exec_brown_04",
+        "prev_hash": "d72544c31109f12e11de921d2da4a54002d7f75d9d855e633dc10a70b539df03",
+        "record_hash": "b78233aa0c2a268ed99a90938b37dcb5f8024d29c3f24ecdcb69a70d0c0759b7",
+        "created_at_iso": "2026-11-28T12:00:04+00:00",
+        "payload": {
+          "z3_status": "UNSAT",
+          "violated": ["RULE_MAX_DSR_40_PCT", "RULE_SDG12_MIN_GREEN_SCORE_55"]
+        }
+      }
+    ],
+    "chain_verified": true,
+    "sdg12_impact": {
+      "co2e_avoided_kg_yr": 0.0,
+      "kwh_saved_yr": 0.0
+    }
+  }
+}

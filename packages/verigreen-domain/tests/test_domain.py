@@ -301,6 +301,35 @@ def test_skeptic_invalid_iso_dates_and_policy_simulator() -> None:
     )
     assert country_sim["country_iso3"] == "NGA"
 
+    # Zero-eligible markets must deploy $0 and shift $0 (never fabricate 35% alpha allocation)
+    ineligible_sim = compute_policy_simulation(
+        SimulatorParams("Country", "nga", 25.0, 250, 85.0, 2500.0), sovereigns
+    )
+    assert ineligible_sim["eligible_markets_count"] == 0
+    assert ineligible_sim["msmes_banked_projected"] == 0
+    assert ineligible_sim["capital_deployed_usd"] == 0.0
+    assert ineligible_sim["capital_shifted_to_alpha_usd"] == 0.0
+    assert ineligible_sim["co2e_tonnes_avoided_annual"] == 0.0
+    assert ineligible_sim["weighted_ember_gco2_per_kwh"] == 380.0
+
+    # Off-grid 100% solar MSME with $0 utility bill must not trigger false SK_TARIFF
+    offgrid_solar = evaluate_bill_forensics(
+        BillForensicInput(
+            kwh=0.0,
+            unit_tariff_usd=0.12,
+            fixed_charges_usd=0.0,
+            taxes_usd=0.0,
+            declared_total_usd=0.0,
+            monthly_verified_revenue_usd=1800.0,
+            claimed_solar_share_pct=100.0,
+            diesel_receipts_usd=0.0,
+            energy_spend_usd=0.0,
+        )
+    )
+    assert offgrid_solar.verdict_id == "PASS"
+    assert offgrid_solar.skeptic_status == "SURVIVED"
+    assert "SK_TARIFF" not in offgrid_solar.triggered_rules
+
     with pytest.raises(ValueError, match="required"):
         compute_policy_simulation(
             SimulatorParams("Country", None, 10.0, 250, 55.0, 2000.0), sovereigns
