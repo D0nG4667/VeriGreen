@@ -120,6 +120,7 @@ def _explain_single_row(
     row_dict: dict[str, float],
     *,
     is_classifier: bool,
+    include_shap: bool = True,
 ) -> tuple[float, list[dict[str, Any]]]:
     pipe = bundle["pipeline"]
     cols: list[str] = list(bundle["feature_names"])
@@ -134,6 +135,9 @@ def _explain_single_row(
         score = float(model.predict_proba(x_imp)[0, 1])
     else:
         score = float(np.clip(model.predict(x_imp)[0], 0.0, 100.0))
+
+    if not include_shap:
+        return score, []
 
     raw_shap = explainer.shap_values(x_imp)
     if isinstance(raw_shap, list):
@@ -166,6 +170,8 @@ def _explain_single_row(
 def score_applicant_off_context(
     features: dict[str, Any],
     root: Path | None = None,
+    *,
+    include_shap: bool = True,
 ) -> dict[str, Any]:
     """Score financial readiness & SDG 12 resource efficiency off-context and return compact JSON."""
     t0 = time.perf_counter()
@@ -184,6 +190,7 @@ def score_applicant_off_context(
     solar_pct = min(max(_coerce_finite(features.get("claimed_solar_share_pct"), 0.0), 0.0), 100.0)
     rev = max(_coerce_finite(features.get("monthly_verified_revenue_usd"), 1500.0), 1.0)
     energy_usd = max(_coerce_finite(features.get("energy_spend_usd"), 120.0), 0.0)
+    switch_boost = max(_coerce_finite(features.get("switch_green_score_boost"), 0.0), 0.0)
     energy_ratio = energy_usd / rev
 
     if inc_path.is_file() and eff_path.is_file():
@@ -195,10 +202,10 @@ def score_applicant_off_context(
         )
         row_dict = _feature_row_dict(features, prior)
         macro_access_prob, access_drivers = _explain_single_row(
-            inc_bundle, inc_explainer, row_dict, is_classifier=True
+            inc_bundle, inc_explainer, row_dict, is_classifier=True, include_shap=include_shap
         )
         macro_green_score, green_drivers = _explain_single_row(
-            eff_bundle, eff_explainer, row_dict, is_classifier=False
+            eff_bundle, eff_explainer, row_dict, is_classifier=False, include_shap=include_shap
         )
         combined_drivers = sorted(
             access_drivers + green_drivers,
@@ -207,7 +214,7 @@ def score_applicant_off_context(
         )[:5]
         model_version = str(inc_bundle.get("model_version", "verigreen-ml-v1.0"))
         scoring_mode = "joblib_live"
-        driver_method = "tree_shap"
+        driver_method = "tree_shap" if include_shap else "joblib_fast"
     else:
         raw_prior_access = prior.get("axis1_financial_access_score")
         raw_prior_green = prior.get("axis2_resource_efficiency_score")
@@ -252,7 +259,7 @@ def score_applicant_off_context(
     efficiency_penalty = max(energy_ratio - 0.12, 0.0) * 60.0
     borrower_green_component = float(np.clip(60.0 + clean_bonus - efficiency_penalty, 0.0, 100.0))
     blended_green = float(
-        np.clip(0.7 * macro_green_score + 0.3 * borrower_green_component, 0.0, 100.0)
+        np.clip(0.7 * macro_green_score + 0.3 * borrower_green_component + switch_boost, 0.0, 100.0)
     )
     borrower_access_bonus = 0.08 if energy_ratio <= 0.15 else 0.0
     blended_access = float(np.clip(0.85 * macro_access_prob + borrower_access_bonus, 0.01, 0.99))

@@ -719,6 +719,7 @@ export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
       <UnderwritingResultPanel
         state={flow.state}
         countryName={selectedCountryName}
+        onToggleSwitch={flow.toggleSwitch}
         onDecide={(approved) => void flow.decide(approved)}
       />
     </section>

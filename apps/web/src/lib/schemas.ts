@@ -7,6 +7,7 @@ export type OpenApiUnderwriteRequest = Partial<components["schemas"]["Underwrite
     "requested_loan_usd" | "monthly_verified_revenue_usd"
   >;
 export type OpenApiSimulateRequest = Partial<components["schemas"]["SimulateRequest"]>;
+export type OpenApiSimulateSwitchesRequest = components["schemas"]["SimulateSwitchesRequest"];
 
 export const HeadlineKpisSchema = z.object({
   verified_sovereigns_count: z.number(),
@@ -95,6 +96,19 @@ export const OfferTermsSchema = z.object({
 
 export type OfferTerms = z.infer<typeof OfferTermsSchema>;
 
+export const GreenSwitchSpecSchema = z.object({
+  switch_id: z.string(),
+  industry_isic: z.string(),
+  title: z.string(),
+  subtitle: z.string(),
+  solar_share_delta_pct: z.number(),
+  energy_spend_delta_pct: z.number(),
+  diesel_delta_pct: z.number(),
+  green_score_delta: z.number(),
+});
+
+export type GreenSwitchSpec = z.infer<typeof GreenSwitchSpecSchema>;
+
 export const Sdg12ImpactSchema = z.object({
   country_iso3: z.string(),
   method_id: z.string(),
@@ -108,6 +122,24 @@ export const Sdg12ImpactSchema = z.object({
 });
 
 export type Sdg12Impact = z.infer<typeof Sdg12ImpactSchema>;
+
+export const SimulateSwitchesResponseSchema = z.object({
+  country_iso3: z.string(),
+  industry_isic: z.string(),
+  available_switches: z.array(GreenSwitchSpecSchema),
+  selected_switch_ids: z.array(z.string()),
+  adjusted_solar_share_pct: z.number(),
+  adjusted_energy_spend_usd: z.number(),
+  adjusted_diesel_receipts_usd: z.number(),
+  ml_scoring: MlScoringSchema,
+  z3_result: Z3ResultSchema,
+  offer_terms: OfferTermsSchema.nullable().optional(),
+  sdg12_impact: Sdg12ImpactSchema,
+  remediation_guidance: z.array(z.string()).default([]),
+  latency_ms: z.number(),
+});
+
+export type SimulateSwitchesResponse = z.infer<typeof SimulateSwitchesResponseSchema>;
 
 export const ReaChainEventSchema = z.object({
   event_id: z.number(),

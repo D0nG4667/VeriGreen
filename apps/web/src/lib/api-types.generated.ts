@@ -78,6 +78,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/underwrite/simulate-switches": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Simulate Green Switches
+     * @description Recompute ML scores, Z3 covenants, and amortized offer terms for toggled Green Switches.
+     */
+    post: operations["simulate_green_switches_api_v1_underwrite_simulate_switches_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/underwrite/stream": {
     parameters: {
       query?: never;
@@ -351,6 +371,30 @@ export interface components {
     ConsentRequest: {
       /** Approved */
       approved: boolean;
+      /** Selected Switch Ids */
+      selected_switch_ids?: string[] | null;
+    };
+    /**
+     * GreenSwitchSpecDTO
+     * @description Single actionable efficiency upgrade available for a borrower sector.
+     */
+    GreenSwitchSpecDTO: {
+      /** Switch Id */
+      switch_id: string;
+      /** Industry Isic */
+      industry_isic: string;
+      /** Title */
+      title: string;
+      /** Subtitle */
+      subtitle: string;
+      /** Solar Share Delta Pct */
+      solar_share_delta_pct: number;
+      /** Energy Spend Delta Pct */
+      energy_spend_delta_pct: number;
+      /** Diesel Delta Pct */
+      diesel_delta_pct: number;
+      /** Green Score Delta */
+      green_score_delta: number;
     };
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -708,6 +752,102 @@ export interface components {
       estimated_borrower_interest_saved_usd: number;
     };
     /**
+     * SimulateSwitchesRequest
+     * @description Stateless borrower Green Switch simulation input (under 50 ms).
+     */
+    SimulateSwitchesRequest: {
+      /**
+       * Country Iso3
+       * @default NGA
+       */
+      country_iso3: string;
+      /**
+       * Industry Isic
+       * @default C10_AGRO_COLDCHAIN
+       */
+      industry_isic: string;
+      /** Requested Loan Usd */
+      requested_loan_usd: number;
+      /** Monthly Verified Revenue Usd */
+      monthly_verified_revenue_usd: number;
+      /**
+       * Existing Monthly Debt Usd
+       * @default 0
+       */
+      existing_monthly_debt_usd: number;
+      /**
+       * Energy Spend Usd
+       * @default 120
+       */
+      energy_spend_usd: number;
+      /**
+       * Claimed Solar Share Pct
+       * @default 0
+       */
+      claimed_solar_share_pct: number;
+      /**
+       * Diesel Receipts Usd
+       * @default 0
+       */
+      diesel_receipts_usd: number;
+      /** Kwh */
+      kwh?: number | null;
+      /** Unit Tariff Usd */
+      unit_tariff_usd?: number | null;
+      /**
+       * Skeptic Verdict
+       * @default SURVIVED
+       * @enum {string}
+       */
+      skeptic_verdict: "PENDING" | "SURVIVED" | "REFUTED" | "INCOMPLETE";
+      /** Selected Switch Ids */
+      selected_switch_ids?: string[];
+      /**
+       * Base Rate Bps
+       * @default 1800
+       */
+      base_rate_bps: number;
+      /**
+       * Term Months
+       * @default 12
+       */
+      term_months: number;
+    };
+    /**
+     * SimulateSwitchesResponse
+     * @description Updated Z3 eligibility, amortized offer, SDG 12 estimate, and remediation hints.
+     */
+    SimulateSwitchesResponse: {
+      /** Country Iso3 */
+      country_iso3: string;
+      /** Industry Isic */
+      industry_isic: string;
+      /** Available Switches */
+      available_switches: components["schemas"]["GreenSwitchSpecDTO"][];
+      /** Selected Switch Ids */
+      selected_switch_ids: string[];
+      /** Adjusted Solar Share Pct */
+      adjusted_solar_share_pct: number;
+      /** Adjusted Energy Spend Usd */
+      adjusted_energy_spend_usd: number;
+      /** Adjusted Diesel Receipts Usd */
+      adjusted_diesel_receipts_usd: number;
+      /** Ml Scoring */
+      ml_scoring: {
+        [key: string]: unknown;
+      };
+      /** Z3 Result */
+      z3_result: {
+        [key: string]: unknown;
+      };
+      offer_terms?: components["schemas"]["OfferTermsDTO"] | null;
+      sdg12_impact: components["schemas"]["Sdg12ImpactDTO"];
+      /** Remediation Guidance */
+      remediation_guidance?: string[];
+      /** Latency Ms */
+      latency_ms: number;
+    };
+    /**
      * SimulateTamperRequest
      * @description Target event selection for non-destructive tamper-detection demonstration.
      */
@@ -828,6 +968,8 @@ export interface components {
       bill_end_iso?: string;
       /** Issue Date Iso */
       issue_date_iso?: string;
+      /** Selected Switch Ids */
+      selected_switch_ids?: string[];
     };
     /**
      * UnderwriteResponse
@@ -1007,6 +1149,39 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["UnderwriteResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  simulate_green_switches_api_v1_underwrite_simulate_switches_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SimulateSwitchesRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SimulateSwitchesResponse"];
         };
       };
       /** @description Validation Error */

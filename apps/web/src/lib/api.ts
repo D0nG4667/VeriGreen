@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { computeOfferTerms, estimateSdg12Impact } from "./domain-parity";
+import {
+  applyGreenSwitches,
+  buildCovenantRemediation,
+  computeOfferTerms,
+  estimateSdg12Impact,
+  roundHalfUp,
+  switchesForIndustry,
+} from "./domain-parity";
 import {
   FALLBACK_CORPORATE_BENCHMARKS,
   FALLBACK_ONTOLOGY_KPIS,
@@ -18,6 +25,7 @@ import {
   type OntologyKPIItem,
   OntologyKPIsResponseSchema,
   type OpenApiSimulateRequest,
+  type OpenApiSimulateSwitchesRequest,
   type OpenApiUnderwriteRequest,
   type PhaseTraceStep,
   type QuadrantsResponse,
@@ -32,6 +40,8 @@ import {
   RuntimeStatusResponseSchema,
   type SimulateResponse,
   SimulateResponseSchema,
+  type SimulateSwitchesResponse,
+  SimulateSwitchesResponseSchema,
   type SimulateTamperResponse,
   SimulateTamperResponseSchema,
   type SovereignPoint,
@@ -909,6 +919,7 @@ async function buildOfflineConsentResponse(
   applicationId: string,
   approved: boolean,
   priorOutcome?: UnderwriteResponse | null,
+  selectedSwitchIds?: string[],
 ): Promise<UnderwriteResponse> {
   const base = FALLBACK_REPLAY_TRACES["lagos-coldchain-approved"];
   const z3Res = priorOutcome?.z3_result ??
@@ -924,8 +935,9 @@ async function buildOfflineConsentResponse(
       green_score: 83.0,
       top_5_shap_drivers: [],
     };
+  const switches = selectedSwitchIds ?? [];
   const digest = await computeTextSha256Hex(
-    JSON.stringify({ applicationId, approved, prev: priorOutcome?.record_hash ?? "" }),
+    JSON.stringify({ applicationId, approved, switches, prev: priorOutcome?.record_hash ?? "" }),
   );
   const callId = approved ? "rea_disb_offline_signed" : "consent_decl_offline";
   const nextPhase = approved
@@ -958,29 +970,162 @@ export async function submitConsentDecision(
   applicationId: string,
   approved: boolean,
   priorOutcome?: UnderwriteResponse | null,
+  selectedSwitchIds?: string[],
 ): Promise<{ data: UnderwriteResponse; offline: boolean }> {
   if (applicationId.startsWith("offline_")) {
     return {
-      data: await buildOfflineConsentResponse(applicationId, approved, priorOutcome),
+      data: await buildOfflineConsentResponse(
+        applicationId,
+        approved,
+        priorOutcome,
+        selectedSwitchIds,
+      ),
       offline: true,
     };
   }
+  const bodyPayload =
+    selectedSwitchIds && selectedSwitchIds.length > 0
+      ? { approved, selected_switch_ids: selectedSwitchIds }
+      : { approved };
   try {
     const data = await fetchValidated(
       `/api/v1/underwrite/${applicationId}/consent`,
       UnderwriteResponseSchema,
       {
         method: "POST",
-        body: JSON.stringify({ approved }),
+        body: JSON.stringify(bodyPayload),
       },
     );
     return { data, offline: false };
   } catch (err) {
     if (err instanceof ApiHttpError) throw err;
     return {
-      data: await buildOfflineConsentResponse(applicationId, approved, priorOutcome),
+      data: await buildOfflineConsentResponse(
+        applicationId,
+        approved,
+        priorOutcome,
+        selectedSwitchIds,
+      ),
       offline: true,
     };
+  }
+}
+
+function evaluateOfflineSwitchSimulation(
+  req: OpenApiSimulateSwitchesRequest,
+): SimulateSwitchesResponse {
+  const t0 = typeof performance !== "undefined" ? performance.now() : 0;
+  const iso3 = (req.country_iso3 ?? "NGA").trim().toUpperCase().slice(0, 3) || "NGA";
+  const switched = applyGreenSwitches({
+    industryIsic: req.industry_isic ?? "C10_AGRO_COLDCHAIN",
+    switchIds: req.selected_switch_ids ?? [],
+    claimedSolarSharePct: req.claimed_solar_share_pct ?? 0,
+    energySpendUsd: req.energy_spend_usd ?? 120,
+    dieselReceiptsUsd: req.diesel_receipts_usd ?? 0,
+  });
+  const sovMatch = FALLBACK_QUADRANTS.sovereigns.find((s) => s.iso3 === iso3);
+  const baseGreen = sovMatch?.axis2_resource_efficiency_score ?? 65.0;
+  const rev = Math.max(req.monthly_verified_revenue_usd, 1);
+  const energyRatio = switched.energy_spend_usd / rev;
+  const cleanBonus = switched.claimed_solar_share_pct * 0.25;
+  const efficiencyPenalty = Math.max(energyRatio - 0.12, 0) * 60;
+  const borrowerGreen = Math.min(100, Math.max(0, 60 + cleanBonus - efficiencyPenalty));
+  const greenScore = roundHalfUp(
+    Math.min(100, Math.max(0, 0.7 * baseGreen + 0.3 * borrowerGreen + switched.green_score_delta)),
+    2,
+  );
+  const accessProb = roundHalfUp(
+    Math.min(
+      0.99,
+      Math.max(
+        0.01,
+        ((sovMatch?.axis1_financial_access_score ?? 45) / 100) * 0.85 +
+          (energyRatio <= 0.15 ? 0.08 : 0),
+      ),
+    ),
+    4,
+  );
+  const termMonths = req.term_months ?? 12;
+  const baseRate = req.base_rate_bps ?? 1800;
+  const floorRate = 1300;
+  const skepticOk = (req.skeptic_verdict ?? "SURVIVED") === "SURVIVED";
+  const existingDebt = req.existing_monthly_debt_usd ?? 0;
+  const loanUsd = req.requested_loan_usd;
+  const dsrRatio = (existingDebt + loanUsd / termMonths) / rev;
+  const violated: string[] = [];
+  if (!skepticOk) violated.push("RULE_SKEPTIC_PROOF_SURVIVED");
+  if (loanUsd <= 0 || dsrRatio > 0.4) violated.push("RULE_MAX_DSR_40_PCT");
+  if (greenScore < 55) violated.push("RULE_SDG12_MIN_GREEN_SCORE_55");
+  if (energyRatio > 0.25) violated.push("RULE_MAX_ENERGY_INTENSITY_25_PCT");
+  if (loanUsd > 3.0 * rev) violated.push("RULE_MAX_LOAN_3X_MONTHLY_REV");
+
+  const rawDiscount = Math.max(0, Math.floor((greenScore - 55.0) * 10));
+  const candidateDiscount = Math.min(450, rawDiscount, Math.max(0, baseRate - floorRate));
+  const approved = violated.length === 0;
+  const appliedDiscount = approved ? candidateDiscount : 0;
+  const approvedRate = baseRate - appliedDiscount;
+  const offerTerms = approved
+    ? computeOfferTerms(loanUsd, appliedDiscount, termMonths, baseRate)
+    : null;
+  const impact = estimateSdg12Impact({
+    countryIso3: iso3,
+    monthlyEnergySpendUsd: switched.energy_spend_usd,
+    claimedSolarSharePct: switched.claimed_solar_share_pct,
+    emberGco2PerKwh: sovMatch?.ext_ember_gco2_per_kwh ?? null,
+    unitTariffUsd: req.unit_tariff_usd ?? undefined,
+    monthlyGridKwh: req.kwh ?? null,
+  });
+  const elapsed = typeof performance !== "undefined" ? performance.now() - t0 : 1.0;
+
+  return {
+    country_iso3: iso3,
+    industry_isic: switched.industry_isic,
+    available_switches: switchesForIndustry(switched.industry_isic),
+    selected_switch_ids: switched.selected_switch_ids,
+    adjusted_solar_share_pct: switched.claimed_solar_share_pct,
+    adjusted_energy_spend_usd: switched.energy_spend_usd,
+    adjusted_diesel_receipts_usd: switched.diesel_receipts_usd,
+    ml_scoring: {
+      execution_id: `offline_switch_${iso3.toLowerCase()}`,
+      country_iso3: iso3,
+      access_prob: accessProb,
+      green_score: greenScore,
+      scoring_mode: "offline_deterministic_domain",
+      top_5_shap_drivers: [],
+    },
+    z3_result: {
+      z3_status: approved ? "SAT" : "UNSAT",
+      approved_eligible: approved,
+      green_rate_discount_bps: appliedDiscount,
+      approved_rate_bps: approvedRate,
+      violated_covenants: violated,
+    },
+    offer_terms: offerTerms,
+    sdg12_impact: impact,
+    remediation_guidance: approved ? [] : buildCovenantRemediation(violated),
+    latency_ms: roundHalfUp(Math.max(0.5, elapsed), 2),
+  };
+}
+
+export async function simulateGreenSwitches(
+  req: OpenApiSimulateSwitchesRequest,
+  signal?: AbortSignal,
+): Promise<{ data: SimulateSwitchesResponse; offline: boolean }> {
+  try {
+    const data = await fetchValidated(
+      "/api/v1/underwrite/simulate-switches",
+      SimulateSwitchesResponseSchema,
+      {
+        method: "POST",
+        body: JSON.stringify(req),
+        signal,
+      },
+    );
+    return { data, offline: false };
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") throw err;
+    if (err instanceof ApiHttpError) throw err;
+    return { data: evaluateOfflineSwitchSimulation(req), offline: true };
   }
 }
 

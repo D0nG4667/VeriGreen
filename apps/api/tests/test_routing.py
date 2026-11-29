@@ -228,3 +228,99 @@ def test_ontology_hash_rows_normalizes_postgres_decimal_and_uuid() -> None:
     sqlite_rows = [{"avg_score": 48.93, "ts": ts.isoformat(), "agent_id": str(sample_uuid)}]
     assert _normalize_sql_value(Decimal("48.93")) == 48.93
     assert _hash_rows(pg_rows) == _hash_rows(sqlite_rows)
+
+
+def test_green_switch_simulator_unsat_to_sat_and_rea_commit() -> None:
+    app = create_app()
+    client = TestClient(app)
+
+    # 1. Borderline energy-intensity application starts UNSAT (energy spend > 25% of revenue)
+    base_payload = {
+        "country_iso3": "NGA",
+        "industry_isic": "C10_AGRO_COLDCHAIN",
+        "requested_loan_usd": 1200.0,
+        "monthly_verified_revenue_usd": 1000.0,
+        "existing_monthly_debt_usd": 50.0,
+        "energy_spend_usd": 270.0,
+        "claimed_solar_share_pct": 55.0,
+        "diesel_receipts_usd": 40.0,
+        "proof_phash": "unique_switch_turnaround_01",
+    }
+    initial = client.post("/api/v1/underwrite", json=base_payload)
+    assert initial.status_code == 200
+    assert initial.json()["z3_result"]["z3_status"] == "UNSAT"
+    assert "RULE_MAX_ENERGY_INTENSITY_25_PCT" in initial.json()["z3_result"]["violated_covenants"]
+
+    # 2. Toggling Green Switches lowers energy intensity and flips UNSAT -> SAT (<50 ms warm)
+    warm = client.post(
+        "/api/v1/underwrite/simulate-switches",
+        json={
+            **base_payload,
+            "skeptic_verdict": "SURVIVED",
+            "selected_switch_ids": ["cold_offpeak_shift", "cold_solar_water_pump"],
+        },
+    )
+    assert warm.status_code == 200
+    sim = warm.json()
+    assert sim["z3_result"]["z3_status"] == "SAT"
+    assert sim["adjusted_energy_spend_usd"] < 250.0
+    assert sim["offer_terms"]["approved_rate_bps"] < 1800
+    assert sim["remediation_guidance"] == []
+    assert sim["latency_ms"] < 50.0
+
+    # 3. Switches NEVER override a refuted document verdict
+    refuted_sim = client.post(
+        "/api/v1/underwrite/simulate-switches",
+        json={
+            **base_payload,
+            "skeptic_verdict": "REFUTED",
+            "selected_switch_ids": ["cold_offpeak_shift", "cold_solar_water_pump"],
+        },
+    )
+    assert refuted_sim.status_code == 200
+    assert refuted_sim.json()["z3_result"]["z3_status"] == "UNSAT"
+    assert refuted_sim.json()["offer_terms"] is None
+    assert len(refuted_sim.json()["remediation_guidance"]) >= 1
+
+    # 4. Unknown switch id is rejected with 400
+    bad_switch = client.post(
+        "/api/v1/underwrite/simulate-switches",
+        json={**base_payload, "selected_switch_ids": ["nonexistent_switch"]},
+    )
+    assert bad_switch.status_code == 400
+
+    # 5. Committing consent with selected switches persists switched covenants into DISBURSED REA payload
+    paused = client.post(
+        "/api/v1/underwrite",
+        json={
+            **base_payload,
+            "energy_spend_usd": 180.0,
+            "monthly_verified_revenue_usd": 2400.0,
+            "proof_phash": "unique_switch_commit_02",
+        },
+    )
+    assert paused.status_code == 200
+    assert paused.json()["final_decision"] == "AWAITING_CONSENT"
+    app_id = paused.json()["application_id"]
+    base_discount = paused.json()["z3_result"]["green_rate_discount_bps"]
+
+    committed = client.post(
+        f"/api/v1/underwrite/{app_id}/consent",
+        json={
+            "approved": True,
+            "selected_switch_ids": ["cold_offpeak_shift", "cold_solar_water_pump"],
+        },
+    )
+    assert committed.status_code == 200
+    c_body = committed.json()
+    assert c_body["final_decision"] == "APPROVED"
+    assert c_body["z3_result"]["green_rate_discount_bps"] >= base_discount
+    assert c_body["offer_terms"]["approved_rate_bps"] == c_body["z3_result"]["approved_rate_bps"]
+
+    events = client.get(f"/api/v1/audit/events?application_id={app_id}").json()
+    disbursed = next(ev for ev in events if ev["event_type"] == "DISBURSED")
+    assert disbursed["payload"]["selected_switch_ids"] == [
+        "cold_offpeak_shift",
+        "cold_solar_water_pump",
+    ]
+    assert disbursed["payload"]["approved_rate_bps"] == c_body["z3_result"]["approved_rate_bps"]

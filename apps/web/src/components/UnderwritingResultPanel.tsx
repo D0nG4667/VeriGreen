@@ -5,6 +5,7 @@ import { buildImpactCardData } from "@/lib/impact-card";
 import { deriveProofSteps } from "@/lib/proof-steps";
 import { AlertTriangle, FileWarning } from "lucide-react";
 import { useMemo } from "react";
+import { GreenSwitchList } from "./GreenSwitchList";
 import { ImpactCard } from "./ImpactCard";
 import { OfferCard } from "./OfferCard";
 import { ProofStepper } from "./ProofStepper";
@@ -28,6 +29,7 @@ const ARTIFACT_COPY: Readonly<Record<string, string>> = {
 interface UnderwritingResultPanelProps {
   state: UnderwritingFlowState;
   countryName: string | null;
+  onToggleSwitch?: (switchId: string) => void;
   onDecide: (approved: boolean) => void;
 }
 
@@ -49,22 +51,51 @@ function DataSourceBadge({ source }: { source: UnderwritingFlowState["dataSource
 export function UnderwritingResultPanel({
   state,
   countryName,
+  onToggleSwitch,
   onDecide,
 }: UnderwritingResultPanelProps) {
   const { phase, outcome } = state;
   const streaming = phase === "streaming";
+  const preview = phase !== "committed" ? state.switchedPreview : null;
   const steps = useMemo(
     () => deriveProofSteps(state.liveTrace, streaming),
     [state.liveTrace, streaming],
   );
 
+  const effectiveOutcome = useMemo(() => {
+    if (!outcome) return null;
+    if (!preview) return outcome;
+    return {
+      ...outcome,
+      ml_scoring: preview.ml_scoring,
+      z3_result: preview.z3_result,
+      offer_terms: preview.offer_terms ?? null,
+      sdg12_impact: preview.sdg12_impact,
+    };
+  }, [outcome, preview]);
+
   const impactData = useMemo(() => {
-    if (phase !== "committed" || !outcome || !state.dataSource) return null;
+    if (phase !== "committed" || !effectiveOutcome || !state.dataSource) return null;
     const origin = typeof window === "undefined" ? "" : window.location.origin;
-    return buildImpactCardData(outcome, state.dataSource, origin, countryName);
-  }, [phase, outcome, state.dataSource, countryName]);
+    return buildImpactCardData(effectiveOutcome, state.dataSource, origin, countryName);
+  }, [phase, effectiveOutcome, state.dataSource, countryName]);
 
   if (phase === "idle" || (phase === "capturing" && !state.error)) return null;
+
+  const canShowSwitches =
+    (phase === "result" || phase === "rejected") &&
+    effectiveOutcome?.skeptic_verdict === "SURVIVED" &&
+    state.availableSwitches.length > 0 &&
+    Boolean(onToggleSwitch);
+  const canShowOffer =
+    (phase === "result" ||
+      (phase === "rejected" && effectiveOutcome?.z3_result.z3_status === "SAT") ||
+      phase === "consent") &&
+    effectiveOutcome?.offer_terms != null;
+  const showRejection =
+    phase === "rejected" &&
+    effectiveOutcome != null &&
+    effectiveOutcome.z3_result.z3_status !== "SAT";
 
   return (
     <div className="mt-4 space-y-4 rounded-xl border border-vg-border-200 bg-vg-surface-50 p-4">
@@ -79,7 +110,7 @@ export function UnderwritingResultPanel({
 
       {phase !== "capturing" ? <ProofStepper steps={steps} /> : null}
 
-      {outcome ? (
+      {effectiveOutcome ? (
         <section aria-labelledby="result-heading" className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h3 id="result-heading" className="font-display text-base font-bold text-vg-forest-950">
@@ -90,41 +121,49 @@ export function UnderwritingResultPanel({
           <div className="grid grid-cols-2 gap-3">
             <ScoreGauge
               label="Financial Readiness"
-              value={outcome.ml_scoring.access_prob * 100}
+              value={effectiveOutcome.ml_scoring.access_prob * 100}
               tone="forest"
             />
             <ScoreGauge
               label="Resource Efficiency"
-              value={outcome.ml_scoring.green_score}
+              value={effectiveOutcome.ml_scoring.green_score}
               tone="emerald"
             />
           </div>
           <VerdictChips
-            z3Status={outcome.z3_result.z3_status}
-            skepticVerdict={outcome.skeptic_verdict}
+            z3Status={effectiveOutcome.z3_result.z3_status}
+            skepticVerdict={effectiveOutcome.skeptic_verdict}
           />
         </section>
       ) : null}
 
-      {(phase === "result" || phase === "consent") && outcome?.offer_terms ? (
+      {canShowSwitches && onToggleSwitch ? (
+        <GreenSwitchList
+          switches={state.availableSwitches}
+          selectedIds={state.selectedSwitchIds}
+          busy={state.simulatingSwitches}
+          remediationGuidance={preview?.remediation_guidance ?? []}
+          onToggle={onToggleSwitch}
+        />
+      ) : null}
+
+      {canShowOffer && effectiveOutcome?.offer_terms ? (
         <OfferCard
-          terms={outcome.offer_terms}
+          terms={effectiveOutcome.offer_terms}
           busy={phase === "consent"}
           onAccept={() => onDecide(true)}
           onDecline={() => onDecide(false)}
         />
       ) : null}
 
-      {phase === "rejected" && outcome ? <RejectionNotice state={state} /> : null}
+      {showRejection && effectiveOutcome ? <RejectionNotice outcome={effectiveOutcome} /> : null}
 
       {impactData ? <ImpactCard data={impactData} /> : null}
     </div>
   );
 }
 
-function RejectionNotice({ state }: { state: UnderwritingFlowState }) {
-  const outcome = state.outcome;
-  if (!outcome) return null;
+function RejectionNotice({ outcome }: { outcome: NonNullable<UnderwritingFlowState["outcome"]> }) {
   const declined = outcome.phase_trace.some(
     (step) => step.phase === "CONSENT" && step.status === "DECLINED",
   );
