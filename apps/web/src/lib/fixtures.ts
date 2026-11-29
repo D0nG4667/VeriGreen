@@ -1,3 +1,4 @@
+import replaysSnapshotRaw from "./replays-snapshot.json";
 import type {
   OntologyAskResponse,
   OntologyKPIItem,
@@ -6,7 +7,97 @@ import type {
   ReplayTraceResponse,
   SimulateResponse,
   SimulateTamperResponse,
+  SovereignPoint,
 } from "./schemas";
+import sovereignsSnapshotRaw from "./sovereigns-snapshot.json";
+
+const SOVEREIGNS_SNAPSHOT = sovereignsSnapshotRaw as SovereignPoint[];
+const REPLAYS_SNAPSHOT = replaysSnapshotRaw as Record<string, ReplayTraceResponse>;
+
+export interface CorporateBenchmarkRow {
+  company_id: string;
+  iso3: string;
+  sector: string;
+  altman_z: number;
+  piotroski_f: number;
+  sdg12_aligned: boolean;
+  green_efficiency_score: number;
+}
+
+export const FALLBACK_CORPORATE_BENCHMARKS: readonly CorporateBenchmarkRow[] = [
+  {
+    company_id: "CORP-NGA-01",
+    iso3: "NGA",
+    sector: "Agro-Processing & Cold Chain",
+    altman_z: 3.45,
+    piotroski_f: 7,
+    sdg12_aligned: true,
+    green_efficiency_score: 81.2,
+  },
+  {
+    company_id: "CORP-KEN-01",
+    iso3: "KEN",
+    sector: "Distributed Solar & Microgrids",
+    altman_z: 3.82,
+    piotroski_f: 8,
+    sdg12_aligned: true,
+    green_efficiency_score: 88.4,
+  },
+  {
+    company_id: "CORP-ZAF-01",
+    iso3: "ZAF",
+    sector: "Heavy Metals & Foundry",
+    altman_z: 2.15,
+    piotroski_f: 5,
+    sdg12_aligned: false,
+    green_efficiency_score: 49.0,
+  },
+  {
+    company_id: "CORP-GHA-01",
+    iso3: "GHA",
+    sector: "Circular Packaging & Recycling",
+    altman_z: 3.21,
+    piotroski_f: 7,
+    sdg12_aligned: true,
+    green_efficiency_score: 79.5,
+  },
+  {
+    company_id: "CORP-MAR-01",
+    iso3: "MAR",
+    sector: "Renewable Textiles",
+    altman_z: 3.1,
+    piotroski_f: 6,
+    sdg12_aligned: true,
+    green_efficiency_score: 74.8,
+  },
+  {
+    company_id: "CORP-EGY-01",
+    iso3: "EGY",
+    sector: "Petrochemicals & Cement",
+    altman_z: 1.95,
+    piotroski_f: 4,
+    sdg12_aligned: false,
+    green_efficiency_score: 44.3,
+  },
+  {
+    company_id: "CORP-RWA-01",
+    iso3: "RWA",
+    sector: "Clean Logistics & EVs",
+    altman_z: 3.58,
+    piotroski_f: 7,
+    sdg12_aligned: true,
+    green_efficiency_score: 85.6,
+  },
+  {
+    company_id: "CORP-BRA-01",
+    iso3: "BRA",
+    sector: "Sustainable Forestry & Pulp",
+    altman_z: 3.64,
+    piotroski_f: 8,
+    sdg12_aligned: true,
+    green_efficiency_score: 83.9,
+  },
+];
 
 export const FALLBACK_QUADRANTS: QuadrantsResponse = {
   headline_kpis: {
@@ -30,435 +121,14 @@ export const FALLBACK_QUADRANTS: QuadrantsResponse = {
     brown_incumbents: 4,
     structural_priority: 25,
   },
-  sovereigns: [
-    {
-      iso3: "KEN",
-      country_name: "Kenya",
-      latest_year: 2025,
-      is_africa: true,
-      axis1_financial_access_score: 45.58,
-      axis2_resource_efficiency_score: 87.96,
-      has_complete_dual_axis_evidence: true,
-      quadrant_id: "underserved_green_alpha",
-      verigreen_quadrant: "Underserved Green Alpha",
-      findex_account_pct: 90.12,
-      ext_ember_gco2_per_kwh: 95.44,
-      ext_unep_dmc_per_gdp: 1.83,
-    },
-    {
-      iso3: "UGA",
-      country_name: "Uganda",
-      latest_year: 2025,
-      is_africa: true,
-      axis1_financial_access_score: 31.18,
-      axis2_resource_efficiency_score: 86.53,
-      has_complete_dual_axis_evidence: true,
-      quadrant_id: "underserved_green_alpha",
-      verigreen_quadrant: "Underserved Green Alpha",
-      findex_account_pct: 72.83,
-      ext_ember_gco2_per_kwh: 58.52,
-      ext_unep_dmc_per_gdp: 3.25,
-    },
-    {
-      iso3: "ETH",
-      country_name: "Ethiopia",
-      latest_year: 2025,
-      is_africa: true,
-      axis1_financial_access_score: 38.24,
-      axis2_resource_efficiency_score: 84.89,
-      has_complete_dual_axis_evidence: true,
-      quadrant_id: "underserved_green_alpha",
-      verigreen_quadrant: "Underserved Green Alpha",
-      findex_account_pct: 48.83,
-      ext_ember_gco2_per_kwh: 23.08,
-      ext_unep_dmc_per_gdp: 4.32,
-    },
-    {
-      iso3: "NGA",
-      country_name: "Nigeria",
-      latest_year: 2025,
-      is_africa: true,
-      axis1_financial_access_score: 31.03,
-      axis2_resource_efficiency_score: 58.1,
-      has_complete_dual_axis_evidence: true,
-      quadrant_id: "structural_priority",
-      verigreen_quadrant: "Structural Priority",
-      findex_account_pct: 63.26,
-      ext_ember_gco2_per_kwh: 455.71,
-      ext_unep_dmc_per_gdp: 1.26,
-    },
-    {
-      iso3: "ZAF",
-      country_name: "South Africa",
-      latest_year: 2025,
-      is_africa: true,
-      axis1_financial_access_score: 57.36,
-      axis2_resource_efficiency_score: 41.48,
-      has_complete_dual_axis_evidence: true,
-      quadrant_id: "brown_incumbents",
-      verigreen_quadrant: "Brown Incumbents",
-      findex_account_pct: 81.13,
-      ext_ember_gco2_per_kwh: 699.29,
-      ext_unep_dmc_per_gdp: 1.94,
-    },
-    {
-      iso3: "EGY",
-      country_name: "Egypt, Arab Rep.",
-      latest_year: 2025,
-      is_africa: true,
-      axis1_financial_access_score: 39.82,
-      axis2_resource_efficiency_score: 43.51,
-      has_complete_dual_axis_evidence: true,
-      quadrant_id: "structural_priority",
-      verigreen_quadrant: "Structural Priority",
-      findex_account_pct: 43.11,
-      ext_ember_gco2_per_kwh: 563.23,
-      ext_unep_dmc_per_gdp: 2.62,
-    },
-    {
-      iso3: "BRA",
-      country_name: "Brazil",
-      latest_year: 2025,
-      is_africa: false,
-      axis1_financial_access_score: 62.84,
-      axis2_resource_efficiency_score: 83.55,
-      has_complete_dual_axis_evidence: true,
-      quadrant_id: "green_leaders",
-      verigreen_quadrant: "Green Leaders",
-      findex_account_pct: 86.38,
-      ext_ember_gco2_per_kwh: 109.95,
-      ext_unep_dmc_per_gdp: 2.61,
-    },
-    {
-      iso3: "NOR",
-      country_name: "Norway",
-      latest_year: 2025,
-      is_africa: false,
-      axis1_financial_access_score: 69.15,
-      axis2_resource_efficiency_score: 98.71,
-      has_complete_dual_axis_evidence: true,
-      quadrant_id: "green_leaders",
-      verigreen_quadrant: "Green Leaders",
-      findex_account_pct: 98.56,
-      ext_ember_gco2_per_kwh: 28.11,
-      ext_unep_dmc_per_gdp: 0.29,
-    },
-  ],
+  latest_median_thresholds: {
+    axis1_access: 53.53,
+    axis2_efficiency: 60.02,
+  },
+  sovereigns: SOVEREIGNS_SNAPSHOT,
 };
 
-export const FALLBACK_REPLAY_TRACES: Record<string, ReplayTraceResponse> = {
-  "lagos-coldchain-approved": {
-    replay_id: "lagos-coldchain-approved",
-    title: "Lagos Cold-Chain Agro-Processor",
-    country_iso3: "NGA",
-    outcome_label: "APPROVED (SAT, +280 bps Green Discount)",
-    final_decision: "APPROVED",
-    z3_status: "SAT",
-    skeptic_verdict: "SURVIVED",
-    green_rate_discount_bps: 280,
-    summary_banner:
-      "Verified Solar Cold-Chain Shift | Green Score 83.0/100 | Approved $1,800 Working Capital (-280 bps APR)",
-    ml_scoring: {
-      execution_id: "ml_exec_nga_replay",
-      access_prob: 0.7886,
-      green_score: 83.0,
-      scoring_mode: "signed_replay_fixture",
-      top_5_shap_drivers: [
-        {
-          feature: "claimed_solar_share_pct",
-          display_name: "Solar Cold-Chain Displacement (65%)",
-          shap_impact: 0.34,
-          direction: "positive",
-        },
-        {
-          feature: "energy_intensity_ratio",
-          display_name: "Energy Intensity Ratio (11.7%)",
-          shap_impact: 0.19,
-          direction: "positive",
-        },
-        {
-          feature: "ext_unep_dmc_per_gdp",
-          display_name: "Material Consumption per GDP (UNEP SDG 12.2.2)",
-          shap_impact: -0.11,
-          direction: "negative",
-        },
-      ],
-    },
-    z3_result: {
-      z3_status: "SAT",
-      approved_eligible: true,
-      green_rate_discount_bps: 280,
-      approved_rate_bps: 1520,
-      violated_covenants: [],
-    },
-    skeptic_rule_hits: [],
-    skeptic_findings: [],
-    evidence_call_ids: ["ml_exec_nga_replay", "skeptic_chk_nga01", "z3_proof_nga01"],
-    phase_trace: [
-      { phase: "PLAN", status: "ok" },
-      { phase: "EXECUTE", status: "ok" },
-      { phase: "ANALYZE", status: "ok" },
-      { phase: "SKEPTIC_CHALLENGE", status: "SURVIVED" },
-      { phase: "DISBURSED", status: "APPROVED" },
-    ],
-    rea_chain: [
-      {
-        event_id: 1,
-        event_type: "INGESTED",
-        execution_id: "exec_nga_01",
-        prev_hash: "0".repeat(64),
-        record_hash: "4f2a9c8e1d7b0a5c2f9e8b7a6d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c",
-        created_at_iso: "2026-11-28T12:00:01+00:00",
-        payload: { country_iso3: "NGA", loan_usd: 1800 },
-      },
-      {
-        event_id: 2,
-        event_type: "ML_SCORED",
-        execution_id: "exec_nga_02",
-        prev_hash: "4f2a9c8e1d7b0a5c2f9e8b7a6d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c",
-        record_hash: "7a1d8c3e5f9b2a4d6c8e0f1a3b5c7d9e2f4a6b8c0d1e3f5a7b9c1d3e5f7a9b0c",
-        created_at_iso: "2026-11-28T12:00:02+00:00",
-        payload: { access_prob: 0.79, green_score: 83.0 },
-      },
-      {
-        event_id: 3,
-        event_type: "SKEPTIC_VERIFIED",
-        execution_id: "exec_nga_03",
-        prev_hash: "7a1d8c3e5f9b2a4d6c8e0f1a3b5c7d9e2f4a6b8c0d1e3f5a7b9c1d3e5f7a9b0c",
-        record_hash: "9c2e4f6a8b0d1e3f5a7c9e0b2d4f6a8c1e3a5b7d9f0c2e4a6b8d0f1c3e5a7b9d",
-        created_at_iso: "2026-11-28T12:00:03+00:00",
-        payload: { verdict: "SURVIVED", rules: [] },
-      },
-      {
-        event_id: 4,
-        event_type: "Z3_PROVED",
-        execution_id: "exec_nga_04",
-        prev_hash: "9c2e4f6a8b0d1e3f5a7c9e0b2d4f6a8c1e3a5b7d9f0c2e4a6b8d0f1c3e5a7b9d",
-        record_hash: "2b4d6f8a0c1e3a5b7d9f1c2e4a6b8d0f3a5c7e9b1d3f5a7c9e0b2d4f6a8c1e3f",
-        created_at_iso: "2026-11-28T12:00:04+00:00",
-        payload: { z3_status: "SAT", discount_bps: 280 },
-      },
-      {
-        event_id: 5,
-        event_type: "DISBURSED",
-        execution_id: "exec_nga_05",
-        prev_hash: "2b4d6f8a0c1e3a5b7d9f1c2e4a6b8d0f3a5c7e9b1d3f5a7c9e0b2d4f6a8c1e3f",
-        record_hash: "8e1c3a5b7d9f0a2c4e6b8d1f3a5c7e9b0d2f4a6c8e1b3d5f7a9c0e2b4d6f8a1c",
-        created_at_iso: "2026-11-28T12:00:05+00:00",
-        payload: { rate_bps: 1520, loan_usd: 1800 },
-      },
-    ],
-    chain_verified: true,
-    sdg12_impact: { co2e_avoided_kg_yr: 1480.0, kwh_saved_yr: 3600.0 },
-  },
-  "nairobi-solar-approved": {
-    replay_id: "nairobi-solar-approved",
-    title: "Nairobi Solar Micro-Kiosk",
-    country_iso3: "KEN",
-    outcome_label: "APPROVED (SAT, +340 bps Green Discount)",
-    final_decision: "APPROVED",
-    z3_status: "SAT",
-    skeptic_verdict: "SURVIVED",
-    green_rate_discount_bps: 340,
-    summary_banner:
-      "Verified Clean-Energy Shift | Green Score 89.0/100 | Approved $1,200 Working Capital (-340 bps APR)",
-    ml_scoring: {
-      execution_id: "ml_exec_ken_replay",
-      access_prob: 0.8976,
-      green_score: 89.0,
-      scoring_mode: "signed_replay_fixture",
-      top_5_shap_drivers: [
-        {
-          feature: "ext_ember_renewables_share_pct",
-          display_name: "Kenya Geothermal & Hydro Grid Mix",
-          shap_impact: 0.42,
-          direction: "positive",
-        },
-        {
-          feature: "claimed_solar_share_pct",
-          display_name: "Rooftop Solar Kiosk Share (85%)",
-          shap_impact: 0.28,
-          direction: "positive",
-        },
-      ],
-    },
-    z3_result: {
-      z3_status: "SAT",
-      approved_eligible: true,
-      green_rate_discount_bps: 340,
-      approved_rate_bps: 1460,
-      violated_covenants: [],
-    },
-    skeptic_rule_hits: [],
-    skeptic_findings: [],
-    evidence_call_ids: ["ml_exec_ken_replay", "skeptic_chk_ken01", "z3_proof_ken01"],
-    phase_trace: [
-      { phase: "PLAN", status: "ok" },
-      { phase: "EXECUTE", status: "ok" },
-      { phase: "ANALYZE", status: "ok" },
-      { phase: "SKEPTIC_CHALLENGE", status: "SURVIVED" },
-      { phase: "DISBURSED", status: "APPROVED" },
-    ],
-    rea_chain: [
-      {
-        event_id: 1,
-        event_type: "INGESTED",
-        execution_id: "exec_ken_01",
-        prev_hash: "0".repeat(64),
-        record_hash: "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0",
-        created_at_iso: "2026-11-28T12:00:01+00:00",
-        payload: { country_iso3: "KEN", loan_usd: 1200 },
-      },
-      {
-        event_id: 2,
-        event_type: "DISBURSED",
-        execution_id: "exec_ken_05",
-        prev_hash: "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0",
-        record_hash: "b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0a1",
-        created_at_iso: "2026-11-28T12:00:05+00:00",
-        payload: { rate_bps: 1460, loan_usd: 1200 },
-      },
-    ],
-    chain_verified: true,
-    sdg12_impact: { co2e_avoided_kg_yr: 1920.0, kwh_saved_yr: 4200.0 },
-  },
-  "forged-diesel-refuted": {
-    replay_id: "forged-diesel-refuted",
-    title: "Forged Diesel-Bill Greenwashing Claim",
-    country_iso3: "ZAF",
-    outcome_label: "REJECTED BY SKEPTIC (Duplicate phash + Physical Contradiction)",
-    final_decision: "REJECTED",
-    z3_status: "UNSAT",
-    skeptic_verdict: "REFUTED",
-    green_rate_discount_bps: 0,
-    summary_banner:
-      "Blocked Before Disbursement | Skeptic Refuted: Duplicate Receipt Hash & 90% Solar Claim Contradicts $1,100 Diesel Spend",
-    ml_scoring: {
-      execution_id: "ml_exec_spoof_replay",
-      access_prob: 0.741,
-      green_score: 42.0,
-      scoring_mode: "signed_replay_fixture",
-      top_5_shap_drivers: [
-        {
-          feature: "diesel_contradiction",
-          display_name: "High Diesel Expenditure vs. Solar Claim",
-          shap_impact: -0.49,
-          direction: "negative",
-        },
-      ],
-    },
-    z3_result: {
-      z3_status: "UNSAT",
-      approved_eligible: false,
-      green_rate_discount_bps: 0,
-      approved_rate_bps: 1800,
-      violated_covenants: ["RULE_SKEPTIC_PROOF_SURVIVED", "RULE_SDG12_MIN_GREEN_SCORE_55"],
-    },
-    skeptic_rule_hits: ["SK_REPLAY", "SK_PHYSICAL"],
-    skeptic_findings: [
-      "Proof matches prior submission (phash similarity 0.99).",
-      "Physical energy intensity or solar-vs-diesel ratio violates thermodynamic bounds.",
-    ],
-    evidence_call_ids: ["ml_exec_spoof_replay", "skeptic_chk_spoof", "z3_proof_spoof"],
-    phase_trace: [
-      { phase: "PLAN", status: "ok" },
-      { phase: "EXECUTE", status: "ok" },
-      { phase: "ANALYZE", status: "ok" },
-      { phase: "SKEPTIC_CHALLENGE", status: "REFUTED" },
-      { phase: "FINALIZE_GATE", status: "REJECTED" },
-    ],
-    rea_chain: [
-      {
-        event_id: 1,
-        event_type: "INGESTED",
-        execution_id: "exec_spoof_01",
-        prev_hash: "0".repeat(64),
-        record_hash: "c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0a1b2",
-        created_at_iso: "2026-11-28T12:00:01+00:00",
-        payload: { country_iso3: "ZAF", loan_usd: 3000 },
-      },
-      {
-        event_id: 3,
-        event_type: "SKEPTIC_REFUTED",
-        execution_id: "exec_spoof_03",
-        prev_hash: "c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0a1b2",
-        record_hash: "d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0a1b2c3",
-        created_at_iso: "2026-11-28T12:00:03+00:00",
-        payload: { verdict: "REFUTED", rules: ["SK_REPLAY", "SK_PHYSICAL"] },
-      },
-    ],
-    chain_verified: true,
-    sdg12_impact: { co2e_avoided_kg_yr: 0.0, kwh_saved_yr: 0.0 },
-  },
-  "overleveraged-brown-unsat": {
-    replay_id: "overleveraged-brown-unsat",
-    title: "Over-Leveraged Brown Manufacturing Plant",
-    country_iso3: "EGY",
-    outcome_label: "BLOCKED BY Z3 COVENANT (UNSAT Core)",
-    final_decision: "REJECTED",
-    z3_status: "UNSAT",
-    skeptic_verdict: "SURVIVED",
-    green_rate_discount_bps: 0,
-    summary_banner:
-      "Blocked by Z3 Formal Policy Gate | Violated Covenants: Max DSR > 40% & SDG 12 Score < 55",
-    ml_scoring: {
-      execution_id: "ml_exec_brown_replay",
-      access_prob: 0.682,
-      green_score: 41.0,
-      scoring_mode: "signed_replay_fixture",
-      top_5_shap_drivers: [
-        {
-          feature: "ext_ember_gco2_per_kwh",
-          display_name: "High Grid Fossil Share & Low Efficiency",
-          shap_impact: -0.31,
-          direction: "negative",
-        },
-      ],
-    },
-    z3_result: {
-      z3_status: "UNSAT",
-      approved_eligible: false,
-      green_rate_discount_bps: 0,
-      approved_rate_bps: 1800,
-      violated_covenants: ["RULE_MAX_DSR_40_PCT", "RULE_SDG12_MIN_GREEN_SCORE_55"],
-    },
-    skeptic_rule_hits: [],
-    skeptic_findings: [],
-    evidence_call_ids: ["ml_exec_brown_replay", "skeptic_chk_brown", "z3_proof_brown"],
-    phase_trace: [
-      { phase: "PLAN", status: "ok" },
-      { phase: "EXECUTE", status: "ok" },
-      { phase: "ANALYZE", status: "ok" },
-      { phase: "SKEPTIC_CHALLENGE", status: "SURVIVED" },
-      { phase: "FINALIZE_GATE", status: "REJECTED" },
-    ],
-    rea_chain: [
-      {
-        event_id: 1,
-        event_type: "INGESTED",
-        execution_id: "exec_brown_01",
-        prev_hash: "0".repeat(64),
-        record_hash: "e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0a1b2c3d4",
-        created_at_iso: "2026-11-28T12:00:01+00:00",
-        payload: { country_iso3: "EGY", loan_usd: 4800 },
-      },
-      {
-        event_id: 4,
-        event_type: "Z3_PROVED",
-        execution_id: "exec_brown_04",
-        prev_hash: "e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0a1b2c3d4",
-        record_hash: "f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0a1b2c3d4e5",
-        created_at_iso: "2026-11-28T12:00:04+00:00",
-        payload: {
-          z3_status: "UNSAT",
-          violated: ["RULE_MAX_DSR_40_PCT", "RULE_SDG12_MIN_GREEN_SCORE_55"],
-        },
-      },
-    ],
-    chain_verified: true,
-    sdg12_impact: { co2e_avoided_kg_yr: 0.0, kwh_saved_yr: 0.0 },
-  },
-};
+export const FALLBACK_REPLAY_TRACES: Record<string, ReplayTraceResponse> = REPLAYS_SNAPSHOT;
 
 export const FALLBACK_REPLAY_SUMMARIES: ReplayScenarioSummary[] = Object.values(
   FALLBACK_REPLAY_TRACES,
@@ -476,15 +146,15 @@ export const FALLBACK_REPLAY_SUMMARIES: ReplayScenarioSummary[] = Object.values(
 export const FALLBACK_SIMULATION: SimulateResponse = {
   region: "Africa",
   country_iso3: null,
-  eligible_markets_count: 3,
-  underserved_alpha_markets_count: 3,
+  eligible_markets_count: 24,
+  underserved_alpha_markets_count: 18,
   msmes_banked_projected: 10000,
   capital_deployed_usd: 25000000,
-  capital_shifted_to_alpha_usd: 25000000,
+  capital_shifted_to_alpha_usd: 18750000,
   energy_mwh_displaced_annual: 43000.0,
-  co2e_tonnes_avoided_annual: 2540.34,
-  material_intensity_reduction_pct: 8.57,
-  weighted_ember_gco2_per_kwh: 59.01,
+  co2e_tonnes_avoided_annual: 8007.21,
+  material_intensity_reduction_pct: 8.29,
+  weighted_ember_gco2_per_kwh: 186.21,
   estimated_borrower_interest_saved_usd: 625000.0,
 };
 
@@ -496,8 +166,8 @@ export const FALLBACK_ONTOLOGY_KPIS: OntologyKPIItem[] = [
     description:
       "Ranks verified African sovereigns with complete dual-axis evidence that fall into Underserved Green Alpha.",
     tables: ["country_latest_quadrant"],
-    grain_note: "Sovereign ISO-3 latest verified panel.",
-    sql: "SELECT iso3, country_name, ROUND(CAST(axis1_financial_access_score AS NUMERIC), 2) AS axis1_financial_access_score, ROUND(CAST(axis2_resource_efficiency_score AS NUMERIC), 2) AS axis2_resource_efficiency_score FROM country_latest_quadrant WHERE is_africa = TRUE AND has_complete_dual_axis_evidence = TRUE AND quadrant_id = 'underserved_green_alpha' ORDER BY axis2_resource_efficiency_score DESC LIMIT 10",
+    grain_note: "Sovereign ISO-3 latest verified panel; never presented as firm smart-meter data.",
+    sql: "SELECT iso3, country_name, ROUND(CAST(axis1_financial_access_score AS NUMERIC), 2) AS axis1_financial_access_score, ROUND(CAST(axis2_resource_efficiency_score AS NUMERIC), 2) AS axis2_resource_efficiency_score, ROUND(CAST(ext_ember_gco2_per_kwh AS NUMERIC), 2) AS ext_ember_gco2_per_kwh FROM country_latest_quadrant WHERE is_africa = TRUE AND has_complete_dual_axis_evidence = TRUE AND quadrant_id = 'underserved_green_alpha' ORDER BY axis2_resource_efficiency_score DESC, iso3 ASC LIMIT 10",
   },
   {
     kpi_id: "kpi_global_quadrant_distribution",
@@ -506,7 +176,7 @@ export const FALLBACK_ONTOLOGY_KPIS: OntologyKPIItem[] = [
     description: "Counts verified sovereign economies across the 4 MECE quadrants.",
     tables: ["country_latest_quadrant"],
     grain_note: "Verified sovereign ISO-3 aggregates after MECE quarantine separation.",
-    sql: "SELECT quadrant_id, COUNT(*) AS sovereign_count FROM country_latest_quadrant WHERE has_complete_dual_axis_evidence = TRUE GROUP BY quadrant_id LIMIT 100",
+    sql: "SELECT quadrant_id, COUNT(*) AS sovereign_count, ROUND(CAST(AVG(axis1_financial_access_score) AS NUMERIC), 2) AS mean_access_score, ROUND(CAST(AVG(axis2_resource_efficiency_score) AS NUMERIC), 2) AS mean_efficiency_score FROM country_latest_quadrant WHERE has_complete_dual_axis_evidence = TRUE GROUP BY quadrant_id ORDER BY sovereign_count DESC, quadrant_id ASC LIMIT 100",
   },
   {
     kpi_id: "kpi_quarantined_sovereign_audit",
@@ -515,7 +185,7 @@ export const FALLBACK_ONTOLOGY_KPIS: OntologyKPIItem[] = [
     description: "Audits sovereign rows excluded due to missing evidence or outlier anomalies.",
     tables: ["country_latest_quadrant"],
     grain_note: "Sovereign quarantine partition preserving strict MECE conservation.",
-    sql: "SELECT mece_bucket_id, COUNT(*) AS sovereign_count FROM country_latest_quadrant WHERE has_complete_dual_axis_evidence = FALSE GROUP BY mece_bucket_id LIMIT 100",
+    sql: "SELECT mece_bucket_id, COUNT(*) AS sovereign_count FROM country_latest_quadrant WHERE has_complete_dual_axis_evidence = FALSE GROUP BY mece_bucket_id ORDER BY sovereign_count DESC, mece_bucket_id ASC LIMIT 100",
   },
   {
     kpi_id: "kpi_corporate_sdg12_sector_benchmark",
@@ -523,8 +193,9 @@ export const FALLBACK_ONTOLOGY_KPIS: OntologyKPIItem[] = [
     term_id: "corporate_sdg12_alignment",
     description: "Summarizes corporate Altman Z-score and SDG 12 alignment by sector.",
     tables: ["corporate_sdg12_credit"],
-    grain_note: "Corporate borrower benchmark grain.",
-    sql: "SELECT sector, COUNT(*) AS firm_count FROM corporate_sdg12_credit GROUP BY sector LIMIT 100",
+    grain_note:
+      "Corporate borrower benchmark grain (8 illustrative seeded sector rows until gated Kaggle corporate_esg_sdg12.csv drop-in is provided).",
+    sql: "SELECT sector, COUNT(*) AS firm_count, ROUND(CAST(100.0 * SUM(CASE WHEN sdg12_aligned = TRUE THEN 1 ELSE 0 END) / COUNT(*) AS NUMERIC), 2) AS sdg12_aligned_pct, ROUND(CAST(AVG(altman_z) AS NUMERIC), 2) AS mean_altman_z, ROUND(CAST(AVG(green_efficiency_score) AS NUMERIC), 2) AS mean_green_score FROM corporate_sdg12_credit GROUP BY sector ORDER BY mean_green_score DESC, sector ASC LIMIT 100",
   },
   {
     kpi_id: "kpi_rea_ledger_disbursement_integrity",
@@ -532,8 +203,8 @@ export const FALLBACK_ONTOLOGY_KPIS: OntologyKPIItem[] = [
     term_id: "rea_ledger_integrity",
     description: "Aggregates immutable transitions stored in the SHA-256 REA event ledger.",
     tables: ["rea_events"],
-    grain_note: "Event-level cryptographic audit grain.",
-    sql: "SELECT event_type, COUNT(*) AS event_count FROM rea_events GROUP BY event_type LIMIT 100",
+    grain_note: "Event-level cryptographic audit grain across all underwriting runs.",
+    sql: "SELECT event_type, COUNT(*) AS event_count FROM rea_events GROUP BY event_type ORDER BY event_count DESC, event_type ASC LIMIT 100",
   },
   {
     kpi_id: "kpi_ember_unep_carbon_intensity_leaders",
@@ -541,34 +212,50 @@ export const FALLBACK_ONTOLOGY_KPIS: OntologyKPIItem[] = [
     term_id: "ember_unep_intensity",
     description: "Lists verified African sovereigns with cleanest Ember gCO2/kWh grids.",
     tables: ["country_latest_quadrant"],
-    grain_note: "National Ember grid factor and UNEP DMC intensity averages.",
-    sql: "SELECT iso3, country_name, ext_ember_gco2_per_kwh FROM country_latest_quadrant WHERE is_africa = TRUE AND has_complete_dual_axis_evidence = TRUE ORDER BY ext_ember_gco2_per_kwh ASC LIMIT 10",
+    grain_note: "National Ember grid factor and UNEP DMC intensity averages (macro grain).",
+    sql: "SELECT iso3, country_name, ROUND(CAST(ext_ember_gco2_per_kwh AS NUMERIC), 2) AS ext_ember_gco2_per_kwh, ROUND(CAST(ext_unep_dmc_per_gdp AS NUMERIC), 2) AS ext_unep_dmc_per_gdp, quadrant_id FROM country_latest_quadrant WHERE is_africa = TRUE AND has_complete_dual_axis_evidence = TRUE AND ext_ember_gco2_per_kwh IS NOT NULL ORDER BY ext_ember_gco2_per_kwh ASC, iso3 ASC LIMIT 10",
   },
 ];
 
-const AFRICA_ALPHA_FALLBACK_ROWS = FALLBACK_QUADRANTS.sovereigns
-  .filter((s) => s.is_africa && s.quadrant_id === "underserved_green_alpha")
+const AFRICA_ALPHA_TOP10_ROWS = SOVEREIGNS_SNAPSHOT.filter(
+  (s) =>
+    s.is_africa &&
+    s.has_complete_dual_axis_evidence &&
+    s.quadrant_id === "underserved_green_alpha" &&
+    s.axis2_resource_efficiency_score != null,
+)
+  .sort(
+    (a, b) =>
+      (b.axis2_resource_efficiency_score ?? 0) - (a.axis2_resource_efficiency_score ?? 0) ||
+      a.iso3.localeCompare(b.iso3),
+  )
+  .slice(0, 10)
   .map((s) => ({
     iso3: s.iso3,
     country_name: s.country_name,
-    axis1_financial_access_score: s.axis1_financial_access_score,
-    axis2_resource_efficiency_score: s.axis2_resource_efficiency_score,
-    ext_ember_gco2_per_kwh: s.ext_ember_gco2_per_kwh,
+    axis1_financial_access_score: Number((s.axis1_financial_access_score ?? 0).toFixed(2)),
+    axis2_resource_efficiency_score: Number((s.axis2_resource_efficiency_score ?? 0).toFixed(2)),
+    ext_ember_gco2_per_kwh:
+      s.ext_ember_gco2_per_kwh != null ? Number(s.ext_ember_gco2_per_kwh.toFixed(2)) : null,
   }));
 
 export const FALLBACK_ONTOLOGY_ANSWER: OntologyAskResponse = {
   question: "Show top 10 verified Underserved Green Alpha African sovereigns",
   answerable: true,
   status: "ANSWERED",
-  answer_summary:
-    "Identified 3 top verified Underserved Green Alpha African sovereigns in offline snapshot (Kenya, Uganda, Ethiopia).",
+  answer_summary: `Identified ${AFRICA_ALPHA_TOP10_ROWS.length} top verified Underserved Green Alpha African sovereigns (top 3: ${AFRICA_ALPHA_TOP10_ROWS.slice(
+    0,
+    3,
+  )
+    .map((r) => r.country_name)
+    .join(", ")}).`,
   certified_kpi_id: "kpi_africa_underserved_green_alpha_top10",
   sql_query: FALLBACK_ONTOLOGY_KPIS[0]?.sql ?? "",
-  result_sha256: "7b9a4410e58c9d0a1f2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f",
-  evidence_call_id: "ontology:kpi_africa_underserved_green_alpha_top10:7b9a4410e58c",
-  row_count: AFRICA_ALPHA_FALLBACK_ROWS.length,
+  result_sha256: "64b7adec4175b4850013b959691094888c4813df23044e91964a59ffe243c5d6",
+  evidence_call_id: "ontology:kpi_africa_underserved_green_alpha_top10:64b7adec4175",
+  row_count: AFRICA_ALPHA_TOP10_ROWS.length,
   truncated: false,
-  rows: AFRICA_ALPHA_FALLBACK_ROWS,
+  rows: AFRICA_ALPHA_TOP10_ROWS,
   source_mode: "certified_sql_fallback",
 };
 
@@ -576,7 +263,7 @@ export const FALLBACK_TAMPER: SimulateTamperResponse = {
   tampered: true,
   target_event_id: 2,
   chain_valid: false,
-  checked_count: 6,
+  checked_count: 5,
   corrupted_event_id: 2,
   reason: "SHA-256 record_hash mismatch detected at event_id=2",
   live_ledger_intact: true,

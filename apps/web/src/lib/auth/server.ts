@@ -10,7 +10,7 @@ declare global {
   var __verigreenNeonAuthMiddleware: NeonAuthMiddleware | undefined;
 }
 
-const PUBLIC_ROUTES = ["/", "/simulator", "/trace", "/ontology", "/api/health/neon"];
+const PUBLIC_ROUTES = ["/", "/simulator", "/trace", "/ontology", "/use-cases", "/api/health/neon"];
 
 function normalizeBaseUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, "");

@@ -95,16 +95,20 @@ def evaluate_bill_forensics(inp: BillForensicInput) -> SkepticVerdict:
             f"Bill line items sum to ${expected_total:.2f}, differing from declared ${inp.declared_total_usd:.2f}."
         )
 
-    implied_tariff = inp.declared_total_usd / inp.kwh if inp.kwh > 0 else -1.0
-    if (
-        implied_tariff < inp.regional_tariff_min_usd * 0.5
-        or implied_tariff > inp.regional_tariff_max_usd * 2.0
-    ):
-        triggered.append("SK_TARIFF")
-        flags.append("TARIFF_ANOMALY")
-        findings.append(
-            f"Implied tariff ${implied_tariff:.3f}/kWh falls outside regional utility tariff band."
-        )
+    is_offgrid_zero_bill = (
+        inp.declared_total_usd == 0.0 and inp.kwh == 0.0 and inp.claimed_solar_share_pct >= 80.0
+    )
+    if not is_offgrid_zero_bill:
+        implied_tariff = inp.declared_total_usd / inp.kwh if inp.kwh > 0 else -1.0
+        if (
+            implied_tariff < inp.regional_tariff_min_usd * 0.5
+            or implied_tariff > inp.regional_tariff_max_usd * 2.0
+        ):
+            triggered.append("SK_TARIFF")
+            flags.append("TARIFF_ANOMALY")
+            findings.append(
+                f"Implied tariff ${implied_tariff:.3f}/kWh falls outside regional utility tariff band."
+            )
 
     if inp.is_duplicate_replay or inp.phash_similarity > 0.92:
         triggered.append("SK_REPLAY")

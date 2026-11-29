@@ -23,23 +23,41 @@ const DEFAULT_REPLAY_ID = "lagos-coldchain-approved";
 
 export default function HomePage() {
   const [quadrants, setQuadrants] = useState<QuadrantsResponse>(FALLBACK_QUADRANTS);
+  const [quadrantsOffline, setQuadrantsOffline] = useState<boolean>(true);
   const [scenarios, setScenarios] = useState<ReplayScenarioSummary[]>(FALLBACK_REPLAY_SUMMARIES);
   const [activeReplayId, setActiveReplayId] = useState<string | null>(DEFAULT_REPLAY_ID);
   const [activeTrace, setActiveTrace] = useState<ReplayTraceResponse | null>(
     FALLBACK_REPLAY_TRACES[DEFAULT_REPLAY_ID] ?? null,
   );
   const [liveResult, setLiveResult] = useState<UnderwriteResponse | null>(null);
+  const [loadNotice, setLoadNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    void getQuadrants().then((res) => setQuadrants(res.data));
-    void getReplayCatalog().then((res) => setScenarios(res.data));
+    void getQuadrants()
+      .then((res) => {
+        setQuadrants(res.data);
+        setQuadrantsOffline(res.offline);
+      })
+      .catch(() => {
+        setQuadrantsOffline(true);
+        setLoadNotice("Quadrant API returned an error; showing governed 231-sovereign snapshot.");
+      });
+    void getReplayCatalog()
+      .then((res) => setScenarios(res.data))
+      .catch(() => {
+        setScenarios(FALLBACK_REPLAY_SUMMARIES);
+      });
   }, []);
 
   async function handleSelectReplay(replayId: string) {
     setActiveReplayId(replayId);
     setLiveResult(null);
-    const trace = await getReplayTrace(replayId);
-    setActiveTrace(trace.data);
+    try {
+      const trace = await getReplayTrace(replayId);
+      setActiveTrace(trace.data);
+    } catch {
+      setActiveTrace(FALLBACK_REPLAY_TRACES[replayId] ?? null);
+    }
   }
 
   function handleLiveResult(result: UnderwriteResponse) {
@@ -60,6 +78,12 @@ export default function HomePage() {
         activeId={activeReplayId}
         onSelect={(rid) => void handleSelectReplay(rid)}
       />
+
+      {loadNotice ? (
+        <div className="rounded border border-vg-amber-500/40 bg-vg-amber-100 px-3 py-2 text-xs text-vg-ink-900">
+          {loadNotice}
+        </div>
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-lg border border-vg-border-200 border-l-4 border-l-vg-emerald-700 bg-white p-4">
@@ -90,7 +114,7 @@ export default function HomePage() {
 
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-5 xl:col-span-4">
-          <EdgeScanner onResult={handleLiveResult} />
+          <EdgeScanner onResult={handleLiveResult} sovereigns={quadrants.sovereigns} />
           <div className="overflow-hidden rounded-lg border border-vg-border-200 bg-vg-forest-950">
             <Image
               src="/brand/verigreen-hero-banner.jpg"
@@ -103,7 +127,11 @@ export default function HomePage() {
         </div>
 
         <div className="space-y-5 lg:col-span-7 xl:col-span-8">
-          <QuadrantChart sovereigns={quadrants.sovereigns} />
+          <QuadrantChart
+            sovereigns={quadrants.sovereigns}
+            thresholds={quadrants.latest_median_thresholds}
+            offline={quadrantsOffline}
+          />
           <ShapWaterfall
             drivers={activeMl?.top_5_shap_drivers ?? []}
             z3Status={activeZ3?.z3_status ?? "SKIPPED"}
@@ -111,6 +139,7 @@ export default function HomePage() {
             violatedCovenants={activeZ3?.violated_covenants ?? []}
             evidenceCallIds={activeCalls}
             phaseTrace={activePhaseTrace}
+            applicationId={liveResult?.application_id ?? null}
           />
         </div>
       </div>

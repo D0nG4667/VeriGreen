@@ -281,6 +281,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/status": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Runtime Status
+     * @description Report live API operational modes so the web UI can display honest online state.
+     */
+    get: operations["get_runtime_status_api_v1_status_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -429,6 +449,10 @@ export interface components {
       quadrant_counts_africa: {
         [key: string]: number;
       };
+      /** Latest Median Thresholds */
+      latest_median_thresholds?: {
+        [key: string]: number;
+      };
       /** Sovereigns */
       sovereigns: {
         [key: string]: unknown;
@@ -507,6 +531,44 @@ export interface components {
       sdg12_impact: {
         [key: string]: unknown;
       };
+    };
+    /**
+     * RuntimeStatusResponse
+     * @description Live runtime operational telemetry distinguishing storage, ML, and ontology modes.
+     */
+    RuntimeStatusResponse: {
+      /**
+       * Status
+       * @default ok
+       * @constant
+       */
+      status: "ok";
+      /**
+       * Service
+       * @default verigreen-api
+       */
+      service: string;
+      /** Version */
+      version: string;
+      /**
+       * Storage Mode
+       * @enum {string}
+       */
+      storage_mode: "postgres" | "in_memory";
+      /**
+       * Ml Mode
+       * @enum {string}
+       */
+      ml_mode: "joblib_live" | "country_prior_fallback";
+      /**
+       * Ontology Mode
+       * @enum {string}
+       */
+      ontology_mode: "auto_ontology_mcp" | "postgres_ro" | "sqlite_mirror";
+      /** Rea Event Count */
+      rea_event_count: number;
+      /** Verified Sovereigns Count */
+      verified_sovereigns_count: number;
     };
     /**
      * SimulateRequest
@@ -689,16 +751,10 @@ export interface components {
        * @default false
        */
       has_editing_software_exif: boolean;
-      /**
-       * Bill End Iso
-       * @default 2026-10-31
-       */
-      bill_end_iso: string;
-      /**
-       * Issue Date Iso
-       * @default 2026-11-02
-       */
-      issue_date_iso: string;
+      /** Bill End Iso */
+      bill_end_iso?: string;
+      /** Issue Date Iso */
+      issue_date_iso?: string;
     };
     /**
      * UnderwriteResponse
@@ -1185,6 +1241,26 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_runtime_status_api_v1_status_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RuntimeStatusResponse"];
         };
       };
     };

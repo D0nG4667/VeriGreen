@@ -7,7 +7,7 @@ import json
 import math
 import threading
 from collections.abc import AsyncIterator, Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
@@ -202,7 +202,10 @@ def build_underwriting_graph(
             raw_app.get("kwh"),
             round(declared_total / unit_tariff, 4) if unit_tariff > 0 else 0.0,
         )
-        server_today_iso = datetime.now(UTC).date().isoformat()
+        server_today = datetime.now(UTC).date()
+        server_today_iso = server_today.isoformat()
+        default_bill_end_iso = (server_today - timedelta(days=5)).isoformat()
+        default_issue_date_iso = (server_today - timedelta(days=2)).isoformat()
         extracted_proof = {
             "prompt_version": prompt.version,
             "kwh": kwh,
@@ -214,8 +217,8 @@ def build_underwriting_graph(
             "diesel_receipts_usd": _finite(raw_app.get("diesel_receipts_usd"), 0.0),
             "energy_spend_usd": energy_usd,
             "monthly_verified_revenue_usd": rev,
-            "bill_end_iso": str(raw_app.get("bill_end_iso") or "2026-10-31"),
-            "issue_date_iso": str(raw_app.get("issue_date_iso") or "2026-11-02"),
+            "bill_end_iso": str(raw_app.get("bill_end_iso") or default_bill_end_iso),
+            "issue_date_iso": str(raw_app.get("issue_date_iso") or default_issue_date_iso),
             "today_iso": server_today_iso,
             "has_editing_software_exif": bool(raw_app.get("has_editing_software_exif", False)),
             "has_storage_battery": bool(raw_app.get("has_storage_battery", False)),
@@ -327,6 +330,7 @@ def build_underwriting_graph(
             current_application_id=state["application_id"],
         )
 
+        fallback_today = datetime.now(UTC).date()
         forensic_verdict = evaluate_bill_forensics(
             BillForensicInput(
                 kwh=float(proof.get("kwh", 0.0)),
@@ -340,9 +344,13 @@ def build_underwriting_graph(
                 energy_spend_usd=float(proof.get("energy_spend_usd", 0.0)),
                 is_duplicate_replay=is_dup,
                 phash_similarity=phash_sim,
-                bill_end_iso=str(proof.get("bill_end_iso", "2026-10-31")),
-                issue_date_iso=str(proof.get("issue_date_iso", "2026-11-02")),
-                today_iso=str(proof.get("today_iso", datetime.now(UTC).date().isoformat())),
+                bill_end_iso=str(
+                    proof.get("bill_end_iso") or (fallback_today - timedelta(days=5)).isoformat()
+                ),
+                issue_date_iso=str(
+                    proof.get("issue_date_iso") or (fallback_today - timedelta(days=2)).isoformat()
+                ),
+                today_iso=str(proof.get("today_iso") or fallback_today.isoformat()),
                 has_editing_software_exif=bool(proof.get("has_editing_software_exif", False)),
                 has_storage_battery=bool(proof.get("has_storage_battery", False)),
             )

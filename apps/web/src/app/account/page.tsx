@@ -1,3 +1,4 @@
+import { SignOutButton } from "@/app/account/SignOutButton";
 import { getNeonAuth, isNeonAuthConfigured } from "@/lib/auth/server";
 import { getNeonPgPool, isNeonPostgresConfigured } from "@/lib/neon-db";
 import Link from "next/link";
@@ -72,6 +73,9 @@ export default async function AccountPage() {
             <div className="sm:col-span-2">
               <dt className="text-vg-ink-600">Principal ID</dt>
               <dd className="font-mono text-vg-ink-700">{userId}</dd>
+            </div>
+            <div className="sm:col-span-2 pt-1">
+              <SignOutButton />
             </div>
           </dl>
         ) : (

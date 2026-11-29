@@ -23,11 +23,12 @@ export const SovereignPointSchema = z.object({
   country_name: z.string(),
   latest_year: z.number().optional(),
   is_africa: z.boolean(),
-  axis1_financial_access_score: z.number(),
-  axis2_resource_efficiency_score: z.number(),
+  axis1_financial_access_score: z.number().nullable(),
+  axis2_resource_efficiency_score: z.number().nullable(),
   has_complete_dual_axis_evidence: z.boolean(),
   quadrant_id: z.string(),
   verigreen_quadrant: z.string(),
+  mece_bucket_id: z.string().optional(),
   findex_account_pct: z.number().nullable().optional(),
   ext_ember_gco2_per_kwh: z.number().nullable().optional(),
   ext_unep_dmc_per_gdp: z.number().nullable().optional(),
@@ -79,6 +80,7 @@ export const PhaseTraceStepSchema = z.object({
 
 export const ReaChainEventSchema = z.object({
   event_id: z.number(),
+  application_id: z.string().optional(),
   event_type: z.string(),
   execution_id: z.string(),
   prev_hash: z.string(),
@@ -86,6 +88,8 @@ export const ReaChainEventSchema = z.object({
   created_at_iso: z.string(),
   payload: z.record(z.string(), z.unknown()),
 });
+
+export type ReaChainEvent = z.infer<typeof ReaChainEventSchema>;
 
 export const UnderwriteResponseSchema = z.object({
   application_id: z.string(),
@@ -141,10 +145,16 @@ export const ReplayTraceResponseSchema = ReplayScenarioSummarySchema.extend({
 
 export type ReplayTraceResponse = z.infer<typeof ReplayTraceResponseSchema>;
 
+export const MedianThresholdsSchema = z.object({
+  axis1_access: z.number(),
+  axis2_efficiency: z.number(),
+});
+
 export const QuadrantsResponseSchema = z.object({
   headline_kpis: HeadlineKpisSchema,
   quadrant_counts_global: z.record(z.string(), z.number()),
   quadrant_counts_africa: z.record(z.string(), z.number()),
+  latest_median_thresholds: MedianThresholdsSchema.optional(),
   sovereigns: z.array(SovereignPointSchema),
 });
 
@@ -222,3 +232,33 @@ export const OntologyAskResponseSchema = z.object({
 });
 
 export type OntologyAskResponse = z.infer<typeof OntologyAskResponseSchema>;
+
+export const RuntimeStatusResponseSchema = z.object({
+  status: z.literal("ok"),
+  service: z.string(),
+  version: z.string(),
+  storage_mode: z.enum(["postgres", "in_memory"]),
+  ml_mode: z.enum(["joblib_live", "country_prior_fallback"]),
+  ontology_mode: z.enum(["auto_ontology_mcp", "postgres_ro", "sqlite_mirror"]),
+  rea_event_count: z.number(),
+  verified_sovereigns_count: z.number(),
+});
+
+export type RuntimeStatusResponse = z.infer<typeof RuntimeStatusResponseSchema>;
+
+export const NeonHealthResponseSchema = z.object({
+  status: z.string(),
+  postgres: z.object({
+    configured: z.boolean(),
+    connected: z.boolean(),
+    pgvectorEnabled: z.boolean(),
+    sovereignCount: z.number().nullable(),
+    error: z.string().nullable(),
+  }),
+  auth: z.object({
+    configured: z.boolean(),
+    reachable: z.boolean(),
+  }),
+});
+
+export type NeonHealthResponse = z.infer<typeof NeonHealthResponseSchema>;

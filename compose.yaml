@@ -17,6 +17,30 @@ services:
       timeout: 3s
       retries: 10
 
+  db-seed:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: "no"
+    command:
+      - uv
+      - run
+      - --no-sync
+      - python
+      - -m
+      - verigreen_db.seed_ontology
+      - --skip-schema
+      - --repo-root
+      - /app
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-verigreen_app}:${POSTGRES_PASSWORD:-verigreen_dev_pw}@postgres:5432/${POSTGRES_DB:-verigreen}
+    volumes:
+      - ./data/processed:/app/data/processed:ro
+      - ./data/gold:/app/data/gold:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
     build:
       context: .
@@ -25,6 +49,7 @@ services:
       - path: .env
         required: false
     environment:
+      USE_POSTGRES: ${USE_POSTGRES:-true}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-verigreen_app}:${POSTGRES_PASSWORD:-verigreen_dev_pw}@postgres:5432/${POSTGRES_DB:-verigreen}
       ONTOLOGY_DATABASE_URL: postgresql+psycopg://verigreen_ontology_ro:${ONTOLOGY_RO_PASSWORD:-change-me-in-env}@postgres:5432/${POSTGRES_DB:-verigreen}
       AUTO_ONTOLOGY_ENABLED: ${AUTO_ONTOLOGY_ENABLED:-false}
@@ -41,6 +66,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      db-seed:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
       interval: 10s

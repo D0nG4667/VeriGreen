@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     repo_root: str | None = None
     investigator_model: str = "google_genai:gemini-2.5-flash"
     skeptic_model: str = "anthropic:claude-sonnet-4-5"
-    cors_origins: list[str] = ["http://localhost:3000"]
+    cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
 
 
 def get_settings() -> Settings:

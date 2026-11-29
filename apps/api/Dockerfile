@@ -11,6 +11,7 @@ COPY docs/ontology ./docs/ontology
 COPY data/processed/inclusion_model.joblib /app/data/processed/inclusion_model.joblib
 COPY data/processed/efficiency_model.joblib /app/data/processed/efficiency_model.joblib
 COPY data/processed/country_latest_quadrant.json /app/data/processed/country_latest_quadrant.json
+COPY data/processed/data_quality_report.json /app/data/processed/data_quality_report.json
 COPY data/gold/executive_metrics.json /app/data/gold/executive_metrics.json
 
 RUN uv sync --frozen --no-dev --package verigreen-api

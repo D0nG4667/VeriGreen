@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+from sqlalchemy.pool import NullPool
 
 
 def normalize_postgres_url(database_url: str, *, driver: str | None = "psycopg") -> str:
@@ -26,9 +27,12 @@ def normalize_postgres_url(database_url: str, *, driver: str | None = "psycopg")
     return cleaned
 
 
-def create_async_engine_from_url(database_url: str) -> AsyncEngine:
-    """Create a pooled SQLAlchemy 2.0 async engine for PostgreSQL + pgvector."""
-    return create_async_engine(normalize_postgres_url(database_url), pool_pre_ping=True)
+def create_async_engine_from_url(database_url: str, *, use_null_pool: bool = True) -> AsyncEngine:
+    """Create a SQLAlchemy 2.0 async engine safe across sync/async bridges and Neon PgBouncer."""
+    url = normalize_postgres_url(database_url)
+    if use_null_pool:
+        return create_async_engine(url, poolclass=NullPool)
+    return create_async_engine(url, pool_pre_ping=True)
 
 
 def create_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:

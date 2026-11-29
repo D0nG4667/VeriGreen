@@ -8,6 +8,7 @@ import os
 import sqlite3
 import sys
 from collections.abc import Sequence
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -29,12 +30,55 @@ _DEFAULT_CORPORATE_BENCHMARKS: tuple[tuple[str, str, str, float, int, bool, floa
 )
 
 
+@lru_cache(maxsize=4)
+def _read_quadrant_rows_cached(path_str: str, mtime_ns: int) -> tuple[dict[str, Any], ...]:
+    del mtime_ns
+    raw = json.loads(Path(path_str).read_text(encoding="utf-8"))
+    return tuple(raw) if isinstance(raw, list) else ()
+
+
 def _read_quadrant_rows(repo_root: Path) -> list[dict[str, Any]]:
     q_path = repo_root / "data" / "processed" / "country_latest_quadrant.json"
     if not q_path.is_file():
         return []
-    raw = json.loads(q_path.read_text(encoding="utf-8"))
-    return list(raw) if isinstance(raw, list) else []
+    return list(_read_quadrant_rows_cached(str(q_path), q_path.stat().st_mtime_ns))
+
+
+@lru_cache(maxsize=4)
+def _read_macro_panel_parquet_cached(path_str: str, mtime_ns: int) -> tuple[dict[str, Any], ...]:
+    del mtime_ns
+    try:
+        import pyarrow.parquet as pq  # type: ignore[import-untyped]
+
+        table = pq.read_table(Path(path_str))
+        raw_rows = table.to_pylist()
+        panel_rows: list[dict[str, Any]] = []
+        for r in raw_rows:
+            iso3 = str(r.get("iso3") or "")[:3].upper()
+            year_val = r.get("year")
+            if not iso3 or year_val is None:
+                continue
+            panel_rows.append(
+                {
+                    "iso3": iso3,
+                    "year": int(year_val),
+                    "country_name": str(r.get("country_name") or iso3),
+                    "region": str(
+                        r.get("region") or ("Africa" if r.get("is_africa") else "Global")
+                    ),
+                    "is_africa": bool(r.get("is_africa")),
+                    "findex_account_pct": r.get("findex_account_pct"),
+                    "ext_ember_gco2_per_kwh": r.get("ext_ember_gco2_per_kwh"),
+                    "ext_unep_dmc_per_gdp": r.get("ext_unep_dmc_per_gdp"),
+                    "ext_unep_dmc_per_capita": r.get("ext_unep_dmc_per_capita"),
+                    "axis1_financial_access_score": r.get("axis1_financial_access_score"),
+                    "axis2_resource_efficiency_score": r.get("axis2_resource_efficiency_score"),
+                    "verigreen_quadrant": str(r.get("verigreen_quadrant") or "Structural Priority"),
+                }
+            )
+        return tuple(panel_rows)
+    except Exception:
+        return ()
 
 
 def _read_macro_panel_rows(
@@ -44,41 +88,11 @@ def _read_macro_panel_rows(
     """Read historical (iso3, year) rows from data/gold/macro_green_finance_panel.parquet when available."""
     parquet_path = repo_root / "data" / "gold" / "macro_green_finance_panel.parquet"
     if parquet_path.is_file():
-        try:
-            import pyarrow.parquet as pq  # type: ignore[import-untyped]
-
-            table = pq.read_table(parquet_path)
-            raw_rows = table.to_pylist()
-            panel_rows: list[dict[str, Any]] = []
-            for r in raw_rows:
-                iso3 = str(r.get("iso3") or "")[:3].upper()
-                year_val = r.get("year")
-                if not iso3 or year_val is None:
-                    continue
-                panel_rows.append(
-                    {
-                        "iso3": iso3,
-                        "year": int(year_val),
-                        "country_name": str(r.get("country_name") or iso3),
-                        "region": str(
-                            r.get("region") or ("Africa" if r.get("is_africa") else "Global")
-                        ),
-                        "is_africa": bool(r.get("is_africa")),
-                        "findex_account_pct": r.get("findex_account_pct"),
-                        "ext_ember_gco2_per_kwh": r.get("ext_ember_gco2_per_kwh"),
-                        "ext_unep_dmc_per_gdp": r.get("ext_unep_dmc_per_gdp"),
-                        "ext_unep_dmc_per_capita": r.get("ext_unep_dmc_per_capita"),
-                        "axis1_financial_access_score": r.get("axis1_financial_access_score"),
-                        "axis2_resource_efficiency_score": r.get("axis2_resource_efficiency_score"),
-                        "verigreen_quadrant": str(
-                            r.get("verigreen_quadrant") or "Structural Priority"
-                        ),
-                    }
-                )
-            if panel_rows:
-                return panel_rows
-        except Exception:
-            pass
+        cached = _read_macro_panel_parquet_cached(
+            str(parquet_path), parquet_path.stat().st_mtime_ns
+        )
+        if cached:
+            return list(cached)
     return fallback_rows
 
 

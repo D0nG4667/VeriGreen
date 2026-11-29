@@ -39,13 +39,29 @@ class SimulatorService:
         data = _load_gold_json(str(m_path), m_path.stat().st_mtime_ns)
         return dict(data) if isinstance(data, dict) else {}
 
+    def _load_quality_report(self) -> dict[str, Any]:
+        q_path = self._root / "data" / "processed" / "data_quality_report.json"
+        if not q_path.is_file():
+            return {}
+        data = _load_gold_json(str(q_path), q_path.stat().st_mtime_ns)
+        return dict(data) if isinstance(data, dict) else {}
+
     def get_quadrants_snapshot(self) -> dict[str, Any]:
         metrics = self._load_metrics()
+        quality = self._load_quality_report()
         sovereigns = self._load_sovereigns()
+        thresholds = quality.get("latest_median_thresholds") or {
+            "axis1_access": 53.53,
+            "axis2_efficiency": 60.02,
+        }
         return {
             "headline_kpis": metrics.get("headline_kpis", {}),
             "quadrant_counts_global": metrics.get("quadrant_counts_global", {}),
             "quadrant_counts_africa": metrics.get("quadrant_counts_africa", {}),
+            "latest_median_thresholds": {
+                "axis1_access": float(thresholds.get("axis1_access", 53.53)),
+                "axis2_efficiency": float(thresholds.get("axis2_efficiency", 60.02)),
+            },
             "sovereigns": sovereigns,
         }
 

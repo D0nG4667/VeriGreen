@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import threading
 from collections.abc import Coroutine, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -32,7 +33,7 @@ DEFAULT_MCP_URL = "http://auto-ontology-mcp:3003/mcp"
 MAX_CERTIFIED_ROWS = 100
 
 _FORBIDDEN_SQL_RE = re.compile(
-    r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|GRANT|REVOKE|COPY|EXECUTE|PRAGMA|ATTACH|DETACH)\b",
+    r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|GRANT|REVOKE|COPY|EXECUTE|PRAGMA|ATTACH|DETACH|INTO|PG_SLEEP|PG_READ_FILE|LO_IMPORT|DBLINK|QUERY_TO_XML)\b",
     re.IGNORECASE,
 )
 _LIMIT_RE = re.compile(r"\bLIMIT\s+(\d+)\b", re.IGNORECASE)
@@ -174,17 +175,21 @@ def _detect_unanswerable(question: str) -> tuple[bool, str]:
     return False, ""
 
 
+_REA_WORD_RE = re.compile(r"\brea\b", re.IGNORECASE)
+
+
 def _route_question_to_kpi(question: str, kpis: Sequence[CertifiedKPI]) -> CertifiedKPI | None:
     q_low = question.lower()
     by_id = {k.kpi_id: k for k in kpis}
 
-    if any(tok in q_low for tok in ("rea", "ledger", "tamper", "disburs", "hash", "event")):
+    if _REA_WORD_RE.search(q_low) or any(
+        tok in q_low for tok in ("ledger", "tamper", "disburs", "hash", "event")
+    ):
         return by_id.get("kpi_rea_ledger_disbursement_integrity")
     if any(tok in q_low for tok in ("quarantin", "mece", "incomplete", "outlier", "defect")):
         return by_id.get("kpi_quarantined_sovereign_audit")
     if any(
-        tok in q_low
-        for tok in ("corporate", "sector", "altman", "piotroski", "sdg12", "sdg 12", "firm")
+        tok in q_low for tok in ("corporate", "sector", "altman", "piotroski", "firm", "company")
     ):
         return by_id.get("kpi_corporate_sdg12_sector_benchmark")
     if any(
@@ -199,6 +204,8 @@ def _route_question_to_kpi(question: str, kpis: Sequence[CertifiedKPI]) -> Certi
         for tok in ("quadrant", "global", "distribution", "sovereign", "summary", "how many")
     ):
         return by_id.get("kpi_global_quadrant_distribution")
+    if any(tok in q_low for tok in ("sdg12", "sdg 12")):
+        return by_id.get("kpi_corporate_sdg12_sector_benchmark")
     return None
 
 
@@ -235,6 +242,8 @@ class AutoOntologyMCPClient:
         self._ontology_db_url: str | None = (
             normalize_postgres_url(cleaned_pg_url) if cleaned_pg_url else None
         )
+        self._ro_engine: Any | None = None
+        self._ro_engine_lock = threading.Lock()
         self._yaml_path = (ontology_yaml or (self._root / DEFAULT_ONTOLOGY_YAML_REL)).resolve()
         self._kpis = load_ossie_ontology(str(self._yaml_path))
 
@@ -331,17 +340,18 @@ class AutoOntologyMCPClient:
         params: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
         assert self._ontology_db_url is not None
-        engine = create_engine(self._ontology_db_url, pool_pre_ping=True)
-        try:
-            with engine.connect() as conn:
-                conn.execution_options(isolation_level="AUTOCOMMIT")
-                res = conn.execute(text(safe_sql), params or {})
-                return [
-                    {k: _normalize_sql_value(v) for k, v in dict(row).items()}
-                    for row in res.mappings().fetchmany(MAX_CERTIFIED_ROWS)
-                ]
-        finally:
-            engine.dispose()
+        with self._ro_engine_lock:
+            if self._ro_engine is None:
+                self._ro_engine = create_engine(self._ontology_db_url, pool_pre_ping=True)
+            engine = self._ro_engine
+        with engine.connect() as conn, conn.begin():
+            conn.execute(text("SET TRANSACTION READ ONLY"))
+            conn.execute(text("SET LOCAL statement_timeout = '15000'"))
+            res = conn.execute(text(safe_sql), params or {})
+            return [
+                {k: _normalize_sql_value(v) for k, v in dict(row).items()}
+                for row in res.mappings().fetchmany(MAX_CERTIFIED_ROWS)
+            ]
 
     def _execute_local_sql(
         self,
