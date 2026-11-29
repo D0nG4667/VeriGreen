@@ -8,6 +8,39 @@ from typing import Literal
 
 SkepticVerdictId = Literal["PASS", "REVIEW", "REJECT_GREENWASH"]
 
+SKEPTIC_RULE_SUMMARIES: tuple[tuple[str, str, str], ...] = (
+    (
+        "SK_ARITH",
+        "REJECT_GREENWASH",
+        "Bill subtotal (kWh * unit tariff + fixed charges + taxes) matches declared total within $1.50 tolerance.",
+    ),
+    (
+        "SK_TARIFF",
+        "REVIEW",
+        "Implied tariff ($/kWh) lies within 0.5x to 2.0x regional utility tariff corridor.",
+    ),
+    (
+        "SK_REPLAY",
+        "REJECT_GREENWASH",
+        "Perceptual hash similarity <= 0.92 and zero duplicate bill replay matches in 72h ledger window.",
+    ),
+    (
+        "SK_PHYSICAL",
+        "REJECT_GREENWASH",
+        "Positive kWh, energy intensity <= 0.60, valid solar <= 100% (without storage), and no diesel contradiction.",
+    ),
+    (
+        "SK_TEMPORAL",
+        "REJECT_GREENWASH",
+        "Chronological bill dates (period_end <= issue_date <= today) with zero photo-editor EXIF traces.",
+    ),
+    (
+        "SK_CLAIM_VS_ESG",
+        "REVIEW",
+        "SDG 12 green claim aligns with peer-relative energy intensity (<= 1.5x peer median when solar < 30%).",
+    ),
+)
+
 
 @dataclass(frozen=True)
 class BillForensicInput:

@@ -6,6 +6,7 @@ import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 from xml.etree import ElementTree as ET
+from xml.sax.saxutils import escape as xml_escape
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -13,7 +14,11 @@ from openpyxl.utils import get_column_letter
 
 from verigreen_domain.schemas import QUADRANTS, TEAM_AUTHORS
 from verigreen_domain.viz.theme import palette_hex_bare
-from verigreen_pipeline.reporting.context import ReportContext
+from verigreen_pipeline.reporting.context import (
+    DIESEL_KG_CO2E_PER_LITER,
+    MODELLED_PORTFOLIO,
+    ReportContext,
+)
 
 
 def _fill(token: str) -> PatternFill:
@@ -36,14 +41,15 @@ def _style_header(ws: object, row: int, headers: tuple[str, ...]) -> None:
 def sanitize_ooxml_author(package_path: Path, author: str = TEAM_AUTHORS) -> None:
     """Rewrite docProps/core.xml and strip third-party tool signatures inside XLSX/PPTX."""
     now_iso = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    safe_author = xml_escape(author)
     core_xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
         'xmlns:dc="http://purl.org/dc/elements/1.1/" '
         'xmlns:dcterms="http://purl.org/dc/terms/" '
         'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
-        f"<dc:creator>{author}</dc:creator>"
-        f"<cp:lastModifiedBy>{author}</cp:lastModifiedBy>"
+        f"<dc:creator>{safe_author}</dc:creator>"
+        f"<cp:lastModifiedBy>{safe_author}</cp:lastModifiedBy>"
         f'<dcterms:created xsi:type="dcterms:W3CDTF">{now_iso}</dcterms:created>'
         f'<dcterms:modified xsi:type="dcterms:W3CDTF">{now_iso}</dcterms:modified>'
         "</cp:coreProperties>"
@@ -153,12 +159,16 @@ def build_financial_workbook(ctx: ReportContext, out_path: Path) -> Path:
         ),
     )
     sample_cases = [
-        ("MSME-LAGOS-SOLAR", 8500, 5200, 84, 180),
-        ("MSME-NAIROBI-COLDCHAIN", 12000, 7400, 81, 240),
-        ("MSME-ACCRA-TEXTILE", 6500, 4100, 68, 110),
-        ("MSME-KAMPALA-MILL", 9000, 5600, 74, 150),
+        (
+            b.case_id,
+            b.principal_usd,
+            b.verified_monthly_revenue_usd,
+            b.green_score,
+            b.diesel_liters_displaced,
+        )
+        for b in MODELLED_PORTFOLIO
     ]
-    diesel_factor = 2.68
+    diesel_factor = DIESEL_KG_CO2E_PER_LITER
     u_start = row + 1
     for case_id, principal, rev, score, liters in sample_cases:
         row += 1
@@ -311,6 +321,64 @@ def build_financial_workbook(ctx: ReportContext, out_path: Path) -> Path:
         ws_ml.cell(row=row, column=2, value=base_v)
         ws_ml.cell(row=row, column=3, value=enr_v)
         ws_ml.cell(row=row, column=4, value=f"=C{row}-B{row}")
+
+    # Sheet 5: Africa_Top10
+    ws_africa = wb.create_sheet("Africa_Top10")
+    ws_africa.cell(
+        row=1,
+        column=1,
+        value="Africa Post-Quarantine Top 10 Resource-Efficient Verified Sovereigns",
+    ).font = _font(bold=True, size=14, token="forest_950")
+    _style_header(ws_africa, 4, ("Rank", "ISO-3", "Country", "Efficiency Score (/100)", "Quadrant"))
+    for idx, top_row in enumerate(ctx.africa_top10_post_quarantine, start=1):
+        r_idx = 4 + idx
+        ws_africa.cell(row=r_idx, column=1, value=idx)
+        ws_africa.cell(row=r_idx, column=2, value=str(top_row.get("iso3", "")))
+        ws_africa.cell(row=r_idx, column=3, value=str(top_row.get("country_name", "")))
+        ws_africa.cell(
+            row=r_idx,
+            column=4,
+            value=round(float(top_row.get("axis2_resource_efficiency_score", 0.0)), 2),
+        )
+        ws_africa.cell(
+            row=r_idx,
+            column=5,
+            value=ctx.quadrant_label(str(top_row.get("quadrant_id", ""))),
+        )
+
+    # Sheet 6: Data_Defects
+    ws_defects = wb.create_sheet("Data_Defects")
+    ws_defects.cell(
+        row=1, column=1, value="Silver Medallion Data Defect & Remediation Catalog"
+    ).font = _font(bold=True, size=14, token="forest_950")
+    _style_header(
+        ws_defects,
+        4,
+        (
+            "Table",
+            "Field",
+            "Defect Type",
+            "Severity",
+            "Affected Rows",
+            "Total Rows",
+            "Defect Rate (%)",
+            "Silver Remediation",
+        ),
+    )
+    for d_idx, defect in enumerate(ctx.silver_defects_summary, start=1):
+        r_idx = 4 + d_idx
+        ws_defects.cell(row=r_idx, column=1, value=str(defect.get("table", "")))
+        ws_defects.cell(row=r_idx, column=2, value=str(defect.get("field", "")))
+        ws_defects.cell(row=r_idx, column=3, value=str(defect.get("defect_type", "")))
+        ws_defects.cell(row=r_idx, column=4, value=str(defect.get("severity", "")))
+        ws_defects.cell(row=r_idx, column=5, value=int(defect.get("affected_rows", 0)))
+        ws_defects.cell(row=r_idx, column=6, value=int(defect.get("total_rows", 0)))
+        ws_defects.cell(
+            row=r_idx,
+            column=7,
+            value=f"=IFERROR(ROUND(100*E{r_idx}/F{r_idx},2),0)",
+        )
+        ws_defects.cell(row=r_idx, column=8, value=str(defect.get("silver_remediation", "")))
 
     for sheet in wb.worksheets:
         for col in sheet.columns:

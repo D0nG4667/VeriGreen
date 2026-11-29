@@ -92,10 +92,10 @@ Judges can evaluate the complete VeriGreen loop with **zero external LLM API key
 - **Executive Deliverables (`reports/` & `docs/`):**
   - [docs/PROPOSAL.md](docs/PROPOSAL.md) & [docs/IMPACT_ASSESSMENT.md](docs/IMPACT_ASSESSMENT.md)
   - [docs/ACCURACY_REPORT.md](docs/ACCURACY_REPORT.md) & Architectural Decision Records (`docs/adr/ADR-001`..`ADR-008`)
-  - `reports/VeriGreen_Executive_Audit_Report.pdf`, `reports/VeriGreen_Decision_Brief.pdf` (2 pages), `reports/VeriGreen_Technical_Monograph.pdf`
-  - `reports/VeriGreen_Pitch_Deck.pptx` (12 slides) & `reports/VeriGreen_Pitch_Deck.pdf` (12 pages)
-  - `reports/VeriGreen_Financial_Impact_Model.xlsx` (dynamic `SUM`/`SUMPRODUCT`/`IFERROR` formulas) & `reports/charts/01..06*.svg`
-  - Notebooks: strict CRISP-DM sequence `notebooks/01` through `06`
+  - `reports/VeriGreen_Executive_Audit_Report.pdf` (8 pages), `reports/VeriGreen_Decision_Brief.pdf` (2 pages), `reports/VeriGreen_Technical_Monograph.pdf` (8 pages)
+  - `reports/VeriGreen_Pitch_Deck.pptx` (12 slides w/ embedded Matplotlib PNGs) & `reports/VeriGreen_Pitch_Deck.pdf` (12 pages)
+  - `reports/VeriGreen_Financial_Impact_Model.xlsx` (6 dynamic tabs: `SUM`/`SUMPRODUCT`/`IFERROR`), `reports/charts/01..13*.svg`, `reports/charts/png/*.png`, and `reports/pdf_layout_audit.json`
+  - Notebooks: strict executed CRISP-DM sequence `notebooks/01` through `06` rebuilt via `uv run python scripts/build_notebooks.py`
 - **Core Packages & Apps:**
   - `packages/verigreen-domain/`: Pure hexagonal domain (`z3_gate.py`, `skeptic/rules.py`, `hash_chain.py`, `simulator.py`, `schemas.py`, `theme.py`)
   - `apps/pipeline/`: Polars Medallion SSOT (`data/`), Dual-Axis LightGBM/XGBoost + SHAP (`ml/`), unified `ReportContext` compilers (`reporting/`)
@@ -113,6 +113,7 @@ uv run python scripts/fetch_open_data.py
 uv run python scripts/build_crisp_dm_panel.py
 uv run python scripts/train_models.py
 uv run python scripts/build_deliverables.py --no-browser
+uv run python scripts/build_notebooks.py
 
 # 3. Run calibration first, then eval suites, tests, and audits
 uv run pytest tests/eval_grader_calibration.py -v

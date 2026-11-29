@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from verigreen_pipeline.reporting.charts_png import render_all_pngs
 from verigreen_pipeline.reporting.context import ReportContext
 from verigreen_pipeline.reporting.deck import build_pitch_deck_pptx
 from verigreen_pipeline.reporting.pdf import render_all_pdfs
@@ -23,9 +24,11 @@ def build_all_deliverables(
     report_ctx = ctx or ReportContext.load_default(base)
     reports_dir = base / "reports"
     charts_dir = reports_dir / "charts"
+    png_dir = charts_dir / "png"
     dashboard_dir = base / "dashboard"
 
     chart_paths = render_all_svgs(report_ctx, charts_dir)
+    png_paths = render_all_pngs(report_ctx, png_dir)
     pdf_paths = render_all_pdfs(
         report_ctx,
         reports_dir,
@@ -37,6 +40,7 @@ def build_all_deliverables(
         report_ctx,
         reports_dir / "VeriGreen_Pitch_Deck.pptx",
         brand_dir=base / "apps" / "web" / "public" / "brand",
+        chart_pngs=png_paths,
     )
     xlsx_path = build_financial_workbook(
         report_ctx,
@@ -46,6 +50,7 @@ def build_all_deliverables(
 
     return {
         **chart_paths,
+        **png_paths,
         **pdf_paths,
         "pitch_deck_pptx": pptx_path,
         "financial_workbook_xlsx": xlsx_path,

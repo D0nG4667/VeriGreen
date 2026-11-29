@@ -347,8 +347,354 @@ def _render_covenant_discount_curve(ctx: ReportContext, out_path: Path) -> Path:
     return out_path
 
 
+def _render_calibration_reliability(ctx: ReportContext, out_path: Path) -> Path:
+    w, h = 760, 380
+    lines = _svg_header(
+        w,
+        h,
+        "Axis 1 LightGBM Calibration Curve (Out-of-Fold StratifiedGroupKFold)",
+        f"Brier score improves from {ctx.axis1_core_brier:.4f} (Core) to {ctx.axis1_enriched_brier:.4f} (+UNEP/Ember)",
+    )
+    ink = VERIGREEN_PALETTE["ink_900"]
+    muted = VERIGREEN_PALETTE["ink_600"]
+    emerald = VERIGREEN_PALETTE["emerald_700"]
+    amber = VERIGREEN_PALETTE["amber_500"]
+    surface = VERIGREEN_PALETTE["surface_50"]
+    border = VERIGREEN_PALETTE["border_200"]
+
+    bins = list(ctx.axis1_calibration_bins) or [
+        {
+            "bin_lower": 0.0,
+            "bin_upper": 1.0,
+            "count": 0,
+            "mean_predicted_prob": 0.5,
+            "fraction_positive": 0.5,
+        }
+    ]
+    lines.append(f'<rect x="470" y="28" width="12" height="12" rx="2" fill="{emerald}"/>')
+    lines.append(
+        f'<text x="488" y="38" font-size="11" font-family="Inter, Arial, sans-serif" fill="{ink}">Mean Pred Prob</text>'
+    )
+    lines.append(f'<rect x="600" y="28" width="12" height="12" rx="2" fill="{amber}"/>')
+    lines.append(
+        f'<text x="618" y="38" font-size="11" font-family="Inter, Arial, sans-serif" fill="{ink}">Observed Pos Rate</text>'
+    )
+
+    y = 92
+    for row in bins[:5]:
+        lo = float(row.get("bin_lower", 0.0))
+        hi = float(row.get("bin_upper", 1.0))
+        cnt = int(row.get("count", 0))
+        pred = float(row.get("mean_predicted_prob", 0.0))
+        obs = float(row.get("fraction_positive", 0.0))
+        pw = max(4, round(390 * min(max(pred, 0.0), 1.0)))
+        ow = max(4, round(390 * min(max(obs, 0.0), 1.0)))
+        lines.append(
+            f'<text x="28" y="{y + 18}" font-size="11" font-family="JetBrains Mono, monospace" fill="{ink}">'
+            f"[{lo:.1f}, {hi:.1f}] (n={cnt})</text>"
+        )
+        lines.append(
+            f'<rect x="210" y="{y}" width="390" height="13" rx="3" fill="{surface}" stroke="{border}" stroke-width="0.6"/>'
+        )
+        lines.append(f'<rect x="210" y="{y}" width="{pw}" height="13" rx="3" fill="{emerald}"/>')
+        lines.append(
+            f'<text x="612" y="{y + 10}" font-size="10" font-family="JetBrains Mono, monospace" fill="{ink}">pred {pred:.3f}</text>'
+        )
+        lines.append(
+            f'<rect x="210" y="{y + 17}" width="390" height="13" rx="3" fill="{surface}" stroke="{border}" stroke-width="0.6"/>'
+        )
+        lines.append(f'<rect x="210" y="{y + 17}" width="{ow}" height="13" rx="3" fill="{amber}"/>')
+        lines.append(
+            f'<text x="612" y="{y + 27}" font-size="10" font-family="JetBrains Mono, monospace" fill="{muted}">obs  {obs:.3f}</text>'
+        )
+        y += 50
+    lines.extend(_svg_footer(ctx.author, w, h))
+    out_path.write_text("\n".join(lines), encoding="utf-8")
+    return out_path
+
+
+def _render_fairness_subgroups(ctx: ReportContext, out_path: Path) -> Path:
+    w, h = 760, 380
+    lines = _svg_header(
+        w,
+        h,
+        "Axis 1 Subgroup Fairness and Discrimination Audit",
+        f"Africa-NonAfrica parity gap: {ctx.axis1_africa_gap:.3f} | Lower-Higher income gap: {ctx.axis1_income_gap:.3f}",
+    )
+    ink = VERIGREEN_PALETTE["ink_900"]
+    forest = VERIGREEN_PALETTE["forest_900"]
+    amber = VERIGREEN_PALETTE["amber_500"]
+    surface = VERIGREEN_PALETTE["surface_50"]
+    sub = dict(ctx.axis1_fairness_subgroups.get("subgroups") or {})
+    order = (
+        ("africa", "Africa Sovereigns"),
+        ("non_africa", "Non-Africa Sovereigns"),
+        ("lower_income", "Lower-Income Half"),
+        ("higher_income", "Higher-Income Half"),
+    )
+    y = 100
+    for key, label in order:
+        item = dict(sub.get(key) or {})
+        auc = float(item.get("roc_auc", 0.0))
+        pos = float(item.get("positive_rate", 0.0))
+        n_obs = int(item.get("n", 0))
+        aw = max(4, round(380 * min(max(auc, 0.0), 1.0)))
+        pw = max(4, round(380 * min(max(pos, 0.0), 1.0)))
+        lines.append(
+            f'<text x="28" y="{y + 18}" font-size="11.5" font-weight="600" font-family="Inter, Arial, sans-serif" fill="{ink}">'
+            f"{_esc(label)} (n={n_obs})</text>"
+        )
+        lines.append(f'<rect x="235" y="{y}" width="380" height="14" rx="3" fill="{surface}"/>')
+        lines.append(f'<rect x="235" y="{y}" width="{aw}" height="14" rx="3" fill="{forest}"/>')
+        lines.append(
+            f'<text x="625" y="{y + 11}" font-size="10.5" font-family="JetBrains Mono, monospace" fill="{ink}">AUC {auc:.3f}</text>'
+        )
+        lines.append(
+            f'<rect x="235" y="{y + 18}" width="380" height="14" rx="3" fill="{surface}"/>'
+        )
+        lines.append(f'<rect x="235" y="{y + 18}" width="{pw}" height="14" rx="3" fill="{amber}"/>')
+        lines.append(
+            f'<text x="625" y="{y + 29}" font-size="10.5" font-family="JetBrains Mono, monospace" fill="{ink}">Pos {pos * 100:.1f}%</text>'
+        )
+        y += 58
+    lines.extend(_svg_footer(ctx.author, w, h))
+    out_path.write_text("\n".join(lines), encoding="utf-8")
+    return out_path
+
+
+def _render_africa_top10_efficiency(ctx: ReportContext, out_path: Path) -> Path:
+    w, h = 760, 440
+    lines = _svg_header(
+        w,
+        h,
+        "Africa Post-Quarantine Top 10 Resource Efficiency Leaders",
+        "All 10 leaders pass complete dual-axis evidence checks (ranking flip audited pre vs. post)",
+    )
+    ink = VERIGREEN_PALETTE["ink_900"]
+    emerald = VERIGREEN_PALETTE["emerald_700"]
+    amber = VERIGREEN_PALETTE["amber_500"]
+    surface = VERIGREEN_PALETTE["surface_50"]
+    rows = list(ctx.africa_top10_post_quarantine[:10]) or [
+        {
+            "iso3": "N/A",
+            "country_name": "No Top 10 Rows Loaded",
+            "axis2_resource_efficiency_score": 0.0,
+        }
+    ]
+    y = 86
+    for idx, row in enumerate(rows):
+        iso3 = str(row.get("iso3", "N/A"))
+        cname = _truncate_words(str(row.get("country_name", iso3)), 18)
+        score = float(row.get("axis2_resource_efficiency_score", 0.0))
+        bw = max(6, round(380 * min(score, 100.0) / 100.0)) if score > 0 else 4
+        color = emerald if idx < 3 else amber
+        lines.append(
+            f'<text x="28" y="{y + 15}" font-size="11" font-weight="600" font-family="Inter, Arial, sans-serif" fill="{ink}">'
+            f"#{idx + 1} {_esc(iso3)} {_esc(cname)}</text>"
+        )
+        lines.append(f'<rect x="245" y="{y}" width="380" height="20" rx="4" fill="{surface}"/>')
+        lines.append(f'<rect x="245" y="{y}" width="{bw}" height="20" rx="4" fill="{color}"/>')
+        lines.append(
+            f'<text x="638" y="{y + 15}" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" fill="{ink}">{score:.2f} / 100</text>'
+        )
+        y += 32
+    lines.extend(_svg_footer(ctx.author, w, h))
+    out_path.write_text("\n".join(lines), encoding="utf-8")
+    return out_path
+
+
+def _render_data_defects(ctx: ReportContext, out_path: Path) -> Path:
+    w, h = 760, 420
+    lines = _svg_header(
+        w,
+        h,
+        "Silver Medallion Defect Rate Profile by Upstream Source Table",
+        "Quantified anomalies remediated or isolated prior to causal join_asof and ML training",
+    )
+    ink = VERIGREEN_PALETTE["ink_900"]
+    danger = VERIGREEN_PALETTE["danger_600"]
+    amber = VERIGREEN_PALETTE["amber_500"]
+    slate = VERIGREEN_PALETTE["slate_500"]
+    surface = VERIGREEN_PALETTE["surface_50"]
+
+    nonzero = [r for r in ctx.silver_defects_summary if float(r.get("defect_rate_pct", 0.0)) > 0.0]
+    rows = nonzero[:8] or [
+        {
+            "table": "silver_catalog",
+            "defect_type": "CLEAN_OR_UNLOADED",
+            "defect_rate_pct": 0.0,
+            "severity": "LOW",
+        }
+    ]
+    max_rate = max([float(r.get("defect_rate_pct", 0.0)) for r in rows] + [1.0])
+    y = 92
+    for row in rows:
+        lbl = _truncate_words(f"{row.get('table', '')}: {row.get('defect_type', '')}", 34)
+        rate = float(row.get("defect_rate_pct", 0.0))
+        sev = str(row.get("severity", "LOW")).upper()
+        color = danger if sev == "HIGH" else (amber if sev == "MEDIUM" else slate)
+        bw = max(4, round(320 * rate / max_rate)) if rate > 0 else 4
+        lines.append(
+            f'<text x="28" y="{y + 15}" font-size="10.5" font-family="Inter, Arial, sans-serif" fill="{ink}">{_esc(lbl)}</text>'
+        )
+        lines.append(f'<rect x="315" y="{y}" width="320" height="20" rx="4" fill="{surface}"/>')
+        lines.append(f'<rect x="315" y="{y}" width="{bw}" height="20" rx="4" fill="{color}"/>')
+        lines.append(
+            f'<text x="646" y="{y + 15}" font-size="10.5" font-weight="700" font-family="JetBrains Mono, monospace" fill="{ink}">{rate:.2f}% ({_esc(sev)})</text>'
+        )
+        y += 37
+    lines.extend(_svg_footer(ctx.author, w, h))
+    out_path.write_text("\n".join(lines), encoding="utf-8")
+    return out_path
+
+
+def _render_portfolio_unit_economics(ctx: ReportContext, out_path: Path) -> Path:
+    w, h = 760, 380
+    rows = list(ctx.portfolio_rows) or [
+        {"case_id": "NONE", "monthly_savings_usd": 0.0, "monthly_co2_kg": 0.0, "discount_bps": 0}
+    ]
+    tot_sav = sum(float(r.get("monthly_savings_usd", 0.0)) for r in rows)
+    tot_co2 = sum(float(r.get("monthly_co2_kg", 0.0)) for r in rows)
+    lines = _svg_header(
+        w,
+        h,
+        "Modelled MSME Portfolio Savings vs. Monthly Diesel CO2e Avoided",
+        f"Total monthly interest savings: ${tot_sav:.2f} (${tot_sav * 12:.2f}/yr) | Total avoided: {tot_co2:.2f} kgCO2e/mo",
+    )
+    ink = VERIGREEN_PALETTE["ink_900"]
+    emerald = VERIGREEN_PALETTE["emerald_700"]
+    forest = VERIGREEN_PALETTE["forest_900"]
+    surface = VERIGREEN_PALETTE["surface_50"]
+    max_sav = max([float(r.get("monthly_savings_usd", 0.0)) for r in rows] + [1.0])
+    max_co2 = max([float(r.get("monthly_co2_kg", 0.0)) for r in rows] + [1.0])
+    y = 96
+    for row in rows[:5]:
+        cid = str(row.get("case_id", ""))
+        sav = float(row.get("monthly_savings_usd", 0.0))
+        co2 = float(row.get("monthly_co2_kg", 0.0))
+        bps = int(row.get("discount_bps", 0))
+        sw = max(4, round(320 * sav / max_sav)) if sav > 0 else 4
+        cw = max(4, round(320 * co2 / max_co2)) if co2 > 0 else 4
+        lines.append(
+            f'<text x="28" y="{y + 19}" font-size="11" font-weight="600" font-family="JetBrains Mono, monospace" fill="{ink}">'
+            f"{_esc(cid)} ({bps}bps)</text>"
+        )
+        lines.append(f'<rect x="260" y="{y}" width="320" height="14" rx="3" fill="{surface}"/>')
+        lines.append(f'<rect x="260" y="{y}" width="{sw}" height="14" rx="3" fill="{emerald}"/>')
+        lines.append(
+            f'<text x="590" y="{y + 11}" font-size="10.5" font-family="JetBrains Mono, monospace" fill="{ink}">${sav:.2f}/mo</text>'
+        )
+        lines.append(
+            f'<rect x="260" y="{y + 18}" width="320" height="14" rx="3" fill="{surface}"/>'
+        )
+        lines.append(
+            f'<rect x="260" y="{y + 18}" width="{cw}" height="14" rx="3" fill="{forest}"/>'
+        )
+        lines.append(
+            f'<text x="590" y="{y + 29}" font-size="10.5" font-family="JetBrains Mono, monospace" fill="{ink}">{co2:.1f} kgCO2e</text>'
+        )
+        y += 62
+    lines.extend(_svg_footer(ctx.author, w, h))
+    out_path.write_text("\n".join(lines), encoding="utf-8")
+    return out_path
+
+
+def _render_gold_eval_scorecard(ctx: ReportContext, out_path: Path) -> Path:
+    w, h = 760, 380
+    lines = _svg_header(
+        w,
+        h,
+        f"Gold {ctx.gold_eval_total_cases}-Case End-to-End Evaluation Scorecard",
+        "Zero-key deterministic checks across legitimate MSMEs and adversarial greenwashing traps",
+    )
+    ink = VERIGREEN_PALETTE["ink_900"]
+    emerald = VERIGREEN_PALETTE["emerald_700"]
+    forest = VERIGREEN_PALETTE["forest_900"]
+    surface = VERIGREEN_PALETTE["surface_50"]
+    items: list[tuple[str, float, str]] = []
+    for key, val in ctx.gold_eval_row_averages.items():
+        items.append((key, val, emerald))
+    for key, val in ctx.gold_eval_summary_metrics.items():
+        if "false_approval" in key:
+            continue
+        items.append((key, val, forest))
+    if not items:
+        items = [("gold_eval_pending", 0.0, forest)]
+    y = 88
+    for key, val, color in items[:9]:
+        bw = max(4, round(350 * min(max(val, 0.0), 1.0))) if val > 0 else 4
+        lines.append(
+            f'<text x="28" y="{y + 14}" font-size="10.5" font-family="JetBrains Mono, monospace" fill="{ink}">{_esc(key)}</text>'
+        )
+        lines.append(f'<rect x="275" y="{y}" width="350" height="19" rx="4" fill="{surface}"/>')
+        lines.append(f'<rect x="275" y="{y}" width="{bw}" height="19" rx="4" fill="{color}"/>')
+        lines.append(
+            f'<text x="638" y="{y + 14}" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace" fill="{ink}">{val * 100:.1f}%</text>'
+        )
+        y += 29
+    lines.extend(_svg_footer(ctx.author, w, h))
+    out_path.write_text("\n".join(lines), encoding="utf-8")
+    return out_path
+
+
+def _render_ontology_case_grid(ctx: ReportContext, out_path: Path) -> Path:
+    w, h = 760, 420
+    lines = _svg_header(
+        w,
+        h,
+        f"Certified Semantic Layer 12-Question Control vs. Treatment Matrix ({ctx.ontology_total_questions}Q)",
+        f"Exact Match: Control {ctx.ontology_control_exact * 100:.1f}% -> Treatment {ctx.ontology_treatment_exact * 100:.1f}% | Unanswerable Refusal: {ctx.ontology_treatment_refusal * 100:.1f}%",
+    )
+    ink = VERIGREEN_PALETTE["ink_900"]
+    emerald = VERIGREEN_PALETTE["emerald_700"]
+    danger = VERIGREEN_PALETTE["danger_600"]
+    amber = VERIGREEN_PALETTE["amber_500"]
+    border = VERIGREEN_PALETTE["border_200"]
+    cases = list(ctx.ontology_cases[:12]) or [
+        {
+            "case_id": "ONT-NONE",
+            "expected_answerable": True,
+            "control_match": False,
+            "treatment_match": False,
+            "certified_kpi_id": "none",
+        }
+    ]
+    lines.append(
+        f'<text x="28" y="88" font-size="10.5" font-weight="700" font-family="Inter, Arial, sans-serif" fill="{ink}">Case ID</text>'
+        f'<text x="115" y="88" font-size="10.5" font-weight="700" font-family="Inter, Arial, sans-serif" fill="{ink}">Type</text>'
+        f'<text x="235" y="88" font-size="10.5" font-weight="700" font-family="Inter, Arial, sans-serif" fill="{ink}">Control (Raw DDL)</text>'
+        f'<text x="385" y="88" font-size="10.5" font-weight="700" font-family="Inter, Arial, sans-serif" fill="{ink}">Treatment (Ontology)</text>'
+        f'<text x="535" y="88" font-size="10.5" font-weight="700" font-family="Inter, Arial, sans-serif" fill="{ink}">Certified KPI Target</text>'
+    )
+    y = 104
+    for row in cases:
+        cid = str(row.get("case_id", ""))
+        ans = "Answerable" if row.get("expected_answerable", True) else "Refuse"
+        ctrl_ok = bool(row.get("control_match", False))
+        trt_ok = bool(row.get("treatment_match", False))
+        kpi = _truncate_words(str(row.get("certified_kpi_id", "")), 26)
+        c_col = emerald if ctrl_ok else danger
+        t_col = emerald if trt_ok else amber
+        lines.append(
+            f'<line x1="28" y1="{y - 4}" x2="732" y2="{y - 4}" stroke="{border}" stroke-width="0.6"/>'
+        )
+        lines.append(
+            f'<text x="28" y="{y + 12}" font-size="10" font-family="JetBrains Mono, monospace" fill="{ink}">{_esc(cid)}</text>'
+            f'<text x="115" y="{y + 12}" font-size="10" font-family="Inter, Arial, sans-serif" fill="{ink}">{ans}</text>'
+            f'<rect x="235" y="{y}" width="84" height="16" rx="3" fill="{c_col}"/>'
+            f'<text x="277" y="{y + 12}" text-anchor="middle" font-size="9.5" font-weight="700" font-family="Inter, Arial, sans-serif" fill="{VERIGREEN_PALETTE["canvas_white"]}">{"PASS" if ctrl_ok else "FAIL"}</text>'
+            f'<rect x="385" y="{y}" width="84" height="16" rx="3" fill="{t_col}"/>'
+            f'<text x="427" y="{y + 12}" text-anchor="middle" font-size="9.5" font-weight="700" font-family="Inter, Arial, sans-serif" fill="{VERIGREEN_PALETTE["canvas_white"]}">{"PASS" if trt_ok else "FAIL"}</text>'
+            f'<text x="535" y="{y + 12}" font-size="9.5" font-family="JetBrains Mono, monospace" fill="{ink}">{_esc(kpi)}</text>'
+        )
+        y += 24
+    lines.extend(_svg_footer(ctx.author, w, h))
+    out_path.write_text("\n".join(lines), encoding="utf-8")
+    return out_path
+
+
 def render_all_svgs(ctx: ReportContext, out_dir: Path) -> dict[str, Path]:
-    """Render all 6 VeriGreen executive SVG figures using VERIGREEN_PALETTE."""
+    """Render all 13 VeriGreen executive SVG figures using VERIGREEN_PALETTE."""
     out_dir.mkdir(parents=True, exist_ok=True)
     return {
         "mece_waterfall": _render_mece_waterfall(ctx, out_dir / "01_mece_quarantine_waterfall.svg"),
@@ -364,5 +710,24 @@ def render_all_svgs(ctx: ReportContext, out_dir: Path) -> dict[str, Path]:
         ),
         "covenant_discount": _render_covenant_discount_curve(
             ctx, out_dir / "06_covenant_discount_curve.svg"
+        ),
+        "calibration_reliability": _render_calibration_reliability(
+            ctx, out_dir / "07_axis1_calibration_curve.svg"
+        ),
+        "fairness_subgroups": _render_fairness_subgroups(
+            ctx, out_dir / "08_fairness_subgroups.svg"
+        ),
+        "africa_top10_efficiency": _render_africa_top10_efficiency(
+            ctx, out_dir / "09_africa_top10_efficiency.svg"
+        ),
+        "silver_data_defects": _render_data_defects(ctx, out_dir / "10_silver_data_defects.svg"),
+        "portfolio_unit_economics": _render_portfolio_unit_economics(
+            ctx, out_dir / "11_portfolio_unit_economics.svg"
+        ),
+        "gold_eval_scorecard": _render_gold_eval_scorecard(
+            ctx, out_dir / "12_gold_eval_scorecard.svg"
+        ),
+        "ontology_case_grid": _render_ontology_case_grid(
+            ctx, out_dir / "13_ontology_case_grid.svg"
         ),
     }

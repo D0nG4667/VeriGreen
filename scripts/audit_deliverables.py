@@ -123,6 +123,46 @@ def _should_skip(path: Path) -> bool:
     return any(part in SKIP_DIRS for part in path.parts)
 
 
+def _notebook_human_text(path: Path) -> str:
+    """Extract notebook Markdown, code, and text outputs while skipping binary image blobs."""
+    raw = path.read_text(encoding="utf-8", errors="ignore")
+    try:
+        nb_data = json.loads(raw)
+    except json.JSONDecodeError:
+        return raw
+
+    chunks: list[str] = []
+    meta = nb_data.get("metadata", {})
+    if isinstance(meta, dict) and meta.get("author"):
+        chunks.append(str(meta["author"]))
+
+    for cell in nb_data.get("cells", []):
+        if not isinstance(cell, dict):
+            continue
+        src = cell.get("source", "")
+        chunks.append("".join(src) if isinstance(src, list) else str(src))
+        for out in cell.get("outputs", []):
+            if not isinstance(out, dict):
+                continue
+            text = out.get("text")
+            if text is not None:
+                chunks.append("".join(text) if isinstance(text, list) else str(text))
+            data = out.get("data")
+            if isinstance(data, dict):
+                for mime, val in data.items():
+                    if str(mime).startswith("image/"):
+                        continue
+                    chunks.append("".join(val) if isinstance(val, list) else str(val))
+    return "\n".join(chunks)
+
+
+def _read_human_text(path: Path) -> str:
+    """Read human-facing text for a file, decoding notebooks without base64 images."""
+    if path.suffix.lower() == ".ipynb":
+        return _notebook_human_text(path)
+    return path.read_text(encoding="utf-8", errors="ignore")
+
+
 def _check_em_dashes(root: Path) -> list[str]:
     """Fail if any text source, doc, SVG, notebook, or Office XML contains an em-dash."""
     hits: list[str] = []
@@ -151,7 +191,7 @@ def _check_em_dashes(root: Path) -> list[str]:
                                 hits.append(f"Em-dash in {p.relative_to(root)}::{member}")
 
     for p in candidates:
-        if "\u2014" in p.read_text(encoding="utf-8", errors="ignore"):
+        if "\u2014" in _read_human_text(p):
             hits.append(f"Em-dash in {p.relative_to(root)}")
     return hits
 
@@ -206,7 +246,7 @@ def _check_executive_prose(root: Path) -> list[str]:
                         hits.append(f"Flagged prose '{phrase}' in {p.relative_to(root)}")
 
     for p in targets:
-        text_low = p.read_text(encoding="utf-8", errors="ignore").lower()
+        text_low = _read_human_text(p).lower()
         for phrase in CLICHE_PHRASES:
             if phrase in text_low:
                 hits.append(f"Flagged prose '{phrase}' in {p.relative_to(root)}")
@@ -288,10 +328,37 @@ def _check_external_hackathon_references(root: Path) -> list[str]:
                         hits.append(f"External hackathon ref '{phrase}' in {p.relative_to(root)}")
 
     for p in candidates:
-        text_low = p.read_text(encoding="utf-8", errors="ignore").lower()
+        text_low = _read_human_text(p).lower()
         for phrase in EXTERNAL_HACKATHON_PHRASES:
             if phrase in text_low:
                 hits.append(f"External hackathon ref '{phrase}' in {p.relative_to(root)}")
+    return hits
+
+
+def _check_duplicate_authors(root: Path, author: str) -> list[str]:
+    """Fail if any tracked doc or deliverable contains a duplicated author string."""
+    hits: list[str] = []
+    candidates: list[Path] = []
+    for rel_file in ROOT_DOC_CANDIDATES:
+        candidate = root / rel_file
+        if candidate.is_file():
+            candidates.append(candidate)
+    for rel_dir in TEXT_SCAN_DIRS:
+        base = root / rel_dir
+        if not base.exists():
+            continue
+        for p in base.rglob("*"):
+            if _should_skip(p) or not p.is_file() or p.name == "audit_deliverables.py":
+                continue
+            if p.suffix.lower() in TEXT_SUFFIXES:
+                candidates.append(p)
+
+    dup_marker = f"{author}, {author}"
+    partial_dup = f"{author}, David Somenu"
+    for p in candidates:
+        txt = _read_human_text(p)
+        if "Akosile, David Somenu" in txt or dup_marker in txt or partial_dup in txt:
+            hits.append(f"Duplicate author string in {p.relative_to(root)}")
     return hits
 
 
@@ -303,6 +370,7 @@ def run_audit(root: Path, author: str = EXPECTED_AUTHOR) -> list[str]:
     violations.extend(_check_executive_prose(root))
     violations.extend(_check_external_hackathon_references(root))
     violations.extend(_check_deliverable_metadata(root, author))
+    violations.extend(_check_duplicate_authors(root, author))
     return violations
 
 

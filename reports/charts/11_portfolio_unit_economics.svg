@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="380" viewBox="0 0 760 380" role="img" aria-label="Modelled MSME Portfolio Savings vs. Monthly Diesel CO2e Avoided">
+<rect width="760" height="380" rx="12" fill="#FFFFFF" stroke="#D3E3DB" stroke-width="1.5"/>
+<rect x="0" y="0" width="760" height="8" rx="4" fill="#071A12"/>
+<text x="28" y="38" font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#11221B">Modelled MSME Portfolio Savings vs. Monthly Diesel CO2e Avoided</text>
+<text x="28" y="59" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" fill="#4A6157">Total monthly interest savings: $67.83 ($813.96/yr) | Total avoided: 1822.40 kgCO2e/mo</text>
+<text x="28" y="115" font-size="11" font-weight="600" font-family="JetBrains Mono, monospace" fill="#11221B">MSME-LAGOS-SOLAR (290bps)</text>
+<rect x="260" y="96" width="320" height="14" rx="3" fill="#F4F9F6"/>
+<rect x="260" y="96" width="253" height="14" rx="3" fill="#0D7A4E"/>
+<text x="590" y="107" font-size="10.5" font-family="JetBrains Mono, monospace" fill="#11221B">$20.54/mo</text>
+<rect x="260" y="114" width="320" height="14" rx="3" fill="#F4F9F6"/>
+<rect x="260" y="114" width="240" height="14" rx="3" fill="#0C291D"/>
+<text x="590" y="125" font-size="10.5" font-family="JetBrains Mono, monospace" fill="#11221B">482.4 kgCO2e</text>
+<text x="28" y="177" font-size="11" font-weight="600" font-family="JetBrains Mono, monospace" fill="#11221B">MSME-NAIROBI-COLDCHAIN (260bps)</text>
+<rect x="260" y="158" width="320" height="14" rx="3" fill="#F4F9F6"/>
+<rect x="260" y="158" width="320" height="14" rx="3" fill="#0D7A4E"/>
+<text x="590" y="169" font-size="10.5" font-family="JetBrains Mono, monospace" fill="#11221B">$26.00/mo</text>
+<rect x="260" y="176" width="320" height="14" rx="3" fill="#F4F9F6"/>
+<rect x="260" y="176" width="320" height="14" rx="3" fill="#0C291D"/>
+<text x="590" y="187" font-size="10.5" font-family="JetBrains Mono, monospace" fill="#11221B">643.2 kgCO2e</text>
+<text x="28" y="239" font-size="11" font-weight="600" font-family="JetBrains Mono, monospace" fill="#11221B">MSME-ACCRA-TEXTILE (130bps)</text>
+<rect x="260" y="220" width="320" height="14" rx="3" fill="#F4F9F6"/>
+<rect x="260" y="220" width="87" height="14" rx="3" fill="#0D7A4E"/>
+<text x="590" y="231" font-size="10.5" font-family="JetBrains Mono, monospace" fill="#11221B">$7.04/mo</text>
+<rect x="260" y="238" width="320" height="14" rx="3" fill="#F4F9F6"/>
+<rect x="260" y="238" width="147" height="14" rx="3" fill="#0C291D"/>
+<text x="590" y="249" font-size="10.5" font-family="JetBrains Mono, monospace" fill="#11221B">294.8 kgCO2e</text>
+<text x="28" y="301" font-size="11" font-weight="600" font-family="JetBrains Mono, monospace" fill="#11221B">MSME-KAMPALA-MILL (190bps)</text>
+<rect x="260" y="282" width="320" height="14" rx="3" fill="#F4F9F6"/>
+<rect x="260" y="282" width="175" height="14" rx="3" fill="#0D7A4E"/>
+<text x="590" y="293" font-size="10.5" font-family="JetBrains Mono, monospace" fill="#11221B">$14.25/mo</text>
+<rect x="260" y="300" width="320" height="14" rx="3" fill="#F4F9F6"/>
+<rect x="260" y="300" width="200" height="14" rx="3" fill="#0C291D"/>
+<text x="590" y="311" font-size="10.5" font-family="JetBrains Mono, monospace" fill="#11221B">402.0 kgCO2e</text>
+<text x="28" y="366" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" fill="#4A6157">VeriGreen SSOT Telemetry | Authors: Gabriel Okundaye, David Somenu, Nurudeen Akosile</text>
+</svg>

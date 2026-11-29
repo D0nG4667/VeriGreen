@@ -182,12 +182,27 @@ def main() -> None:
     all_outputs: list[dict[str, Any]] = []
     all_refs: list[dict[str, Any]] = []
     row_scores: dict[str, list[float]] = {}
+    case_records: list[dict[str, Any]] = []
 
     for ex in examples:
         out = run_verigreen_pipeline(ex["inputs"])
         ref = ex["reference_outputs"]
         all_outputs.append(out)
         all_refs.append(ref)
+        case_records.append(
+            {
+                "case_id": ex.get("case_id", ""),
+                "category": ex.get("category", ""),
+                "expected_verdict": ref.get("expected_verdict", ""),
+                "actual_verdict": out.get("verdict", ""),
+                "expected_z3_status": ref.get("expected_z3_status", ""),
+                "actual_z3_status": out.get("z3_status", ""),
+                "expected_skeptic_status": ref.get("expected_skeptic_status", ""),
+                "actual_skeptic_status": out.get("skeptic_status", ""),
+                "is_adversarial": bool(ref.get("is_adversarial", False)),
+                "violated_covenants": list(out.get("violated_covenants", [])),
+            }
+        )
 
         for ev in ALL_ROW_EVALUATORS:
             arg_names = ev.__code__.co_varnames[: ev.__code__.co_argcount]
@@ -203,6 +218,22 @@ def main() -> None:
 
     summary = summary_adversarial_f1(all_outputs, all_refs)
     write_accuracy_report(len(examples), row_scores, summary, mode)
+
+    gold_results_path = ROOT / "packages" / "verigreen-evals" / "results" / "gold_eval_results.json"
+    gold_results_path.parent.mkdir(parents=True, exist_ok=True)
+    gold_payload = {
+        "generated_utc": datetime.now(UTC).isoformat(),
+        "mode": mode,
+        "total_cases": len(examples),
+        "row_averages": {
+            key: round(sum(vals) / len(vals), 4) if vals else 0.0
+            for key, vals in row_scores.items()
+        },
+        "summary_metrics": {str(item["key"]): round(float(item["score"]), 4) for item in summary},
+        "cases": case_records,
+    }
+    gold_results_path.write_text(json.dumps(gold_payload, indent=2) + "\n", encoding="utf-8")
+    print(f"[OK] Wrote {gold_results_path}")
 
 
 __all__ = [
