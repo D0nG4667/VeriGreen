@@ -44,14 +44,24 @@ def build_sdg12_impact(state: Mapping[str, Any], ember_lookup: EmberLookup) -> d
     proof = dict(state.get("extracted_proof") or {})
     iso3 = str(state.get("country_iso3") or raw_app.get("country_iso3") or "NGA").upper()[:3]
     explicit_kwh = raw_app.get("kwh")
+    energy_spend = _num(
+        proof.get(
+            "adjusted_energy_spend_usd",
+            proof.get("energy_spend_usd", raw_app.get("energy_spend_usd")),
+        ),
+        0.0,
+    )
+    solar_share = _num(
+        proof.get(
+            "adjusted_solar_share_pct",
+            proof.get("claimed_solar_share_pct", raw_app.get("claimed_solar_share_pct")),
+        ),
+        0.0,
+    )
     estimate = estimate_sdg12_impact(
         country_iso3=iso3,
-        monthly_energy_spend_usd=_num(
-            proof.get("energy_spend_usd", raw_app.get("energy_spend_usd")), 0.0
-        ),
-        claimed_solar_share_pct=_num(
-            proof.get("claimed_solar_share_pct", raw_app.get("claimed_solar_share_pct")), 0.0
-        ),
+        monthly_energy_spend_usd=energy_spend,
+        claimed_solar_share_pct=solar_share,
         ember_gco2_per_kwh=ember_lookup(iso3),
         unit_tariff_usd=_num(raw_app.get("unit_tariff_usd"), DEFAULT_UNIT_TARIFF_USD),
         monthly_grid_kwh=_num(explicit_kwh, 0.0) if explicit_kwh is not None else None,

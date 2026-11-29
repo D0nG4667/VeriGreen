@@ -437,3 +437,51 @@ def test_sdg12_impact_estimate_uses_country_ember_factor() -> None:
     assert offgrid.annual_grid_kwh == 0.0
     assert offgrid.kwh_displaced_annual == 0.0
     assert offgrid.tco2e_avoided_annual == 0.0
+
+
+def test_green_switches_catalog_application_and_remediation() -> None:
+    from verigreen_domain.policy import (
+        apply_green_switches,
+        build_covenant_remediation,
+        resolve_switch_industry,
+        switches_for_industry,
+    )
+
+    assert resolve_switch_industry("C10_AGRO_COLDCHAIN") == "C10_AGRO_COLDCHAIN"
+    assert resolve_switch_industry("G47_RETAIL") == "G47_SOLAR_KIOSK"
+    assert resolve_switch_industry("A01_MAIZE") == "A01_AGRO_PROCESSING"
+    assert resolve_switch_industry("Z99_UNKNOWN") == "C10_AGRO_COLDCHAIN"
+
+    cold = switches_for_industry("C10_AGRO_COLDCHAIN")
+    assert len(cold) == 3
+    assert [sw.switch_id for sw in cold] == [
+        "cold_offpeak_shift",
+        "cold_solar_water_pump",
+        "cold_door_seals",
+    ]
+
+    switched = apply_green_switches(
+        industry_isic="C10_AGRO_COLDCHAIN",
+        switch_ids=["cold_solar_water_pump", "cold_offpeak_shift", "cold_solar_water_pump"],
+        claimed_solar_share_pct=60.0,
+        energy_spend_usd=200.0,
+        diesel_receipts_usd=100.0,
+    )
+    assert switched.selected_switch_ids == ("cold_offpeak_shift", "cold_solar_water_pump")
+    assert switched.claimed_solar_share_pct == 83.0
+    assert switched.energy_spend_usd == 149.6
+    assert switched.diesel_receipts_usd == 20.0
+    assert switched.green_score_delta == 12.0
+
+    with pytest.raises(ValueError, match="Unknown green switch"):
+        apply_green_switches(
+            industry_isic="G47_SOLAR_KIOSK",
+            switch_ids=["cold_offpeak_shift"],
+            claimed_solar_share_pct=50.0,
+            energy_spend_usd=100.0,
+            diesel_receipts_usd=10.0,
+        )
+
+    hints = build_covenant_remediation(["RULE_MAX_DSR_40_PCT", "CUSTOM_RULE"])
+    assert "40%" in hints[0]
+    assert hints[1] == "Resolve rule check: CUSTOM_RULE."

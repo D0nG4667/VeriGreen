@@ -4,20 +4,25 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator, Mapping
+from dataclasses import asdict
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 
+from verigreen_ai.workflows.switch_simulator import evaluate_green_switch_scenario
 from verigreen_api.dependencies import AppContainer, get_container
 from verigreen_api.schemas import (
     ConsentRequest,
     OfferTermsDTO,
     Sdg12ImpactDTO,
+    SimulateSwitchesRequest,
+    SimulateSwitchesResponse,
     UnderwriteRequest,
     UnderwriteResponse,
 )
 from verigreen_api.services.underwriting_enrichment import build_offer_terms, build_sdg12_impact
+from verigreen_domain.impact import DEFAULT_UNIT_TARIFF_USD, estimate_sdg12_impact
 
 router = APIRouter(prefix="/underwrite", tags=["underwriting"])
 
@@ -96,10 +101,69 @@ def submit_human_consent(
 ) -> UnderwriteResponse:
     """Resume paused LangGraph interrupt() after explicit borrower approval or decline."""
     try:
-        raw = container.runner.resume_consent(application_id, approved=body.approved)
+        raw = container.runner.resume_consent(
+            application_id,
+            approved=body.approved,
+            selected_switch_ids=body.selected_switch_ids,
+        )
     except (KeyError, ValueError, PermissionError) as exc:
         raise _map_domain_error(exc) from exc
     return _to_response(raw, container)
+
+
+@router.post("/simulate-switches", response_model=SimulateSwitchesResponse)
+def simulate_green_switches(
+    req: SimulateSwitchesRequest,
+    container: Annotated[AppContainer, Depends(get_container)],
+) -> SimulateSwitchesResponse:
+    """Recompute ML scores, Z3 covenants, and amortized offer terms for toggled Green Switches."""
+    try:
+        switched = evaluate_green_switch_scenario(
+            country_iso3=req.country_iso3,
+            industry_isic=req.industry_isic,
+            selected_switch_ids=req.selected_switch_ids,
+            requested_loan_usd=req.requested_loan_usd,
+            monthly_verified_revenue_usd=req.monthly_verified_revenue_usd,
+            existing_monthly_debt_usd=req.existing_monthly_debt_usd,
+            energy_spend_usd=req.energy_spend_usd,
+            claimed_solar_share_pct=req.claimed_solar_share_pct,
+            diesel_receipts_usd=req.diesel_receipts_usd,
+            skeptic_survived=req.skeptic_verdict == "SURVIVED",
+            repo_root=container.repo_root,
+            term_months=req.term_months,
+            base_rate_bps=req.base_rate_bps,
+            include_shap=False,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    iso3 = str(switched["country_iso3"])
+    impact = asdict(
+        estimate_sdg12_impact(
+            country_iso3=iso3,
+            monthly_energy_spend_usd=float(switched["adjusted_energy_spend_usd"]),
+            claimed_solar_share_pct=float(switched["adjusted_solar_share_pct"]),
+            ember_gco2_per_kwh=container.simulator_service.get_ember_factor(iso3),
+            unit_tariff_usd=req.unit_tariff_usd or DEFAULT_UNIT_TARIFF_USD,
+            monthly_grid_kwh=req.kwh,
+        )
+    )
+    offer = switched["offer_terms"]
+    return SimulateSwitchesResponse(
+        country_iso3=iso3,
+        industry_isic=str(switched["industry_isic"]),
+        available_switches=list(switched["available_switches"]),
+        selected_switch_ids=list(switched["selected_switch_ids"]),
+        adjusted_solar_share_pct=float(switched["adjusted_solar_share_pct"]),
+        adjusted_energy_spend_usd=float(switched["adjusted_energy_spend_usd"]),
+        adjusted_diesel_receipts_usd=float(switched["adjusted_diesel_receipts_usd"]),
+        ml_scoring=dict(switched["ml_scoring"]),
+        z3_result=dict(switched["z3_result"]),
+        offer_terms=OfferTermsDTO(**offer) if offer is not None else None,
+        sdg12_impact=Sdg12ImpactDTO(**impact),
+        remediation_guidance=list(switched["remediation_guidance"]),
+        latency_ms=float(switched["latency_ms"]),
+    )
 
 
 @router.post("/stream")

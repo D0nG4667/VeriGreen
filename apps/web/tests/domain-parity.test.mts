@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { computeOfferTerms, estimateSdg12Impact, roundHalfUp } from "../src/lib/domain-parity.ts";
+import {
+  applyGreenSwitches,
+  buildCovenantRemediation,
+  computeOfferTerms,
+  estimateSdg12Impact,
+  resolveSwitchIndustry,
+  roundHalfUp,
+  switchesForIndustry,
+} from "../src/lib/domain-parity.ts";
 
 // Expected values are produced by packages/verigreen-domain (policy/offer.py, impact/sdg12.py).
 test("offer terms match verigreen-domain to the cent", () => {
@@ -49,4 +57,38 @@ test("SDG 12 estimate matches verigreen-domain with the country Ember factor", (
   });
   assert.equal(missing.tco2e_avoided_annual, 0);
   assert.equal(missing.grid_factor_source_id, "unavailable");
+});
+
+test("green switch catalog and deltas match verigreen-domain policy/switches.py", () => {
+  assert.equal(resolveSwitchIndustry("G47_RETAIL"), "G47_SOLAR_KIOSK");
+  assert.equal(resolveSwitchIndustry("A01_MAIZE"), "A01_AGRO_PROCESSING");
+  assert.equal(resolveSwitchIndustry("UNKNOWN"), "C10_AGRO_COLDCHAIN");
+
+  const cold = switchesForIndustry("C10_AGRO_COLDCHAIN");
+  assert.equal(cold.length, 3);
+  const switched = applyGreenSwitches({
+    industryIsic: "C10_AGRO_COLDCHAIN",
+    switchIds: ["cold_solar_water_pump", "cold_offpeak_shift", "cold_solar_water_pump"],
+    claimedSolarSharePct: 60,
+    energySpendUsd: 200,
+    dieselReceiptsUsd: 100,
+  });
+  assert.deepEqual(switched.selected_switch_ids, ["cold_offpeak_shift", "cold_solar_water_pump"]);
+  assert.equal(switched.claimed_solar_share_pct, 83);
+  assert.equal(switched.energy_spend_usd, 149.6);
+  assert.equal(switched.diesel_receipts_usd, 20);
+  assert.equal(switched.green_score_delta, 12);
+
+  assert.throws(() =>
+    applyGreenSwitches({
+      industryIsic: "G47_SOLAR_KIOSK",
+      switchIds: ["cold_offpeak_shift"],
+      claimedSolarSharePct: 50,
+      energySpendUsd: 100,
+      dieselReceiptsUsd: 10,
+    }),
+  );
+
+  const hints = buildCovenantRemediation(["RULE_MAX_DSR_40_PCT"]);
+  assert.ok(hints[0]?.includes("40%"));
 });

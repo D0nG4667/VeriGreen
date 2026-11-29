@@ -42,12 +42,64 @@ class UnderwriteRequest(BaseModel):
     has_editing_software_exif: bool = False
     bill_end_iso: str = Field(default_factory=_default_bill_end_iso)
     issue_date_iso: str = Field(default_factory=_default_issue_date_iso)
+    selected_switch_ids: list[str] = Field(default_factory=list)
 
 
 class ConsentRequest(BaseModel):
     """Explicit borrower consent resuming LangGraph interrupt()."""
 
     approved: bool
+    selected_switch_ids: list[str] | None = None
+
+
+class GreenSwitchSpecDTO(BaseModel):
+    """Single actionable efficiency upgrade available for a borrower sector."""
+
+    switch_id: str
+    industry_isic: str
+    title: str
+    subtitle: str
+    solar_share_delta_pct: float
+    energy_spend_delta_pct: float
+    diesel_delta_pct: float
+    green_score_delta: float
+
+
+class SimulateSwitchesRequest(BaseModel):
+    """Stateless borrower Green Switch simulation input (under 50 ms)."""
+
+    country_iso3: str = Field(default="NGA", min_length=3, max_length=3)
+    industry_isic: str = Field(default="C10_AGRO_COLDCHAIN", min_length=2, max_length=64)
+    requested_loan_usd: float = Field(gt=0.0, le=5_000_000.0)
+    monthly_verified_revenue_usd: float = Field(gt=0.0, le=50_000_000.0)
+    existing_monthly_debt_usd: float = Field(default=0.0, ge=0.0)
+    energy_spend_usd: float = Field(default=120.0, ge=0.0)
+    claimed_solar_share_pct: float = Field(default=0.0)
+    diesel_receipts_usd: float = Field(default=0.0, ge=0.0)
+    kwh: float | None = Field(default=None, ge=0.0)
+    unit_tariff_usd: float | None = Field(default=None, gt=0.0)
+    skeptic_verdict: Literal["PENDING", "SURVIVED", "REFUTED", "INCOMPLETE"] = "SURVIVED"
+    selected_switch_ids: list[str] = Field(default_factory=list)
+    base_rate_bps: int = Field(default=1800, ge=300, le=5000)
+    term_months: int = Field(default=12, ge=1, le=120)
+
+
+class SimulateSwitchesResponse(BaseModel):
+    """Updated Z3 eligibility, amortized offer, SDG 12 estimate, and remediation hints."""
+
+    country_iso3: str
+    industry_isic: str
+    available_switches: list[GreenSwitchSpecDTO]
+    selected_switch_ids: list[str]
+    adjusted_solar_share_pct: float
+    adjusted_energy_spend_usd: float
+    adjusted_diesel_receipts_usd: float
+    ml_scoring: dict[str, Any]
+    z3_result: dict[str, Any]
+    offer_terms: OfferTermsDTO | None = None
+    sdg12_impact: Sdg12ImpactDTO
+    remediation_guidance: list[str] = Field(default_factory=list)
+    latency_ms: float
 
 
 class OfferTermsDTO(BaseModel):

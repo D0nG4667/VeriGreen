@@ -6,7 +6,7 @@ import asyncio
 import json
 import math
 import threading
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -22,7 +22,9 @@ from verigreen_ai.mcp.ontology_client import AutoOntologyMCPClient
 from verigreen_ai.ml.scorer import score_applicant_off_context
 from verigreen_ai.prompts.loader import load_prompt
 from verigreen_ai.workflows.state import UnderwritingState
+from verigreen_ai.workflows.switch_simulator import evaluate_green_switch_scenario
 from verigreen_db.repositories import InMemoryREALedgerRepository, REALedgerRepository
+from verigreen_domain.policy.switches import apply_green_switches
 from verigreen_domain.policy.z3_gate import PolicyInput, evaluate_green_covenants
 from verigreen_domain.skeptic.rules import BillForensicInput, evaluate_bill_forensics
 from verigreen_guards.content_filter import check_evidence_coverage
@@ -225,11 +227,31 @@ def build_underwriting_graph(
             "ocr_prompt_injection_hits": injection_hits,
         }
 
+        ml_solar_pct = float(extracted_proof["claimed_solar_share_pct"])
+        ml_energy_usd = energy_usd
+        switch_boost = 0.0
+        selected_switches = [str(s) for s in list(state.get("selected_switch_ids") or [])]
+        if selected_switches:
+            switched = apply_green_switches(
+                industry_isic=state["industry_isic"],
+                switch_ids=selected_switches,
+                claimed_solar_share_pct=ml_solar_pct,
+                energy_spend_usd=ml_energy_usd,
+                diesel_receipts_usd=float(extracted_proof["diesel_receipts_usd"]),
+            )
+            ml_solar_pct = switched.claimed_solar_share_pct
+            ml_energy_usd = switched.energy_spend_usd
+            switch_boost = switched.green_score_delta
+            extracted_proof["adjusted_solar_share_pct"] = ml_solar_pct
+            extracted_proof["adjusted_energy_spend_usd"] = ml_energy_usd
+            extracted_proof["selected_switch_ids"] = list(switched.selected_switch_ids)
+
         ml_payload = {
             "country_iso3": state["country_iso3"],
-            "claimed_solar_share_pct": extracted_proof["claimed_solar_share_pct"],
+            "claimed_solar_share_pct": ml_solar_pct,
             "monthly_verified_revenue_usd": rev,
-            "energy_spend_usd": energy_usd,
+            "energy_spend_usd": ml_energy_usd,
+            "switch_green_score_boost": switch_boost,
         }
         ml_scoring = score_applicant_off_context(ml_payload, root=root)
         ml_call_id = str(ml_scoring["execution_id"])
@@ -455,9 +477,13 @@ def build_underwriting_graph(
             )
 
         raw_app = dict(state.get("raw_application") or {})
+        proof = dict(state.get("extracted_proof") or {})
         ml_res = dict(state.get("ml_scoring") or {})
         rev = max(_finite(raw_app.get("monthly_verified_revenue_usd"), 1800.0), 1.0)
-        energy_usd = max(_finite(raw_app.get("energy_spend_usd"), 150.0), 0.0)
+        energy_usd = max(
+            _finite(proof.get("adjusted_energy_spend_usd", raw_app.get("energy_spend_usd")), 150.0),
+            0.0,
+        )
         ml_green_score = _finite(ml_res.get("green_score"), 60.0)
         green_score = (
             _finite(raw_app.get("green_efficiency_score"), ml_green_score)
@@ -552,13 +578,24 @@ def build_underwriting_graph(
             }
         )
         approved = bool(decision.get("approved")) if isinstance(decision, dict) else bool(decision)
+        raw_switches = decision.get("selected_switch_ids") if isinstance(decision, dict) else None
+        switch_ids = (
+            [str(s) for s in raw_switches]
+            if raw_switches is not None
+            else list(state.get("selected_switch_ids") or [])
+        )
         if approved:
-            return Command(goto="commit_disbursement_node", update={"human_consented": True})
+            return Command(
+                goto="commit_disbursement_node",
+                update={"human_consented": True, "selected_switch_ids": switch_ids},
+            )
         return Command(goto="reject_consent_node", update={"human_consented": False})
 
     def commit_disbursement_node(state: UnderwritingState) -> dict[str, Any]:
         # Hard non-bypassable server-side invariant check (ADR-002)
         z3_res = dict(state.get("z3_result") or {})
+        ml_scoring = dict(state.get("ml_scoring") or {})
+        proof = dict(state.get("extracted_proof") or {})
         calls = list(state.get("evidence_call_ids") or [])
         if (
             state.get("skeptic_verdict") != "SURVIVED"
@@ -570,6 +607,48 @@ def build_underwriting_graph(
             raise PermissionError("finalize_disbursement blocked by server-side safety invariant.")
 
         raw_app = dict(state.get("raw_application") or {})
+        switch_ids = [str(s) for s in list(state.get("selected_switch_ids") or [])]
+        disbursed_payload: dict[str, Any] = {
+            "requested_loan_usd": _finite(raw_app.get("requested_loan_usd"), 1200.0),
+            "approved_rate_bps": z3_res["approved_rate_bps"],
+            "green_rate_discount_bps": z3_res["green_rate_discount_bps"],
+            "selected_switch_ids": switch_ids,
+        }
+        if switch_ids:
+            switched_eval = evaluate_green_switch_scenario(
+                country_iso3=state["country_iso3"],
+                industry_isic=state["industry_isic"],
+                selected_switch_ids=switch_ids,
+                requested_loan_usd=_finite(raw_app.get("requested_loan_usd"), 1200.0),
+                monthly_verified_revenue_usd=_finite(
+                    raw_app.get("monthly_verified_revenue_usd"), 1800.0
+                ),
+                existing_monthly_debt_usd=_finite(raw_app.get("existing_monthly_debt_usd"), 100.0),
+                energy_spend_usd=_finite(raw_app.get("energy_spend_usd"), 150.0),
+                claimed_solar_share_pct=_finite(raw_app.get("claimed_solar_share_pct"), 0.0),
+                diesel_receipts_usd=_finite(raw_app.get("diesel_receipts_usd"), 0.0),
+                skeptic_survived=True,
+                repo_root=root,
+                include_shap=False,
+            )
+            z3_res = dict(switched_eval["z3_result"])
+            if z3_res.get("z3_status") != "SAT" or z3_res.get("approved_eligible") is not True:
+                raise PermissionError("Switched covenant check failed Z3 formal gate.")
+            ml_scoring = dict(switched_eval["ml_scoring"])
+            switch_ids = list(switched_eval["selected_switch_ids"])
+            proof["adjusted_solar_share_pct"] = switched_eval["adjusted_solar_share_pct"]
+            proof["adjusted_energy_spend_usd"] = switched_eval["adjusted_energy_spend_usd"]
+            proof["selected_switch_ids"] = switch_ids
+            disbursed_payload.update(
+                {
+                    "approved_rate_bps": z3_res["approved_rate_bps"],
+                    "green_rate_discount_bps": z3_res["green_rate_discount_bps"],
+                    "selected_switch_ids": switch_ids,
+                    "adjusted_solar_share_pct": switched_eval["adjusted_solar_share_pct"],
+                    "adjusted_energy_spend_usd": switched_eval["adjusted_energy_spend_usd"],
+                }
+            )
+
         call_id = f"rea_disb_{uuid4().hex[:8]}"
         ev = repo.append_event(
             application_id=state["application_id"],
@@ -577,11 +656,7 @@ def build_underwriting_graph(
             agent_id=state["agent_id"],
             execution_id=call_id,
             evidence_call_ids=[*calls, call_id],
-            payload={
-                "requested_loan_usd": _finite(raw_app.get("requested_loan_usd"), 1200.0),
-                "approved_rate_bps": z3_res["approved_rate_bps"],
-                "green_rate_discount_bps": z3_res["green_rate_discount_bps"],
-            },
+            payload=disbursed_payload,
         )
         decision_counter.add(1, {"decision": "APPROVED"})
         _LOG.info(
@@ -590,6 +665,10 @@ def build_underwriting_graph(
         )
         return {
             "final_decision": "APPROVED",
+            "z3_result": z3_res,
+            "ml_scoring": ml_scoring,
+            "extracted_proof": proof,
+            "selected_switch_ids": switch_ids,
             "record_hash": ev.record_hash,
             "evidence_call_ids": [call_id],
             "phase_trace": [{"phase": "DISBURSED", "status": "APPROVED", "call_id": call_id}],
@@ -703,6 +782,7 @@ class UnderwritingRunner:
             "document_bytes_b64": payload.get("document_bytes_b64"),
             "document_phash": payload.get("document_phash") or payload.get("proof_phash"),
             "ocr_text": str(payload.get("ocr_text") or ""),
+            "selected_switch_ids": [str(s) for s in list(payload.get("selected_switch_ids") or [])],
             "raw_application": dict(payload),
             "evidence_call_ids": [],
             "phase_trace": [],
@@ -724,7 +804,13 @@ class UnderwritingRunner:
         return result
 
     @trace_underwriting_step(name="verigreen_underwrite_consent", run_type="chain")
-    def resume_consent(self, application_id: str, *, approved: bool) -> dict[str, Any]:
+    def resume_consent(
+        self,
+        application_id: str,
+        *,
+        approved: bool,
+        selected_switch_ids: Sequence[str] | None = None,
+    ) -> dict[str, Any]:
         """Resume a paused interrupt() application with atomic per-application locking."""
         with self._get_app_lock(application_id):
             config = {"configurable": {"thread_id": application_id}}
@@ -733,7 +819,10 @@ class UnderwritingRunner:
                 raise KeyError(f"Unknown underwriting application_id: {application_id}")
             if application_id in self._completed_consent or not snapshot.interrupts:
                 raise ValueError(f"Application {application_id} is not awaiting human consent.")
-            result = dict(self.graph.invoke(Command(resume={"approved": approved}), config=config))
+            resume_payload: dict[str, Any] = {"approved": approved}
+            if selected_switch_ids is not None:
+                resume_payload["selected_switch_ids"] = [str(s) for s in selected_switch_ids]
+            result = dict(self.graph.invoke(Command(resume=resume_payload), config=config))
             self._completed_consent.add(application_id)
             result["interrupt_payload"] = []
             return result
