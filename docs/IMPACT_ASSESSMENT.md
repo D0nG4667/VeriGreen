@@ -1,6 +1,6 @@
 # VeriGreen SDG 12 Finance and Carbon Impact Assessment
 
-- **Author:** Gabriel Okundaye
+- **Authors:** Gabriel Okundaye, David Somenu, Nurudeen Akosile
 - **Scope:** Quantified capital allocation efficiency, MSME unit economics, and carbon intensity methodology
 
 ## 1. Sovereign Capital Reallocation Impact

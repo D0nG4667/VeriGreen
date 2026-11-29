@@ -1,7 +1,7 @@
 # VeriGreen - Product Requirements Document (PRD)
 
 **Document Version:** 1.0 (Hackathon Lock - 10Alytics Global Hackathon 2026)  
-**Author:** Gabriel Okundaye  
+**Authors:** Gabriel Okundaye, David Somenu, Nurudeen Akosile  
 **Track:** Track 2 - Finance (UN SDG 12: Responsible Consumption & Production)  
 **Target Stakeholders:** Citizens & Informal MSMEs (Africa & Global), Commercial Banks & Corporations, Central Banks / Ministries / DFIs  
 **Implementation Target:** Autonomous Antigravity Engineering Agent & Multidisciplinary Squad  

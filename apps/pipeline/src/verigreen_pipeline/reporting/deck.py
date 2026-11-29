@@ -55,7 +55,7 @@ def _add_banner(slide: object, title: str, subtitle: str, slide_num: int, author
     footer = s.shapes.add_textbox(Inches(0.55), Inches(7.05), Inches(12.2), Inches(0.32))
     fp = footer.text_frame.paragraphs[0]
     fp.text = (
-        f"VeriGreen | 10Alytics Global Hackathon 2026 | Author: {author} | Slide {slide_num}/12"
+        f"VeriGreen | 10Alytics Global Hackathon 2026 | Authors: {author} | Slide {slide_num}/12"
     )
     fp.font.size = Pt(10)
     fp.font.color.rgb = _rgb("ink_600")
@@ -148,7 +148,7 @@ def _build_slide_01_cover(prs: Presentation, ctx: ReportContext, brand_dir: Path
     fb = slide.shapes.add_textbox(Inches(0.9), Inches(6.85), Inches(11.4), Inches(0.45))
     fp = fb.text_frame.paragraphs[0]
     fp.text = (
-        f"10Alytics Global Hackathon 2026 | Track 2: Finance and UN SDG 12 | Author: {ctx.author}"
+        f"10Alytics Global Hackathon 2026 | Track 2: Finance and UN SDG 12 | Authors: {ctx.author}"
     )
     fp.font.size = Pt(14)
     fp.font.bold = True

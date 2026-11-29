@@ -49,7 +49,7 @@ def append_or_update_accuracy_report(summary: dict[str, Any]) -> None:
                 [
                     "# VeriGreen Accuracy, Calibration & Adversarial Evaluation Report",
                     "",
-                    "- **Author:** Gabriel Okundaye",
+                    "- **Authors:** Gabriel Okundaye, David Somenu, Nurudeen Akosile",
                     "",
                     *section_lines,
                 ]

@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
   title: "VeriGreen | Proof-Verified Green Working Capital",
   description:
-    "Verified Resource Efficiency. Unlocked Inclusive Capital. Built by Gabriel Okundaye for 10Alytics Global Hackathon 2026.",
+    "Verified Resource Efficiency. Unlocked Inclusive Capital. Built by Gabriel Okundaye, David Somenu, and Nurudeen Akosile for 10Alytics Global Hackathon 2026.",
   icons: {
     icon: "/brand/verigreen-mark-hex.jpg",
   },

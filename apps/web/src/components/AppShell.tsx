@@ -76,7 +76,9 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
 
       <footer className="mt-10 border-t border-vg-border-200 bg-white px-6 py-4 text-xs text-vg-ink-600">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
-          <span>VeriGreen Operating System | Author: Gabriel Okundaye</span>
+          <span>
+            VeriGreen Operating System | Authors: Gabriel Okundaye, David Somenu, Nurudeen Akosile
+          </span>
           <span>Formal Policy Gate: Z3 SMT | Ledger Integrity: Append-Only SHA-256 REA</span>
         </div>
       </footer>

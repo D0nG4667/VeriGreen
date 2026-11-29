@@ -95,7 +95,7 @@ def build_offline_simulator_html(ctx: ReportContext, out_path: Path) -> Path:
 <body>
   <header>
     <h1>VeriGreen Offline Green Capital Simulator</h1>
-    <p>Proof-Verified Climate Working Capital | 10Alytics Global Hackathon 2026 | Author: {safe_author}</p>
+    <p>Proof-Verified Climate Working Capital | 10Alytics Global Hackathon 2026 | Authors: {safe_author}</p>
   </header>
   <main>
     <section class="grid-kpi" id="kpi-grid"></section>

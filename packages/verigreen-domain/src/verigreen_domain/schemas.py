@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
+TEAM_AUTHORS = "Gabriel Okundaye, David Somenu, Nurudeen Akosile"
+
 
 @dataclass(frozen=True)
 class QuadrantSpec:

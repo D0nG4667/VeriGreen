@@ -42,7 +42,7 @@ export default function TracePage() {
   function downloadReceipt() {
     const receipt = {
       platform: "VeriGreen Cryptographic REA Audit Receipt",
-      author: "Gabriel Okundaye",
+      author: "Gabriel Okundaye, David Somenu, Nurudeen Akosile",
       offline_replay_mode: auditOffline,
       audit_status: audit,
       tamper_simulation: tamper,

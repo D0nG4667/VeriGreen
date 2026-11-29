@@ -1,6 +1,6 @@
 # VeriGreen Executive Project Proposal (10Alytics Global Hackathon 2026)
 
-- **Author:** Gabriel Okundaye
+- **Authors:** Gabriel Okundaye, David Somenu, Nurudeen Akosile
 - **Track:** Track 2: Finance and UN Sustainable Development Goal 12 (Responsible Consumption and Production)
 - **System Focus:** Proof-Verified Green Working Capital, Forensic Data Quarantine, and Formal Covenant Underwriting
 

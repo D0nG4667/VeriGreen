@@ -8,13 +8,14 @@ from pathlib import Path
 from openpyxl import load_workbook
 from pptx import Presentation
 
+from verigreen_domain import TEAM_AUTHORS
 from verigreen_pipeline.reporting import ReportContext, build_all_deliverables
 
 
 def test_report_context_handles_empty_metrics_dict() -> None:
     """Empty metrics dictionaries must hydrate without KeyError or ZeroDivisionError."""
     ctx = ReportContext.from_metrics({})
-    assert ctx.author == "Gabriel Okundaye"
+    assert ctx.author == TEAM_AUTHORS
     assert ctx.total_sovereigns == 0
     assert ctx.verified_share_pct == 0.0
     assert ctx.quarantined_share_pct == 0.0
@@ -50,7 +51,7 @@ def test_build_all_deliverables_hermetic_with_minimal_context(tmp_path: Path) ->
         "pitch_deck_pdf",
     ):
         pdf_bytes = artifacts[key].read_bytes()
-        assert b"/Author (Gabriel Okundaye)" in pdf_bytes
+        assert f"/Author ({TEAM_AUTHORS})".encode("ascii") in pdf_bytes
         assert "\u2014".encode() not in pdf_bytes
 
     pitch_pdf_bytes = artifacts["pitch_deck_pdf"].read_bytes()
@@ -63,15 +64,15 @@ def test_build_all_deliverables_hermetic_with_minimal_context(tmp_path: Path) ->
     pptx_path = artifacts["pitch_deck_pptx"]
     prs = Presentation(str(pptx_path))
     assert len(prs.slides) == 12
-    assert prs.core_properties.author == "Gabriel Okundaye"
+    assert prs.core_properties.author == TEAM_AUTHORS
     with zipfile.ZipFile(pptx_path, "r") as zf:
         core_xml = zf.read("docProps/core.xml").decode("utf-8")
-        assert "Gabriel Okundaye" in core_xml
+        assert TEAM_AUTHORS in core_xml
         assert "python-pptx" not in core_xml
 
     xlsx_path = artifacts["financial_workbook_xlsx"]
     wb = load_workbook(str(xlsx_path), data_only=False)
-    assert wb.properties.creator == "Gabriel Okundaye"
+    assert wb.properties.creator == TEAM_AUTHORS
     unit_sheet = wb["Unit_Economics"]
     formulas = [
         str(cell.value)
@@ -92,11 +93,11 @@ def test_build_all_deliverables_hermetic_with_minimal_context(tmp_path: Path) ->
                     )
     with zipfile.ZipFile(xlsx_path, "r") as zf:
         core_xml = zf.read("docProps/core.xml").decode("utf-8")
-        assert "Gabriel Okundaye" in core_xml
+        assert TEAM_AUTHORS in core_xml
         assert "openpyxl" not in core_xml
 
     html_text = artifacts["offline_simulator_html"].read_text(encoding="utf-8")
-    assert '<meta name="author" content="Gabriel Okundaye" />' in html_text
+    assert f'<meta name="author" content="{TEAM_AUTHORS}" />' in html_text
     assert 'id="ssot-data"' in html_text
     assert "floorBps = 1300" in html_text
     assert ".innerHTML" not in html_text
