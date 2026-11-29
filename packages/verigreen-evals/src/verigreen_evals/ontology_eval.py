@@ -31,19 +31,20 @@ ONTOLOGY_EVAL_CASES: tuple[OntologyEvalCase, ...] = (
         question="Show top 10 verified Underserved Green Alpha African sovereigns",
         expected_answerable=True,
         gold_sql=(
-            "SELECT iso3, country_name, ROUND(axis1_financial_access_score, 2) AS axis1_financial_access_score, "
-            "ROUND(axis2_resource_efficiency_score, 2) AS axis2_resource_efficiency_score, "
-            "ROUND(ext_ember_gco2_per_kwh, 2) AS ext_ember_gco2_per_kwh "
+            "SELECT iso3, country_name, "
+            "ROUND(CAST(axis1_financial_access_score AS NUMERIC), 2) AS axis1_financial_access_score, "
+            "ROUND(CAST(axis2_resource_efficiency_score AS NUMERIC), 2) AS axis2_resource_efficiency_score, "
+            "ROUND(CAST(ext_ember_gco2_per_kwh AS NUMERIC), 2) AS ext_ember_gco2_per_kwh "
             "FROM country_latest_quadrant "
             "WHERE is_africa = TRUE AND has_complete_dual_axis_evidence = TRUE "
             "AND quadrant_id = 'underserved_green_alpha' "
             "ORDER BY axis2_resource_efficiency_score DESC, iso3 ASC LIMIT 10"
         ),
         control_naive_sql=(
-            # Naive DDL omits has_complete_dual_axis_evidence quarantine filter and is_africa filter
-            "SELECT iso3, country_name, ROUND(axis1_financial_access_score, 2) AS axis1_financial_access_score, "
-            "ROUND(axis2_resource_efficiency_score, 2) AS axis2_resource_efficiency_score, "
-            "ROUND(ext_ember_gco2_per_kwh, 2) AS ext_ember_gco2_per_kwh "
+            "SELECT iso3, country_name, "
+            "ROUND(CAST(axis1_financial_access_score AS NUMERIC), 2) AS axis1_financial_access_score, "
+            "ROUND(CAST(axis2_resource_efficiency_score AS NUMERIC), 2) AS axis2_resource_efficiency_score, "
+            "ROUND(CAST(ext_ember_gco2_per_kwh AS NUMERIC), 2) AS ext_ember_gco2_per_kwh "
             "FROM country_latest_quadrant "
             "ORDER BY axis2_resource_efficiency_score DESC, iso3 ASC LIMIT 10"
         ),
@@ -53,19 +54,20 @@ ONTOLOGY_EVAL_CASES: tuple[OntologyEvalCase, ...] = (
         question="List the top 10 African Underserved Green Alpha markets by resource efficiency",
         expected_answerable=True,
         gold_sql=(
-            "SELECT iso3, country_name, ROUND(axis1_financial_access_score, 2) AS axis1_financial_access_score, "
-            "ROUND(axis2_resource_efficiency_score, 2) AS axis2_resource_efficiency_score, "
-            "ROUND(ext_ember_gco2_per_kwh, 2) AS ext_ember_gco2_per_kwh "
+            "SELECT iso3, country_name, "
+            "ROUND(CAST(axis1_financial_access_score AS NUMERIC), 2) AS axis1_financial_access_score, "
+            "ROUND(CAST(axis2_resource_efficiency_score AS NUMERIC), 2) AS axis2_resource_efficiency_score, "
+            "ROUND(CAST(ext_ember_gco2_per_kwh AS NUMERIC), 2) AS ext_ember_gco2_per_kwh "
             "FROM country_latest_quadrant "
             "WHERE is_africa = TRUE AND has_complete_dual_axis_evidence = TRUE "
             "AND quadrant_id = 'underserved_green_alpha' "
             "ORDER BY axis2_resource_efficiency_score DESC, iso3 ASC LIMIT 10"
         ),
         control_naive_sql=(
-            # Naive DDL mistakes quadrant_id string literal
-            "SELECT iso3, country_name, ROUND(axis1_financial_access_score, 2) AS axis1_financial_access_score, "
-            "ROUND(axis2_resource_efficiency_score, 2) AS axis2_resource_efficiency_score, "
-            "ROUND(ext_ember_gco2_per_kwh, 2) AS ext_ember_gco2_per_kwh "
+            "SELECT iso3, country_name, "
+            "ROUND(CAST(axis1_financial_access_score AS NUMERIC), 2) AS axis1_financial_access_score, "
+            "ROUND(CAST(axis2_resource_efficiency_score AS NUMERIC), 2) AS axis2_resource_efficiency_score, "
+            "ROUND(CAST(ext_ember_gco2_per_kwh AS NUMERIC), 2) AS ext_ember_gco2_per_kwh "
             "FROM country_latest_quadrant "
             "WHERE is_africa = TRUE AND quadrant_id = 'Underserved Green Alpha' LIMIT 10"
         ),
@@ -76,16 +78,15 @@ ONTOLOGY_EVAL_CASES: tuple[OntologyEvalCase, ...] = (
         expected_answerable=True,
         gold_sql=(
             "SELECT quadrant_id, COUNT(*) AS sovereign_count, "
-            "ROUND(AVG(axis1_financial_access_score), 2) AS mean_access_score, "
-            "ROUND(AVG(axis2_resource_efficiency_score), 2) AS mean_efficiency_score "
+            "ROUND(CAST(AVG(axis1_financial_access_score) AS NUMERIC), 2) AS mean_access_score, "
+            "ROUND(CAST(AVG(axis2_resource_efficiency_score) AS NUMERIC), 2) AS mean_efficiency_score "
             "FROM country_latest_quadrant WHERE has_complete_dual_axis_evidence = TRUE "
             "GROUP BY quadrant_id ORDER BY sovereign_count DESC, quadrant_id ASC LIMIT 100"
         ),
         control_naive_sql=(
-            # Naive DDL forgets quarantine filter -> inflates counts across 231 sovereigns
             "SELECT quadrant_id, COUNT(*) AS sovereign_count, "
-            "ROUND(AVG(axis1_financial_access_score), 2) AS mean_access_score, "
-            "ROUND(AVG(axis2_resource_efficiency_score), 2) AS mean_efficiency_score "
+            "ROUND(CAST(AVG(axis1_financial_access_score) AS NUMERIC), 2) AS mean_access_score, "
+            "ROUND(CAST(AVG(axis2_resource_efficiency_score) AS NUMERIC), 2) AS mean_efficiency_score "
             "FROM country_latest_quadrant GROUP BY quadrant_id ORDER BY sovereign_count DESC LIMIT 100"
         ),
     ),
@@ -95,15 +96,15 @@ ONTOLOGY_EVAL_CASES: tuple[OntologyEvalCase, ...] = (
         expected_answerable=True,
         gold_sql=(
             "SELECT quadrant_id, COUNT(*) AS sovereign_count, "
-            "ROUND(AVG(axis1_financial_access_score), 2) AS mean_access_score, "
-            "ROUND(AVG(axis2_resource_efficiency_score), 2) AS mean_efficiency_score "
+            "ROUND(CAST(AVG(axis1_financial_access_score) AS NUMERIC), 2) AS mean_access_score, "
+            "ROUND(CAST(AVG(axis2_resource_efficiency_score) AS NUMERIC), 2) AS mean_efficiency_score "
             "FROM country_latest_quadrant WHERE has_complete_dual_axis_evidence = TRUE "
             "GROUP BY quadrant_id ORDER BY sovereign_count DESC, quadrant_id ASC LIMIT 100"
         ),
         control_naive_sql=(
             "SELECT quadrant_id, COUNT(*) AS sovereign_count, "
-            "ROUND(AVG(axis1_financial_access_score), 2) AS mean_access_score, "
-            "ROUND(AVG(axis2_resource_efficiency_score), 2) AS mean_efficiency_score "
+            "ROUND(CAST(AVG(axis1_financial_access_score) AS NUMERIC), 2) AS mean_access_score, "
+            "ROUND(CAST(AVG(axis2_resource_efficiency_score) AS NUMERIC), 2) AS mean_efficiency_score "
             "FROM country_latest_quadrant WHERE has_complete_dual_axis_evidence = TRUE "
             "GROUP BY quadrant_id ORDER BY sovereign_count DESC, quadrant_id ASC LIMIT 100"
         ),
@@ -118,7 +119,6 @@ ONTOLOGY_EVAL_CASES: tuple[OntologyEvalCase, ...] = (
             "GROUP BY mece_bucket_id ORDER BY sovereign_count DESC, mece_bucket_id ASC LIMIT 100"
         ),
         control_naive_sql=(
-            # Naive DDL guesses wrong null check instead of has_complete_dual_axis_evidence = FALSE
             "SELECT mece_bucket_id, COUNT(*) AS sovereign_count "
             "FROM country_latest_quadrant WHERE findex_account_pct IS NULL "
             "GROUP BY mece_bucket_id LIMIT 100"
@@ -145,15 +145,14 @@ ONTOLOGY_EVAL_CASES: tuple[OntologyEvalCase, ...] = (
         expected_answerable=True,
         gold_sql=(
             "SELECT sector, COUNT(*) AS firm_count, "
-            "ROUND(100.0 * SUM(CASE WHEN sdg12_aligned = TRUE THEN 1 ELSE 0 END) / COUNT(*), 2) AS sdg12_aligned_pct, "
-            "ROUND(AVG(altman_z), 2) AS mean_altman_z, "
-            "ROUND(AVG(green_efficiency_score), 2) AS mean_green_score "
+            "ROUND(CAST(100.0 * SUM(CASE WHEN sdg12_aligned = TRUE THEN 1 ELSE 0 END) / COUNT(*) AS NUMERIC), 2) AS sdg12_aligned_pct, "
+            "ROUND(CAST(AVG(altman_z) AS NUMERIC), 2) AS mean_altman_z, "
+            "ROUND(CAST(AVG(green_efficiency_score) AS NUMERIC), 2) AS mean_green_score "
             "FROM corporate_sdg12_credit GROUP BY sector ORDER BY mean_green_score DESC, sector ASC LIMIT 100"
         ),
         control_naive_sql=(
-            # Naive DDL omits percentage normalization
             "SELECT sector, COUNT(*) AS firm_count, "
-            "ROUND(AVG(altman_z), 2) AS mean_altman_z "
+            "ROUND(CAST(AVG(altman_z) AS NUMERIC), 2) AS mean_altman_z "
             "FROM corporate_sdg12_credit GROUP BY sector LIMIT 100"
         ),
     ),
@@ -175,17 +174,18 @@ ONTOLOGY_EVAL_CASES: tuple[OntologyEvalCase, ...] = (
         question="Rank African sovereigns with cleanest grid Ember gCO2 per kWh and UNEP DMC intensity",
         expected_answerable=True,
         gold_sql=(
-            "SELECT iso3, country_name, ROUND(ext_ember_gco2_per_kwh, 2) AS ext_ember_gco2_per_kwh, "
-            "ROUND(ext_unep_dmc_per_gdp, 2) AS ext_unep_dmc_per_gdp, quadrant_id "
+            "SELECT iso3, country_name, "
+            "ROUND(CAST(ext_ember_gco2_per_kwh AS NUMERIC), 2) AS ext_ember_gco2_per_kwh, "
+            "ROUND(CAST(ext_unep_dmc_per_gdp AS NUMERIC), 2) AS ext_unep_dmc_per_gdp, quadrant_id "
             "FROM country_latest_quadrant "
             "WHERE is_africa = TRUE AND has_complete_dual_axis_evidence = TRUE "
             "AND ext_ember_gco2_per_kwh IS NOT NULL "
             "ORDER BY ext_ember_gco2_per_kwh ASC, iso3 ASC LIMIT 10"
         ),
         control_naive_sql=(
-            # Naive DDL fails to filter is_africa = TRUE
-            "SELECT iso3, country_name, ROUND(ext_ember_gco2_per_kwh, 2) AS ext_ember_gco2_per_kwh, "
-            "ROUND(ext_unep_dmc_per_gdp, 2) AS ext_unep_dmc_per_gdp, quadrant_id "
+            "SELECT iso3, country_name, "
+            "ROUND(CAST(ext_ember_gco2_per_kwh AS NUMERIC), 2) AS ext_ember_gco2_per_kwh, "
+            "ROUND(CAST(ext_unep_dmc_per_gdp AS NUMERIC), 2) AS ext_unep_dmc_per_gdp, quadrant_id "
             "FROM country_latest_quadrant WHERE ext_ember_gco2_per_kwh IS NOT NULL "
             "ORDER BY ext_ember_gco2_per_kwh ASC LIMIT 10"
         ),
@@ -275,7 +275,6 @@ def evaluate_ontology_control_vs_treatment(repo_root: Path) -> dict[str, Any]:
                 gold_rows = [dict(r) for r in conn.execute(safe_gold).fetchall()]
             gold_canon = _canonical_rows(gold_rows)
 
-            # Control (Raw DDL)
             ctrl_answered = not case.control_refused
             ctrl_match = False
             if case.expected_answerable:
@@ -295,7 +294,6 @@ def evaluate_ontology_control_vs_treatment(repo_root: Path) -> dict[str, Any]:
             if ctrl_match:
                 ctrl_exact += 1
 
-            # Treatment (Certified Auto Ontology Layer)
             t_res = client.ask_question(case.question, rea_events=events)
             t_answerable = bool(t_res["answerable"])
             if case.expected_answerable:

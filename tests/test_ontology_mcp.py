@@ -32,6 +32,9 @@ def test_ossie_yaml_and_6_table_seeder_contract() -> None:
         "kpi_rea_ledger_disbursement_integrity",
         "kpi_ember_unep_carbon_intensity_leaders",
     }
+    for kpi in kpis:
+        if "ROUND(" in kpi.sql:
+            assert "CAST(" in kpi.sql and "AS NUMERIC)" in kpi.sql
 
     datasets = load_ontology_datasets(ROOT)
     assert len(datasets["country_latest_quadrant"]) >= 200
@@ -57,12 +60,19 @@ def test_read_only_sql_guard_and_unanswerable_refusals() -> None:
         "DROP TABLE agents",
         "SELECT 1; SELECT 2",
         "PRAGMA table_info(agents)",
+        "SELECT iso3 FROM country_latest_quadrant -- trailing comment",
+        "SELECT /* comment */ iso3 FROM country_latest_quadrant",
+        "SELECT * FROM (SELECT iso3 FROM country_latest_quadrant LIMIT 5) t LIMIT 500",
+        "SELECT iso3 FROM country_latest_quadrant LIMIT 101",
     ):
         with pytest.raises(ValueError):
             assert_read_only_sql(bad_sql)
 
     client = AutoOntologyMCPClient(repo_root=ROOT)
     assert client.check_readiness()["ready"] is True
+    unmapped = client.ask_country_baseline("XYZ", "A01")
+    assert unmapped["quadrant_id"] == "unmapped"
+    assert unmapped["verigreen_quadrant"] == "Unmapped"
 
     for q in (
         "DELETE FROM rea_events",
@@ -73,13 +83,16 @@ def test_read_only_sql_guard_and_unanswerable_refusals() -> None:
         res = client.ask_question(q)
         assert res["answerable"] is False
         assert res["status"] == "UNANSWERABLE"
+        assert res["certified_kpi_id"] == "unanswerable"
+        assert res["evidence_call_id"].startswith("ontology:unanswerable:")
         assert res["rows"] == []
 
 
-def test_mcp_streamable_http_sequence_and_offline_fallback(
+def test_mcp_streamable_http_sequence_refusal_unsafe_sql_and_pg_ro(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls: list[str] = []
+    mode = "ok"
 
     class _FakeTool:
         def __init__(self, name: str) -> None:
@@ -90,7 +103,11 @@ def test_mcp_streamable_http_sequence_and_offline_fallback(
             if self.name == "check_readiness":
                 return {"ready": True}
             if self.name == "check_answerable":
+                if mode == "refuse":
+                    return {"answerable": False, "reason": "Outside semantic coverage."}
                 return {"answerable": True}
+            if mode == "unsafe_sql":
+                return {"answer": "bad", "sql": "DELETE FROM rea_events", "rows": []}
             return json.dumps(
                 {
                     "answer": "Certified MCP Africa Green Alpha count verified.",
@@ -119,16 +136,47 @@ def test_mcp_streamable_http_sequence_and_offline_fallback(
         mcp_url="http://localhost:3003/mcp",
         enable_mcp=True,
     )
-    res = client.ask_question("Show top Africa Underserved Green Alpha")
+    # Novel phrasing not matching local keyword rules still succeeds via live MCP
+    res = client.ask_question("Which regional utilities demonstrate strong clean power adoption?")
     assert res["source_mode"] == "auto_ontology_mcp"
     assert calls == ["check_readiness", "check_answerable", "ask_question"]
     assert res["rows"] == [{"iso3": "KEN", "country_name": "Kenya"}]
+
+    # MCP check_answerable refusal must emit unanswerable evidence_call_id
+    mode = "refuse"
+    refused = client.ask_question("Explain unlisted metric coverage")
+    assert refused["answerable"] is False
+    assert refused["certified_kpi_id"] == "unanswerable"
+    assert refused["evidence_call_id"].startswith("ontology:unanswerable:")
+
+    # Unsafe SQL emitted by MCP is blocked explicitly (never executed or silently passed)
+    mode = "unsafe_sql"
+    blocked = client.ask_question("Show top Africa Green Alpha")
+    assert blocked["answerable"] is False
+    assert blocked["status"] == "UNANSWERABLE"
+    assert "Blocked unsafe MCP SQL" in blocked["answer_summary"]
+
+    # PostgreSQL RO engine path when ontology_database_url is configured
+    mode = "ok"
+    executed_pg: list[str] = []
+    monkeypatch.setattr(
+        client,
+        "_execute_postgres_ro_sql",
+        lambda sql, params=None: (
+            executed_pg.append(sql) or [{"iso3": "KEN", "country_name": "Kenya"}]
+        ),
+    )
+    client._ontology_db_url = "postgresql+psycopg://verigreen_ontology_ro@localhost:5432/vg"
+    rows = client._execute_local_sql("SELECT iso3, country_name FROM country_latest_quadrant")
+    assert len(executed_pg) == 1
+    assert rows == [{"iso3": "KEN", "country_name": "Kenya"}]
 
     # Graceful offline fallback if MCP transport raises ConnectionError
     class _BrokenMultiClient(_FakeMultiClient):
         async def get_tools(self, *, server_name: str | None = None) -> list[Any]:
             raise ConnectionError("MCP offline")
 
+    client._ontology_db_url = None
     monkeypatch.setattr(mcp_mod, "MultiServerMCPClient", _BrokenMultiClient)
     fallback = client.ask_question("Show top Africa Underserved Green Alpha")
     assert fallback["source_mode"] == "certified_sql_fallback"

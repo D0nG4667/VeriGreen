@@ -98,3 +98,19 @@ def test_replay_quadrants_simulate_and_ontology_contracts() -> None:
     assert "event: readiness" in ont_sse.text
     assert "event: sql_executed" in ont_sse.text
     assert "event: result" in ont_sse.text
+
+    unans = client.post(
+        "/api/v1/ontology/ask",
+        json={"question": "Show live hourly factory smart-meter kWh readings"},
+    )
+    assert unans.status_code == 200
+    assert unans.json()["answerable"] is False
+    assert unans.json()["status"] == "UNANSWERABLE"
+    assert unans.json()["rows"] == []
+
+    unans_sse = client.post(
+        "/api/v1/ontology/ask/stream",
+        json={"question": "Show live hourly factory smart-meter kWh readings"},
+    )
+    assert unans_sse.status_code == 200
+    assert "UNANSWERABLE" in unans_sse.text

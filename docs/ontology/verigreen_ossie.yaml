@@ -49,9 +49,9 @@ semantic_layer:
         max_rows: 10
         sql: >
           SELECT iso3, country_name,
-          ROUND(axis1_financial_access_score, 2) AS axis1_financial_access_score,
-          ROUND(axis2_resource_efficiency_score, 2) AS axis2_resource_efficiency_score,
-          ROUND(ext_ember_gco2_per_kwh, 2) AS ext_ember_gco2_per_kwh
+          ROUND(CAST(axis1_financial_access_score AS NUMERIC), 2) AS axis1_financial_access_score,
+          ROUND(CAST(axis2_resource_efficiency_score AS NUMERIC), 2) AS axis2_resource_efficiency_score,
+          ROUND(CAST(ext_ember_gco2_per_kwh AS NUMERIC), 2) AS ext_ember_gco2_per_kwh
           FROM country_latest_quadrant
           WHERE is_africa = TRUE
             AND has_complete_dual_axis_evidence = TRUE
@@ -71,8 +71,8 @@ semantic_layer:
         max_rows: 100
         sql: >
           SELECT quadrant_id, COUNT(*) AS sovereign_count,
-          ROUND(AVG(axis1_financial_access_score), 2) AS mean_access_score,
-          ROUND(AVG(axis2_resource_efficiency_score), 2) AS mean_efficiency_score
+          ROUND(CAST(AVG(axis1_financial_access_score) AS NUMERIC), 2) AS mean_access_score,
+          ROUND(CAST(AVG(axis2_resource_efficiency_score) AS NUMERIC), 2) AS mean_efficiency_score
           FROM country_latest_quadrant
           WHERE has_complete_dual_axis_evidence = TRUE
           GROUP BY quadrant_id
@@ -109,9 +109,9 @@ semantic_layer:
         max_rows: 100
         sql: >
           SELECT sector, COUNT(*) AS firm_count,
-          ROUND(100.0 * SUM(CASE WHEN sdg12_aligned = TRUE THEN 1 ELSE 0 END) / COUNT(*), 2) AS sdg12_aligned_pct,
-          ROUND(AVG(altman_z), 2) AS mean_altman_z,
-          ROUND(AVG(green_efficiency_score), 2) AS mean_green_score
+          ROUND(CAST(100.0 * SUM(CASE WHEN sdg12_aligned = TRUE THEN 1 ELSE 0 END) / COUNT(*) AS NUMERIC), 2) AS sdg12_aligned_pct,
+          ROUND(CAST(AVG(altman_z) AS NUMERIC), 2) AS mean_altman_z,
+          ROUND(CAST(AVG(green_efficiency_score) AS NUMERIC), 2) AS mean_green_score
           FROM corporate_sdg12_credit
           GROUP BY sector
           ORDER BY mean_green_score DESC, sector ASC
@@ -123,7 +123,7 @@ semantic_layer:
         description: >
           Aggregates immutable underwriting and disbursement transitions stored in the
           append-only SHA-256 REA event ledger.
-        tables: [rea_events, agents, resources]
+        tables: [rea_events]
         grain_note: Event-level cryptographic audit grain across all underwriting runs.
         keywords: [rea, ledger, tamper, event, disburse, disbursement, hash, chain, audit]
         max_rows: 100
@@ -140,14 +140,14 @@ semantic_layer:
         description: >
           Lists verified African sovereigns with the cleanest electricity grids by Ember
           gCO2 per kWh alongside UNEP SDG 12.2.2 material intensity per GDP.
-        tables: [country_latest_quadrant, macro_green_finance_panel]
+        tables: [country_latest_quadrant]
         grain_note: National Ember grid factor and UNEP DMC intensity averages (macro grain).
         keywords: [ember, unep, carbon, intensity, gco2, kwh, dmc, cleanest, grid, renewable]
         max_rows: 10
         sql: >
           SELECT iso3, country_name,
-          ROUND(ext_ember_gco2_per_kwh, 2) AS ext_ember_gco2_per_kwh,
-          ROUND(ext_unep_dmc_per_gdp, 2) AS ext_unep_dmc_per_gdp,
+          ROUND(CAST(ext_ember_gco2_per_kwh AS NUMERIC), 2) AS ext_ember_gco2_per_kwh,
+          ROUND(CAST(ext_unep_dmc_per_gdp AS NUMERIC), 2) AS ext_unep_dmc_per_gdp,
           quadrant_id
           FROM country_latest_quadrant
           WHERE is_africa = TRUE

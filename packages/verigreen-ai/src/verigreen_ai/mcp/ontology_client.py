@@ -1,4 +1,4 @@
-"""NVIDIA Auto Ontology MCP client (`langchain-mcp-adapters`) + read-only SQL fallback."""
+"""NVIDIA Auto Ontology MCP client (`langchain-mcp-adapters`) + verigreen_ontology_ro SQL fallback."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import Sequence
+from collections.abc import Coroutine, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import lru_cache
@@ -15,9 +15,13 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from sqlalchemy import create_engine, text
 
 from verigreen_db.repositories import StoredREAEvent
 from verigreen_db.seed_ontology import build_inmemory_sqlite_mirror
+from verigreen_observability.logger import get_logger
+
+_LOG = get_logger("verigreen.ontology")
 
 DEFAULT_ONTOLOGY_YAML_REL = Path("docs/ontology/verigreen_ossie.yaml")
 DEFAULT_MCP_URL = "http://auto-ontology-mcp:3003/mcp"
@@ -77,7 +81,10 @@ class CertifiedKPI:
 
 
 def assert_read_only_sql(sql: str, *, max_rows: int = MAX_CERTIFIED_ROWS) -> str:
-    """Reject non-SELECT/multi-statement/DDL SQL and enforce bounded row limits."""
+    """Reject comments, non-SELECT, multi-statement, DDL SQL, or unbounded LIMITs."""
+    capped_rows = min(max(1, int(max_rows)), MAX_CERTIFIED_ROWS)
+    if "--" in sql or "/*" in sql or "*/" in sql:
+        raise ValueError("SQL comments are prohibited in certified read-only queries.")
     cleaned = " ".join(sql.strip().split())
     if cleaned.endswith(";"):
         cleaned = cleaned[:-1].strip()
@@ -90,11 +97,11 @@ def assert_read_only_sql(sql: str, *, max_rows: int = MAX_CERTIFIED_ROWS) -> str
         raise ValueError("Only SELECT/WITH read-only queries are permitted.")
     if _FORBIDDEN_SQL_RE.search(cleaned):
         raise ValueError("SQL contains prohibited write or DDL keywords.")
-    limit_match = _LIMIT_RE.search(cleaned)
-    if limit_match is None:
-        cleaned = f"{cleaned} LIMIT {max_rows}"
-    elif int(limit_match.group(1)) > max_rows:
-        cleaned = _LIMIT_RE.sub(f"LIMIT {max_rows}", cleaned, count=1)
+    limits = [int(m.group(1)) for m in _LIMIT_RE.finditer(cleaned)]
+    if any(val > capped_rows or val <= 0 for val in limits):
+        raise ValueError(f"Query LIMIT must be within 1..{capped_rows}.")
+    if not re.search(r"\bLIMIT\s+\d+\s*$", cleaned, re.IGNORECASE):
+        cleaned = f"{cleaned} LIMIT {capped_rows}"
     return cleaned
 
 
@@ -116,9 +123,8 @@ def load_ossie_ontology(yaml_path: str) -> tuple[CertifiedKPI, ...]:
     for item in attrs:
         if not isinstance(item, dict):
             continue
-        sql_clean = assert_read_only_sql(
-            str(item.get("sql", "")), max_rows=int(item.get("max_rows", MAX_CERTIFIED_ROWS))
-        )
+        item_cap = min(max(1, int(item.get("max_rows", MAX_CERTIFIED_ROWS))), MAX_CERTIFIED_ROWS)
+        sql_clean = assert_read_only_sql(str(item.get("sql", "")), max_rows=item_cap)
         kpis.append(
             CertifiedKPI(
                 kpi_id=str(item["id"]),
@@ -129,7 +135,7 @@ def load_ossie_ontology(yaml_path: str) -> tuple[CertifiedKPI, ...]:
                 sql=sql_clean,
                 grain_note=str(item.get("grain_note", "")).strip(),
                 keywords=tuple(str(k).lower() for k in (item.get("keywords") or ())),
-                max_rows=int(item.get("max_rows", MAX_CERTIFIED_ROWS)),
+                max_rows=item_cap,
             )
         )
     if len(kpis) < 6:
@@ -180,7 +186,7 @@ def _route_question_to_kpi(question: str, kpis: Sequence[CertifiedKPI]) -> Certi
     return None
 
 
-def _run_coro_sync[T](coro: Any) -> T:
+def _run_coro_sync[T](coro: Coroutine[Any, Any, T]) -> T:
     try:
         asyncio.get_running_loop()
     except RuntimeError:
@@ -190,7 +196,7 @@ def _run_coro_sync[T](coro: Any) -> T:
 
 
 class AutoOntologyMCPClient:
-    """Executes read-only certified ontology queries via MCP with local SQL fallback."""
+    """Executes read-only certified ontology queries via MCP or PostgreSQL verigreen_ontology_ro."""
 
     def __init__(
         self,
@@ -198,6 +204,7 @@ class AutoOntologyMCPClient:
         repo_root: Path,
         mcp_url: str | None = None,
         enable_mcp: bool | None = None,
+        ontology_database_url: str | None = None,
         ontology_yaml: Path | None = None,
     ) -> None:
         self._root = repo_root.resolve()
@@ -207,6 +214,8 @@ class AutoOntologyMCPClient:
             self._enable_mcp = env_flag in {"1", "true", "yes"}
         else:
             self._enable_mcp = enable_mcp
+        raw_pg_url = ontology_database_url or os.getenv("ONTOLOGY_DATABASE_URL", "")
+        self._ontology_db_url: str | None = raw_pg_url.strip() or None
         self._yaml_path = (ontology_yaml or (self._root / DEFAULT_ONTOLOGY_YAML_REL)).resolve()
         self._kpis = load_ossie_ontology(str(self._yaml_path))
 
@@ -226,17 +235,18 @@ class AutoOntologyMCPClient:
         ]
 
     def check_readiness(self) -> dict[str, Any]:
-        """Report readiness of compiled Ossie YAML and local/MCP SQL execution."""
+        """Report readiness of compiled Ossie YAML and local/Postgres/MCP execution."""
         return {
             "ready": len(self._kpis) >= 6,
             "compiled_kpis": len(self._kpis),
             "database_role": "verigreen_ontology_ro",
+            "postgres_ro_configured": self._ontology_db_url is not None,
             "mcp_enabled": self._enable_mcp,
             "mcp_url": self._mcp_url,
         }
 
     def check_answerable(self, question: str) -> dict[str, Any]:
-        """Cheap pre-flight coverage check matching question to certified KPIs."""
+        """Pre-flight safety, PII, grain, and KPI coverage check."""
         unanswerable, reason = _detect_unanswerable(question)
         if unanswerable:
             return {"answerable": False, "kpi_id": "", "reason": reason}
@@ -266,6 +276,7 @@ class AutoOntologyMCPClient:
         if "check_readiness" in by_name:
             readiness = await by_name["check_readiness"].ainvoke({})
             if isinstance(readiness, dict) and not readiness.get("ready", True):
+                _LOG.warning("Auto Ontology MCP readiness reported False; falling back.")
                 return None
         if "check_answerable" in by_name:
             cov = await by_name["check_answerable"].ainvoke({"question": question})
@@ -295,6 +306,21 @@ class AutoOntologyMCPClient:
             "truncated": bool(raw.get("truncated", False)),
         }
 
+    def _execute_postgres_ro_sql(
+        self,
+        safe_sql: str,
+        params: dict[str, Any] | None = None,
+    ) -> list[dict[str, Any]]:
+        assert self._ontology_db_url is not None
+        engine = create_engine(self._ontology_db_url, pool_pre_ping=True)
+        try:
+            with engine.connect() as conn:
+                conn.execution_options(isolation_level="AUTOCOMMIT")
+                res = conn.execute(text(safe_sql), params or {})
+                return [dict(row) for row in res.mappings().fetchmany(MAX_CERTIFIED_ROWS)]
+        finally:
+            engine.dispose()
+
     def _execute_local_sql(
         self,
         sql: str,
@@ -302,6 +328,11 @@ class AutoOntologyMCPClient:
         params: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
         safe_sql = assert_read_only_sql(sql)
+        if self._ontology_db_url is not None:
+            try:
+                return self._execute_postgres_ro_sql(safe_sql, params=params)
+            except Exception as exc:
+                _LOG.warning(f"PostgreSQL RO ontology query failed ({exc!r}); using SQLite mirror.")
         conn = build_inmemory_sqlite_mirror(self._root, rea_events=rea_events)
         try:
             cursor = conn.execute(safe_sql, params or {})
@@ -309,57 +340,33 @@ class AutoOntologyMCPClient:
         finally:
             conn.close()
 
-    def ask_question(
+    def _unanswerable_response(self, question: str, reason: str) -> dict[str, Any]:
+        empty_hash = _hash_rows([])
+        return {
+            "question": question,
+            "answerable": False,
+            "status": "UNANSWERABLE",
+            "answer_summary": reason,
+            "certified_kpi_id": "unanswerable",
+            "sql_query": "",
+            "result_sha256": empty_hash,
+            "evidence_call_id": f"ontology:unanswerable:{empty_hash[:12]}",
+            "row_count": 0,
+            "truncated": False,
+            "rows": [],
+            "source_mode": "certified_sql_fallback",
+        }
+
+    def _run_local_certified_fallback(
         self,
         question: str,
-        *,
         rea_events: Sequence[StoredREAEvent] | None = None,
     ) -> dict[str, Any]:
-        """Execute check_readiness -> check_answerable -> ask_question over MCP or certified SQL."""
         pre = self.check_answerable(question)
         if not pre["answerable"]:
-            empty_hash = _hash_rows([])
-            return {
-                "question": question,
-                "answerable": False,
-                "status": "UNANSWERABLE",
-                "answer_summary": str(pre["reason"]),
-                "certified_kpi_id": "unanswerable",
-                "sql_query": "",
-                "result_sha256": empty_hash,
-                "evidence_call_id": f"ontology:unanswerable:{empty_hash[:12]}",
-                "row_count": 0,
-                "truncated": False,
-                "rows": [],
-                "source_mode": "certified_sql_fallback",
-            }
-
+            return self._unanswerable_response(question, str(pre["reason"]))
         kpi_id = str(pre["kpi_id"])
         kpi = next(item for item in self._kpis if item.kpi_id == kpi_id)
-
-        if self._enable_mcp:
-            try:
-                mcp_res = _run_coro_sync(self._query_via_mcp_async(question))
-                if mcp_res is not None:
-                    rows = list(mcp_res.get("rows") or [])
-                    rhash = _hash_rows(rows)
-                    return {
-                        "question": question,
-                        "answerable": bool(mcp_res.get("answerable", True)),
-                        "status": str(mcp_res.get("status", "ANSWERED")),
-                        "answer_summary": str(mcp_res["answer_summary"]),
-                        "certified_kpi_id": kpi.kpi_id,
-                        "sql_query": str(mcp_res["sql_query"]),
-                        "result_sha256": rhash,
-                        "evidence_call_id": f"ontology:{kpi.kpi_id}:{rhash[:12]}",
-                        "row_count": len(rows),
-                        "truncated": bool(mcp_res.get("truncated", False)),
-                        "rows": rows,
-                        "source_mode": "auto_ontology_mcp",
-                    }
-            except Exception:
-                pass
-
         rows = self._execute_local_sql(kpi.sql, rea_events=rea_events)
         rhash = _hash_rows(rows)
         summary = self._summarize_kpi_rows(kpi.kpi_id, rows)
@@ -377,6 +384,80 @@ class AutoOntologyMCPClient:
             "rows": rows,
             "source_mode": "certified_sql_fallback",
         }
+
+    def _format_mcp_response(self, question: str, mcp_res: dict[str, Any]) -> dict[str, Any]:
+        if not bool(mcp_res.get("answerable", True)):
+            return self._unanswerable_response(
+                question, str(mcp_res.get("answer_summary") or "Question outside semantic layer.")
+            )
+        rows = list(mcp_res.get("rows") or [])
+        rhash = _hash_rows(rows)
+        matched = _route_question_to_kpi(question, self._kpis)
+        kpi_id = matched.kpi_id if matched is not None else "mcp_certified_dynamic"
+        return {
+            "question": question,
+            "answerable": True,
+            "status": "ANSWERED",
+            "answer_summary": str(mcp_res["answer_summary"]),
+            "certified_kpi_id": kpi_id,
+            "sql_query": str(mcp_res["sql_query"]),
+            "result_sha256": rhash,
+            "evidence_call_id": f"ontology:{kpi_id}:{rhash[:12]}",
+            "row_count": len(rows),
+            "truncated": bool(mcp_res.get("truncated", False)),
+            "rows": rows,
+            "source_mode": "auto_ontology_mcp",
+        }
+
+    def ask_question(
+        self,
+        question: str,
+        *,
+        rea_events: Sequence[StoredREAEvent] | None = None,
+    ) -> dict[str, Any]:
+        """Run safety/grain check, try MCP first if enabled, else fall back to certified SQL."""
+        blocked, reason = _detect_unanswerable(question)
+        if blocked:
+            return self._unanswerable_response(question, reason)
+
+        if self._enable_mcp:
+            try:
+                mcp_res: dict[str, Any] | None = _run_coro_sync(self._query_via_mcp_async(question))
+                if mcp_res is not None:
+                    return self._format_mcp_response(question, mcp_res)
+            except ValueError as exc:
+                _LOG.warning(f"Blocked unsafe SQL emitted by MCP server: {exc}")
+                return self._unanswerable_response(question, f"Blocked unsafe MCP SQL: {exc}")
+            except Exception as exc:
+                _LOG.warning(f"Auto Ontology MCP transport failed ({exc!r}); using fallback.")
+
+        return self._run_local_certified_fallback(question, rea_events=rea_events)
+
+    async def ask_question_async(
+        self,
+        question: str,
+        *,
+        rea_events: Sequence[StoredREAEvent] | None = None,
+    ) -> dict[str, Any]:
+        """Non-blocking async ontology execution for FastAPI SSE endpoints."""
+        blocked, reason = _detect_unanswerable(question)
+        if blocked:
+            return self._unanswerable_response(question, reason)
+
+        if self._enable_mcp:
+            try:
+                mcp_res = await self._query_via_mcp_async(question)
+                if mcp_res is not None:
+                    return self._format_mcp_response(question, mcp_res)
+            except ValueError as exc:
+                _LOG.warning(f"Blocked unsafe SQL emitted by MCP server: {exc}")
+                return self._unanswerable_response(question, f"Blocked unsafe MCP SQL: {exc}")
+            except Exception as exc:
+                _LOG.warning(f"Auto Ontology MCP transport failed ({exc!r}); using fallback.")
+
+        return await asyncio.to_thread(
+            self._run_local_certified_fallback, question, rea_events=rea_events
+        )
 
     def ask_country_baseline(
         self,
@@ -404,8 +485,8 @@ class AutoOntologyMCPClient:
         return {
             "country_iso3": target,
             "industry_isic": industry_isic,
-            "verigreen_quadrant": row.get("verigreen_quadrant", "Underserved Green Alpha"),
-            "quadrant_id": row.get("quadrant_id", "underserved_green_alpha"),
+            "verigreen_quadrant": row.get("verigreen_quadrant", "Unmapped"),
+            "quadrant_id": row.get("quadrant_id", "unmapped"),
             "findex_account_pct": row.get("findex_account_pct"),
             "ext_ember_gco2_per_kwh": row.get("ext_ember_gco2_per_kwh"),
             "ext_unep_dmc_per_gdp": row.get("ext_unep_dmc_per_gdp"),

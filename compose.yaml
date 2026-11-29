@@ -26,6 +26,8 @@ services:
         required: false
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-verigreen_app}:${POSTGRES_PASSWORD:-verigreen_dev_pw}@postgres:5432/${POSTGRES_DB:-verigreen}
+      ONTOLOGY_DATABASE_URL: postgresql+psycopg://verigreen_ontology_ro:${ONTOLOGY_RO_PASSWORD:-change-me-in-env}@postgres:5432/${POSTGRES_DB:-verigreen}
+      AUTO_ONTOLOGY_ENABLED: ${AUTO_ONTOLOGY_ENABLED:-false}
       AUTO_ONTOLOGY_MCP_URL: ${AUTO_ONTOLOGY_MCP_URL:-http://auto-ontology-mcp:3003/mcp}
       INVESTIGATOR_MODEL: ${INVESTIGATOR_MODEL:-google_genai:gemini-2.5-flash}
       SKEPTIC_MODEL: ${SKEPTIC_MODEL:-anthropic:claude-sonnet-4-5}

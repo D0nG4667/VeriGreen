@@ -32,6 +32,51 @@ def _read_quadrant_rows(repo_root: Path) -> list[dict[str, Any]]:
     return list(raw) if isinstance(raw, list) else []
 
 
+def _read_macro_panel_rows(
+    repo_root: Path,
+    fallback_rows: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Read historical (iso3, year) rows from data/gold/macro_green_finance_panel.parquet when available."""
+    parquet_path = repo_root / "data" / "gold" / "macro_green_finance_panel.parquet"
+    if parquet_path.is_file():
+        try:
+            import pyarrow.parquet as pq  # type: ignore[import-untyped]
+
+            table = pq.read_table(parquet_path)
+            raw_rows = table.to_pylist()
+            panel_rows: list[dict[str, Any]] = []
+            for r in raw_rows:
+                iso3 = str(r.get("iso3") or "")[:3].upper()
+                year_val = r.get("year")
+                if not iso3 or year_val is None:
+                    continue
+                panel_rows.append(
+                    {
+                        "iso3": iso3,
+                        "year": int(year_val),
+                        "country_name": str(r.get("country_name") or iso3),
+                        "region": str(
+                            r.get("region") or ("Africa" if r.get("is_africa") else "Global")
+                        ),
+                        "is_africa": bool(r.get("is_africa")),
+                        "findex_account_pct": r.get("findex_account_pct"),
+                        "ext_ember_gco2_per_kwh": r.get("ext_ember_gco2_per_kwh"),
+                        "ext_unep_dmc_per_gdp": r.get("ext_unep_dmc_per_gdp"),
+                        "ext_unep_dmc_per_capita": r.get("ext_unep_dmc_per_capita"),
+                        "axis1_financial_access_score": r.get("axis1_financial_access_score"),
+                        "axis2_resource_efficiency_score": r.get("axis2_resource_efficiency_score"),
+                        "verigreen_quadrant": str(
+                            r.get("verigreen_quadrant") or "Structural Priority"
+                        ),
+                    }
+                )
+            if panel_rows:
+                return panel_rows
+        except Exception:
+            pass
+    return fallback_rows
+
+
 def load_ontology_datasets(
     repo_root: Path,
     rea_events: Sequence[StoredREAEvent] | None = None,
@@ -39,7 +84,7 @@ def load_ontology_datasets(
     """Load relational rows for all 6 VeriGreen tables declared in schema.sql."""
     quad_rows = _read_quadrant_rows(repo_root)
     latest_rows: list[dict[str, Any]] = []
-    macro_rows: list[dict[str, Any]] = []
+    fallback_macro_rows: list[dict[str, Any]] = []
     for row in quad_rows:
         iso3 = str(row.get("iso3") or "")[:3].upper()
         if not iso3:
@@ -65,7 +110,7 @@ def load_ontology_datasets(
             "mece_bucket_id": str(row.get("mece_bucket_id") or "quarantined_incomplete_or_outlier"),
         }
         latest_rows.append(clean_row)
-        macro_rows.append(
+        fallback_macro_rows.append(
             {
                 "iso3": iso3,
                 "year": latest_year,
@@ -82,6 +127,7 @@ def load_ontology_datasets(
             }
         )
 
+    macro_rows = _read_macro_panel_rows(repo_root, fallback_macro_rows)
     corp_rows = [
         {
             "company_id": cid,
@@ -309,7 +355,7 @@ def build_inmemory_sqlite_mirror(
 
 
 def seed_postgres_ontology_tables(database_url: str, repo_root: Path) -> dict[str, int]:
-    """Upsert analytical ontology tables into PostgreSQL 16 for Auto Ontology MCP queries."""
+    """Upsert all mutable columns of analytical ontology tables into PostgreSQL 16."""
     datasets = load_ontology_datasets(repo_root)
     engine = create_engine(database_url, pool_pre_ping=True)
     counts: dict[str, int] = {}
@@ -334,7 +380,17 @@ def seed_postgres_ontology_tables(database_url: str, repo_root: Path) -> dict[st
                         )
                         ON CONFLICT (iso3) DO UPDATE SET
                             latest_year = EXCLUDED.latest_year,
+                            country_name = EXCLUDED.country_name,
+                            region = EXCLUDED.region,
+                            is_africa = EXCLUDED.is_africa,
+                            findex_account_pct = EXCLUDED.findex_account_pct,
+                            ext_ember_gco2_per_kwh = EXCLUDED.ext_ember_gco2_per_kwh,
+                            ext_unep_dmc_per_gdp = EXCLUDED.ext_unep_dmc_per_gdp,
+                            ext_unep_dmc_per_capita = EXCLUDED.ext_unep_dmc_per_capita,
+                            axis1_financial_access_score = EXCLUDED.axis1_financial_access_score,
+                            axis2_resource_efficiency_score = EXCLUDED.axis2_resource_efficiency_score,
                             has_complete_dual_axis_evidence = EXCLUDED.has_complete_dual_axis_evidence,
+                            verigreen_quadrant = EXCLUDED.verigreen_quadrant,
                             quadrant_id = EXCLUDED.quadrant_id,
                             mece_bucket_id = EXCLUDED.mece_bucket_id
                         """
@@ -356,7 +412,17 @@ def seed_postgres_ontology_tables(database_url: str, repo_root: Path) -> dict[st
                             :ext_unep_dmc_per_capita, :axis1_financial_access_score,
                             :axis2_resource_efficiency_score, :verigreen_quadrant
                         )
-                        ON CONFLICT (iso3, year) DO NOTHING
+                        ON CONFLICT (iso3, year) DO UPDATE SET
+                            country_name = EXCLUDED.country_name,
+                            region = EXCLUDED.region,
+                            is_africa = EXCLUDED.is_africa,
+                            findex_account_pct = EXCLUDED.findex_account_pct,
+                            ext_ember_gco2_per_kwh = EXCLUDED.ext_ember_gco2_per_kwh,
+                            ext_unep_dmc_per_gdp = EXCLUDED.ext_unep_dmc_per_gdp,
+                            ext_unep_dmc_per_capita = EXCLUDED.ext_unep_dmc_per_capita,
+                            axis1_financial_access_score = EXCLUDED.axis1_financial_access_score,
+                            axis2_resource_efficiency_score = EXCLUDED.axis2_resource_efficiency_score,
+                            verigreen_quadrant = EXCLUDED.verigreen_quadrant
                         """
                     ),
                     row,
@@ -372,7 +438,13 @@ def seed_postgres_ontology_tables(database_url: str, repo_root: Path) -> dict[st
                             :company_id, :iso3, :sector, :altman_z,
                             :piotroski_f, :sdg12_aligned, :green_efficiency_score
                         )
-                        ON CONFLICT (company_id) DO NOTHING
+                        ON CONFLICT (company_id) DO UPDATE SET
+                            iso3 = EXCLUDED.iso3,
+                            sector = EXCLUDED.sector,
+                            altman_z = EXCLUDED.altman_z,
+                            piotroski_f = EXCLUDED.piotroski_f,
+                            sdg12_aligned = EXCLUDED.sdg12_aligned,
+                            green_efficiency_score = EXCLUDED.green_efficiency_score
                         """
                     ),
                     row,

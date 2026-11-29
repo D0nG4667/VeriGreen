@@ -16,7 +16,9 @@ from verigreen_api.schemas import (
     OntologyKPIItem,
     OntologyKPIsResponse,
 )
+from verigreen_observability.logger import get_logger
 
+_LOG = get_logger("verigreen.api.ontology")
 router = APIRouter(prefix="/ontology", tags=["ontology"])
 
 
@@ -53,6 +55,7 @@ async def stream_certified_ontology(
                 encoded = json.dumps(evt.get("data", evt), default=str)
                 yield f"event: {event_name}\ndata: {encoded}\n\n"
         except Exception as exc:
+            _LOG.warning(f"Ontology SSE stream error: {exc!r}")
             err_payload = json.dumps({"event": "error", "detail": str(exc)}, default=str)
             yield f"event: error\ndata: {err_payload}\n\n"
 
