@@ -5,7 +5,7 @@
 
 ![VeriGreen Hero Telemetry Banner](apps/web/public/brand/verigreen-hero-banner.jpg)
 
-VeriGreen is a formally verified AI financial inclusion and green-underwriting operating system. A citizen or micro, small, or medium enterprise (MSME) snaps a utility bill or supplier invoice to receive a financial readiness score, an SDG 12 resource-efficiency rating, and lower-interest working capital, while banks and regulators receive mathematical covenant proofs and tamper-evident cryptographic audit trails against greenwashing.
+VeriGreen is a formally verified AI financial inclusion and green-underwriting operating system. A citizen or micro, small, or medium enterprise (MSME) scans a utility bill or queries by voice to receive a financial readiness score, an SDG 12 resource-efficiency rating, and lower-interest working capital, while banks and regulators receive mathematical Z3 covenant proofs and tamper-evident SHA-256 audit trails against greenwashing.
 
 ## Architecture Overview
 
@@ -62,11 +62,45 @@ flowchart LR
   class PG,ONT surface
 ```
 
-- **Pure Hexagonal Domain (`packages/verigreen-domain/`):** Zero framework imports, `mypy --strict`, and 100% statement coverage covering Z3 SMT lending covenants (`z3_gate.py`), deterministic invoice/bill forensic rules (`skeptic/rules.py`), SHA-256 hash-chained REA accounting (`hash_chain.py`), typed `*_id` registries (`schemas.py`), and WCAG 2.1 AA palette tokens (`theme.py`).
-- **Polars Medallion SSOT (`apps/pipeline/`):** Harmonizes World Bank Global Findex 2025, IMF Financial Access Survey, UNEP SDG 12.2.2 Domestic Material Consumption, and Ember Electricity Carbon Intensity via causal backward `join_asof`, MECE quarantine buckets, and Post-Quarantine Ranking-Flip checks into `data/gold/executive_metrics.json`.
-- **Agentic & Guardrail Core (`packages/verigreen-ai/`, `packages/verigreen-guards/`, `packages/verigreen-observability/`):** 5-phase LangGraph underwriting pipeline with isolated `INVESTIGATOR_MODEL` and `SKEPTIC_MODEL`, versioned YAML prompts, non-bypassable 3-tier guards (`input_guard`, `content_filter`, `output_guard`), and LangSmith PII-redacted tracing.
-- **Inference Edge & Split-Screen PWA (`apps/api/`, `apps/web/`):** FastAPI + SSE edge paired with a zero-login Next.js 16 + React 19 + Tailwind CSS v4 split-screen workbench and 4 Zero-Key Judge Replay traces.
-- **Certified Semantic Layer (`packages/verigreen-db/`, `--profile ontology`):** PostgreSQL 16 + `pgvector` REA ledger and read-only `verigreen_ontology_ro` integration for NVIDIA Auto Ontology.
+## Verified Benchmarks & Evaluation Summary
+
+| Verification Gate | Verified Result | Artifact Reference |
+| :--- | :--- | :--- |
+| **Medallion Quarantine (MECE)** | `156` verified, `75` quarantined (`231` sovereigns, `0.0` error) | `data/gold/executive_metrics.json` |
+| **Africa Priority Opportunity** | `18` of `47` verified markets in Underserved Green Alpha (`48.93%` Findex, `391.01` gCO2e/kWh) | `data/gold/executive_metrics.json` |
+| **Axis 1 Financial Access (LightGBM)** | StratifiedGroupKFold ROC-AUC `0.8682` -> `0.8757`, Brier `0.1576` -> `0.1468` | `data/processed/ml_evaluation_report.json` |
+| **Axis 2 Efficiency (XGBoost)** | GroupKFold RMSE `24.0298` -> `23.9995`, Standard CV R2 `0.5871` -> `0.6543` | `data/processed/ml_evaluation_report.json` |
+| **Grader Calibration Sabotage Gate** | `8/8` passing calibration assertions | `tests/eval_grader_calibration.py` |
+| **Adversarial Gold Suite (30 Cases)** | `30/30` exact verdicts (`0.0000` false approvals, F1 `1.0000`) | [docs/ACCURACY_REPORT.md](docs/ACCURACY_REPORT.md) |
+| **Certified Ontology SQL (12Q)** | Control `25.0%` -> Treatment `100.0%` exact match (`100.0%` unanswerable refusal) | [docs/ACCURACY_REPORT.md](docs/ACCURACY_REPORT.md) |
+| **Pure Domain + SSOT Coverage** | `100.00%` statement coverage (`684/684` statements), `mypy --strict` `0` issues | `packages/verigreen-domain/` |
+
+## 2-Minute Zero-Key Judge Replay
+
+Judges can evaluate the complete VeriGreen loop with **zero external LLM API keys**:
+
+1. **Split-Screen Web App (`apps/web/`):** Run `pnpm --dir apps/web dev` (optionally alongside FastAPI `uv run uvicorn verigreen_api.main:app --reload`) and click the four signed replay cards at the top of `/`:
+   - `lagos-coldchain-approved` (`NGA`, Approved, `-280 bps` green discount, `Z3 SAT`)
+   - `nairobi-solar-approved` (`KEN`, Approved, `-340 bps` green discount, `Z3 SAT`)
+   - `forged-diesel-refuted` (`ZAF`, Rejected by Skeptic `SK_REPLAY` + `SK_PHYSICAL`, `Z3 UNSAT`)
+   - `overleveraged-brown-unsat` (`EGY`, Blocked by `RULE_MAX_DSR_40_PCT` + `RULE_SDG12_MIN_GREEN_SCORE_55`, `Z3 UNSAT`)
+2. **Regulator Simulator & Cryptographic Lineage:** Inspect `/simulator` (Z3 What-If Capital Pool), `/trace` (SHA-256 chain verifier + Rogue Tamper Simulator), and `/ontology` (Ask the Certified Ledger via `verigreen_ontology_ro`).
+3. **Standalone Offline Simulator:** Open [dashboard/index.html](dashboard/index.html) directly in any browser with zero server dependencies.
+
+## Repository Structure & Deliverables
+
+- **Executive Deliverables (`reports/` & `docs/`):**
+  - [docs/PROPOSAL.md](docs/PROPOSAL.md) & [docs/IMPACT_ASSESSMENT.md](docs/IMPACT_ASSESSMENT.md)
+  - [docs/ACCURACY_REPORT.md](docs/ACCURACY_REPORT.md) & Architectural Decision Records (`docs/adr/ADR-001`..`ADR-008`)
+  - `reports/VeriGreen_Executive_Audit_Report.pdf`, `reports/VeriGreen_Decision_Brief.pdf` (2 pages), `reports/VeriGreen_Technical_Monograph.pdf`
+  - `reports/VeriGreen_Pitch_Deck.pptx` (12 slides) & `reports/VeriGreen_Pitch_Deck.pdf` (12 pages)
+  - `reports/VeriGreen_Financial_Impact_Model.xlsx` (dynamic `SUM`/`SUMPRODUCT`/`IFERROR` formulas) & `reports/charts/01..06*.svg`
+  - Notebooks: strict CRISP-DM sequence `notebooks/01` through `06`
+- **Core Packages & Apps:**
+  - `packages/verigreen-domain/`: Pure hexagonal domain (`z3_gate.py`, `skeptic/rules.py`, `hash_chain.py`, `simulator.py`, `schemas.py`, `theme.py`)
+  - `apps/pipeline/`: Polars Medallion SSOT (`data/`), Dual-Axis LightGBM/XGBoost + SHAP (`ml/`), unified `ReportContext` compilers (`reporting/`)
+  - `apps/api/` & `apps/web/`: FastAPI + SSE edge paired with Next.js 16 + React 19 + Tailwind CSS v4 split-screen workbench
+  - `packages/verigreen-{ai,guards,db,observability,evals}/`: LangGraph 5-phase workflow, versioned YAML prompts, 3-tier guards, PostgreSQL + `pgvector`, OpenTelemetry FinOps, and calibration eval suites
 
 ## Quickstart (Local Workspace)
 
@@ -74,20 +108,29 @@ flowchart LR
 # 1. Sync unified uv Python workspace
 uv sync
 
-# 2. Fetch live open SDG 12 & macro inclusion datasets and build Medallion Gold marts
+# 2. Fetch live open SDG 12 & macro datasets, build Gold marts, train ML, and compile deliverables
 uv run python scripts/fetch_open_data.py
 uv run python scripts/build_crisp_dm_panel.py
+uv run python scripts/train_models.py
+uv run python scripts/build_deliverables.py --no-browser
 
-# 3. Run calibration, domain tests, and hygiene audits
+# 3. Run calibration first, then eval suites, tests, and audits
 uv run pytest tests/eval_grader_calibration.py -v
-uv run pytest packages/verigreen-domain/tests apps/api/tests -v
+uv run python tests/eval_langsmith_suite.py
+uv run python tests/eval_ontology_sql.py
+uv run pytest -v --cov=verigreen_domain --cov=verigreen_pipeline.data --cov-fail-under=100
+uv run python scripts/check_staged_secrets.py --all
 uv run python scripts/audit_deliverables.py
 pnpm run md:lint
 
 # 4. Run Next.js 16 frontend checks and dev server
 pnpm --dir apps/web install
-pnpm --dir apps/web biome check .
-pnpm --dir apps/web dev
+pnpm --dir apps/web exec biome check .
+pnpm --dir apps/web exec tsc --noEmit
+pnpm --dir apps/web build
+
+# 5. Optional two-pass <10 MB demo compression helper
+bash scripts/compress_demo.sh demo_raw.mp4 reports/VeriGreen_Demo_Under10MB.mp4
 ```
 
 ## Docker Compose v2
