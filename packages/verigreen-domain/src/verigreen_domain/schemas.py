@@ -138,6 +138,24 @@ REQUIRED_TIER_ARTIFACTS: Mapping[str, tuple[str, ...]] = {
     "corporate": ("utility_bill", "cashflow_3m", "esg_disclosure"),
 }
 
+ML_FEATURE_DISPLAY_NAMES: dict[str, str] = {
+    "findex_account_pct": "Formal Financial Account Ownership (% Adults)",
+    "imf_fas_branches_per_100k": "Bank Branches per 100k Adults (IMF FAS)",
+    "imf_fas_atms_per_100k": "ATMs per 100k Adults (IMF FAS)",
+    "wb_private_credit_pct_gdp": "Domestic Private Credit (% of GDP)",
+    "wb_gdp_per_capita_usd": "GDP per Capita (USD)",
+    "population": "National Population",
+    "is_africa": "Africa Sovereign Indicator",
+    "year": "Observation Year",
+    "wb_electricity_access_pct": "Population with Electricity Access (%)",
+    "wb_clean_cooking_pct": "Clean Cooking Access (%)",
+    "wb_renewable_energy_pct": "Renewable Final Energy Share (%)",
+    "ext_unep_dmc_per_gdp": "Material Consumption per GDP (UNEP SDG 12.2.2)",
+    "ext_unep_dmc_per_capita": "Material Consumption per Capita (Tonnes, UNEP)",
+    "ext_ember_gco2_per_kwh": "Grid Carbon Intensity (gCO2e/kWh, Ember)",
+    "ext_ember_renewables_share_pct": "Grid Renewables Share (%, Ember)",
+}
+
 
 def validate_required_columns(
     actual_columns: Iterable[str],

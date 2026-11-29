@@ -21,6 +21,7 @@ from verigreen_domain.rea import Agent, REAEvent, Resource
 from verigreen_domain.schemas import (
     COVENANT_BY_ID,
     MECE_BUCKETS,
+    ML_FEATURE_DISPLAY_NAMES,
     QUADRANT_BY_ID,
     REQUIRED_TIER_ARTIFACTS,
     validate_required_columns,
@@ -43,6 +44,7 @@ def test_version_and_registries() -> None:
     assert len(MECE_BUCKETS) == 5
     assert "RULE_MAX_DSR_40_PCT" in COVENANT_BY_ID
     assert REQUIRED_TIER_ARTIFACTS["micro"] == ("utility_bill", "cashflow_3m")
+    assert "ext_ember_gco2_per_kwh" in ML_FEATURE_DISPLAY_NAMES
     validate_required_columns(["iso3", "year"], ["iso3", "year"], "macro")
     with pytest.raises(ValueError, match="missing required columns"):
         validate_required_columns(["iso3"], ["iso3", "year"], "macro")
