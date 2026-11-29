@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import time
 from dataclasses import dataclass
@@ -14,6 +15,8 @@ from uuid import uuid4
 import numpy as np
 
 from verigreen_domain.schemas import ML_FEATURE_DISPLAY_NAMES
+
+_LOG = logging.getLogger("verigreen.ml")
 
 
 @dataclass(frozen=True)
@@ -81,6 +84,58 @@ def _load_bundle_and_explainer(path_str: str, mtime_ns: int) -> tuple[dict[str, 
     model = bundle["pipeline"].named_steps["model"]
     explainer = shap.TreeExplainer(model)
     return bundle, explainer
+
+
+@lru_cache(maxsize=4)
+def _load_live_models_cached(
+    inc_str: str,
+    inc_mtime_ns: int,
+    eff_str: str,
+    eff_mtime_ns: int,
+) -> tuple[tuple[dict[str, Any], Any], tuple[dict[str, Any], Any]] | None:
+    """Attempt loading LightGBM/XGBoost joblib models, caching unavailable OpenMP runtimes."""
+    try:
+        inc_pair = _load_bundle_and_explainer(inc_str, inc_mtime_ns)
+        eff_pair = _load_bundle_and_explainer(eff_str, eff_mtime_ns)
+        return inc_pair, eff_pair
+    except (OSError, ImportError, RuntimeError, ValueError, EOFError) as exc:
+        _LOG.warning(
+            "Live joblib ML models unavailable (%s); using deterministic country_prior_fallback.",
+            exc,
+        )
+        return None
+
+
+def clear_live_ml_cache() -> None:
+    """Reset cached joblib models and availability state (primarily for tests)."""
+    _load_bundle_and_explainer.cache_clear()
+    _load_live_models_cached.cache_clear()
+
+
+def _try_load_live_models(
+    inc_path: Path, eff_path: Path
+) -> tuple[tuple[dict[str, Any], Any], tuple[dict[str, Any], Any]] | None:
+    if not (inc_path.is_file() and eff_path.is_file()):
+        return None
+    return _load_live_models_cached(
+        str(inc_path),
+        inc_path.stat().st_mtime_ns,
+        str(eff_path),
+        eff_path.stat().st_mtime_ns,
+    )
+
+
+def is_live_ml_available(root: Path | None = None) -> bool:
+    """Return True only when both joblib ML bundles and their native OpenMP runtime load cleanly."""
+    repo_root = (root or Path.cwd()).resolve()
+    processed_dir = repo_root / "data" / "processed"
+    return (
+        _try_load_live_models(
+            processed_dir / "inclusion_model.joblib",
+            processed_dir / "efficiency_model.joblib",
+        )
+        is not None
+    )
 
 
 def _feature_row_dict(
@@ -193,13 +248,9 @@ def score_applicant_off_context(
     switch_boost = max(_coerce_finite(features.get("switch_green_score_boost"), 0.0), 0.0)
     energy_ratio = energy_usd / rev
 
-    if inc_path.is_file() and eff_path.is_file():
-        inc_bundle, inc_explainer = _load_bundle_and_explainer(
-            str(inc_path), inc_path.stat().st_mtime_ns
-        )
-        eff_bundle, eff_explainer = _load_bundle_and_explainer(
-            str(eff_path), eff_path.stat().st_mtime_ns
-        )
+    live_models = _try_load_live_models(inc_path, eff_path)
+    if live_models is not None:
+        (inc_bundle, inc_explainer), (eff_bundle, eff_explainer) = live_models
         row_dict = _feature_row_dict(features, prior)
         macro_access_prob, access_drivers = _explain_single_row(
             inc_bundle, inc_explainer, row_dict, is_classifier=True, include_shap=include_shap
