@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -386,3 +387,71 @@ def test_ephemeral_extract_bill_upload_checks_exif_injection_and_size() -> None:
         files={"file": ("huge.txt", too_large, "text/plain")},
     )
     assert big.status_code == 413
+
+
+def test_stream_and_status_fallback_cleanly_when_libgomp_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import joblib
+
+    from verigreen_ai.ml import scorer
+
+    scorer.clear_live_ml_cache()
+
+    def _raise_libgomp(_path: str) -> Any:
+        raise OSError("libgomp.so.1: cannot open shared object file: No such file or directory")
+
+    monkeypatch.setattr(joblib, "load", _raise_libgomp)
+    try:
+        app = create_app()
+        client = TestClient(app)
+
+        status_resp = client.get("/api/v1/status")
+        assert status_resp.status_code == 200
+        assert status_resp.json()["ml_mode"] == "country_prior_fallback"
+
+        stream_resp = client.post(
+            "/api/v1/underwrite/stream",
+            json={
+                "country_iso3": "NGA",
+                "requested_loan_usd": 1200.0,
+                "monthly_verified_revenue_usd": 2000.0,
+                "existing_monthly_debt_usd": 100.0,
+                "energy_spend_usd": 150.0,
+                "claimed_solar_share_pct": 75.0,
+                "proof_phash": "libgomp_fallback_sse_01",
+            },
+        )
+        assert stream_resp.status_code == 200
+        assert "event: error" not in stream_resp.text
+        assert "event: workflow_complete" in stream_resp.text
+        frames = [
+            json.loads(line[5:].strip())
+            for line in stream_resp.text.splitlines()
+            if line.startswith("data:")
+        ]
+        complete = next(f for f in frames if f.get("event") == "workflow_complete")
+        final = complete["data"]
+        assert final["final_decision"] == "AWAITING_CONSENT"
+        assert final["ml_scoring"]["scoring_mode"] == "country_prior_fallback"
+        assert final["z3_result"]["z3_status"] == "SAT"
+        assert final["offer_terms"]["approved_rate_bps"] == final["z3_result"]["approved_rate_bps"]
+
+        sim_resp = client.post(
+            "/api/v1/underwrite/simulate-switches",
+            json={
+                "country_iso3": "NGA",
+                "industry_isic": "C10_AGRO_COLDCHAIN",
+                "requested_loan_usd": 1200.0,
+                "monthly_verified_revenue_usd": 2000.0,
+                "existing_monthly_debt_usd": 100.0,
+                "energy_spend_usd": 150.0,
+                "claimed_solar_share_pct": 75.0,
+                "diesel_receipts_usd": 20.0,
+                "selected_switch_ids": ["cold_offpeak_shift"],
+            },
+        )
+        assert sim_resp.status_code == 200
+        assert sim_resp.json()["ml_scoring"]["scoring_mode"] == "country_prior_fallback"
+    finally:
+        scorer.clear_live_ml_cache()
