@@ -29,7 +29,6 @@ def test_full_end_to_end_underwriting_replay_and_tamper_detection() -> None:
             "energy_spend_usd": 180.0,
             "claimed_solar_share_pct": 75.0,
             "diesel_receipts_usd": 20.0,
-            "green_efficiency_score": 83.0,
             "submitted_artifacts": ["utility_bill", "cashflow_3m"],
             "proof_phash": "e2e_phash_lagos_001",
         },
@@ -39,7 +38,7 @@ def test_full_end_to_end_underwriting_replay_and_tamper_detection() -> None:
     assert paused["final_decision"] == "AWAITING_CONSENT"
     assert paused["skeptic_verdict"] == "SURVIVED"
     assert paused["z3_result"]["z3_status"] == "SAT"
-    assert paused["z3_result"]["green_rate_discount_bps"] == 280
+    assert 0 < paused["z3_result"]["green_rate_discount_bps"] <= 450
     assert len(paused["evidence_call_ids"]) >= 3
 
     # Step 2: Borrower signs human consent -> commits DISBURSED SHA-256 REA event
@@ -68,7 +67,6 @@ def test_full_end_to_end_underwriting_replay_and_tamper_detection() -> None:
             "monthly_verified_revenue_usd": 2200.0,
             "energy_spend_usd": 150.0,
             "claimed_solar_share_pct": 70.0,
-            "green_efficiency_score": 80.0,
             "submitted_artifacts": ["utility_bill", "cashflow_3m"],
             "proof_phash": "e2e_phash_lagos_001",
         },

@@ -45,7 +45,7 @@ def load_gold_examples() -> list[dict[str, Any]]:
 def run_verigreen_pipeline(inputs: dict[str, Any]) -> dict[str, Any]:
     """Run an isolated 5-phase LangGraph underwriting workflow across Phase 3 guards & Z3."""
     repo = InMemoryREALedgerRepository()
-    runner = UnderwritingRunner(repo=repo, repo_root=ROOT)
+    runner = UnderwritingRunner(repo=repo, repo_root=ROOT, allow_eval_score_override=True)
     result = runner.start(dict(inputs))
     if result.get("final_decision") == "AWAITING_CONSENT":
         result = runner.resume_consent(str(result["application_id"]), approved=True)

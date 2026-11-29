@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import math
+import threading
 from collections.abc import AsyncIterator, Callable
+from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
@@ -14,7 +17,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
-from verigreen_ai.llm.factory import ModelRoutingConfig, assert_distinct_models
+from verigreen_ai.llm.factory import ModelRoutingConfig, assert_distinct_models, try_init_chat_model
 from verigreen_ai.ml.scorer import score_applicant_off_context
 from verigreen_ai.prompts.loader import load_prompt
 from verigreen_ai.workflows.state import UnderwritingState
@@ -22,11 +25,11 @@ from verigreen_db.repositories import InMemoryREALedgerRepository, REALedgerRepo
 from verigreen_domain.policy.z3_gate import PolicyInput, evaluate_green_covenants
 from verigreen_domain.skeptic.rules import BillForensicInput, evaluate_bill_forensics
 from verigreen_guards.content_filter import check_evidence_coverage
-from verigreen_guards.input_guard import detect_prompt_injection
+from verigreen_guards.input_guard import scan_application_text_fields
 from verigreen_guards.output_guard import redact_pii
 from verigreen_observability.cost_tracker import RunCostLedger
 from verigreen_observability.logger import get_logger
-from verigreen_observability.tracer import trace_underwriting_step
+from verigreen_observability.tracer import get_otel_handles, trace_underwriting_step
 
 _LOG = get_logger("verigreen.langgraph")
 OntologyLookup = Callable[[str, str], dict[str, Any]]
@@ -40,6 +43,53 @@ def _finite(raw: Any, default: float) -> float:
     except (TypeError, ValueError):
         return default
     return val if math.isfinite(val) else default
+
+
+def _invoke_optional_model_cost(
+    *,
+    model_id: str,
+    role: str,
+    system_prompt: str,
+    summary_input: str,
+    ledger: RunCostLedger,
+) -> None:
+    """Invoke live LangChain model only if API credentials exist; log honest 0 usage otherwise."""
+    model = try_init_chat_model(model_id, temperature=0.0)
+    if model is None:
+        ledger.add_usage(
+            model_id=model_id,
+            role=role,
+            input_tokens=0,
+            output_tokens=0,
+            cost_usd=0.0,
+        )
+        return
+    try:
+        resp = model.invoke(
+            [
+                ("system", system_prompt),
+                ("human", redact_pii(summary_input)),
+            ]
+        )
+        usage = getattr(resp, "usage_metadata", None) or {}
+        in_tok = int(usage.get("input_tokens", 0))
+        out_tok = int(usage.get("output_tokens", 0))
+        est_cost = round((in_tok * 0.0000005) + (out_tok * 0.0000015), 6)
+        ledger.add_usage(
+            model_id=model_id,
+            role=role,
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            cost_usd=est_cost,
+        )
+    except Exception:
+        ledger.add_usage(
+            model_id=model_id,
+            role=role,
+            input_tokens=0,
+            output_tokens=0,
+            cost_usd=0.0,
+        )
 
 
 @lru_cache(maxsize=4)
@@ -85,11 +135,13 @@ def build_underwriting_graph(
     repo_root: Path | None = None,
     checkpointer: Any | None = None,
     ontology_lookup: OntologyLookup | None = None,
+    allow_eval_score_override: bool = False,
 ) -> Any:
     """Compile the 5-phase LangGraph underwriting StateGraph with HITL interrupt()."""
     root = (repo_root or Path.cwd()).resolve()
     lookup_fn = ontology_lookup or _default_ontology_lookup(root)
     active_checkpointer = checkpointer or InMemorySaver()
+    _, _, decision_counter = get_otel_handles()
 
     def plan_node(state: UnderwritingState) -> dict[str, Any]:
         cfg = ModelRoutingConfig.from_env()
@@ -135,7 +187,7 @@ def build_underwriting_graph(
         prompt = load_prompt("extract_proof", version="v1_0")
         raw_app = dict(state.get("raw_application") or {})
         ocr_text = str(state.get("ocr_text") or raw_app.get("ocr_text") or "")
-        injection_hits = detect_prompt_injection(ocr_text)
+        injection_hits = scan_application_text_fields(raw_app | {"ocr_text": ocr_text})
 
         rev = max(_finite(raw_app.get("monthly_verified_revenue_usd"), 1800.0), 1.0)
         energy_usd = max(_finite(raw_app.get("energy_spend_usd"), 150.0), 0.0)
@@ -145,6 +197,7 @@ def build_underwriting_graph(
             raw_app.get("kwh"),
             round(declared_total / unit_tariff, 4) if unit_tariff > 0 else 0.0,
         )
+        server_today_iso = datetime.now(UTC).date().isoformat()
         extracted_proof = {
             "prompt_version": prompt.version,
             "kwh": kwh,
@@ -158,7 +211,7 @@ def build_underwriting_graph(
             "monthly_verified_revenue_usd": rev,
             "bill_end_iso": str(raw_app.get("bill_end_iso") or "2026-10-31"),
             "issue_date_iso": str(raw_app.get("issue_date_iso") or "2026-11-02"),
-            "today_iso": str(raw_app.get("today_iso") or "2026-11-29"),
+            "today_iso": server_today_iso,
             "has_editing_software_exif": bool(raw_app.get("has_editing_software_exif", False)),
             "has_storage_battery": bool(raw_app.get("has_storage_battery", False)),
             "ocr_prompt_injection_hits": injection_hits,
@@ -174,12 +227,12 @@ def build_underwriting_graph(
         ml_call_id = str(ml_scoring["execution_id"])
 
         cost_ledger = RunCostLedger(application_id=state["application_id"])
-        cost_ledger.add_usage(
+        _invoke_optional_model_cost(
             model_id=state["investigator_model"],
             role="investigator_extract_ml",
-            input_tokens=320,
-            output_tokens=140,
-            cost_usd=0.0004,
+            system_prompt=prompt.system,
+            summary_input=ocr_text or f"{state['country_iso3']} utility proof",
+            ledger=cost_ledger,
         )
 
         ev = repo.append_event(
@@ -201,7 +254,7 @@ def build_underwriting_graph(
             "record_hash": ev.record_hash,
             "cost_summary": {
                 "total_cost_usd": cost_ledger.total_cost_usd,
-                "records": len(cost_ledger.records),
+                "records": [r.__dict__ for r in cost_ledger.records],
             },
             "evidence_call_ids": [ml_call_id],
             "phase_trace": [
@@ -257,13 +310,13 @@ def build_underwriting_graph(
         }
 
     def skeptic_challenge_node(state: UnderwritingState) -> dict[str, Any]:
-        load_prompt("skeptic_challenge", version="v1_0")
+        sk_prompt = load_prompt("skeptic_challenge", version="v1_0")
         proof = dict(state.get("extracted_proof") or {})
         raw_app = dict(state.get("raw_application") or {})
         phash = state.get("document_phash") or raw_app.get("proof_phash")
         embedding = raw_app.get("proof_embedding")
 
-        is_dup, phash_sim = repo.find_duplicate_phash(
+        is_dup, phash_sim = repo.check_and_register_proof_phash(
             str(phash) if phash is not None else None,
             embedding=embedding,
             current_application_id=state["application_id"],
@@ -284,18 +337,30 @@ def build_underwriting_graph(
                 phash_similarity=phash_sim,
                 bill_end_iso=str(proof.get("bill_end_iso", "2026-10-31")),
                 issue_date_iso=str(proof.get("issue_date_iso", "2026-11-02")),
-                today_iso=str(proof.get("today_iso", "2026-11-29")),
+                today_iso=str(proof.get("today_iso", datetime.now(UTC).date().isoformat())),
                 has_editing_software_exif=bool(proof.get("has_editing_software_exif", False)),
                 has_storage_battery=bool(proof.get("has_storage_battery", False)),
             )
         )
+
+        sk_ledger = RunCostLedger(application_id=state["application_id"])
+        existing_records = list((state.get("cost_summary") or {}).get("records") or [])
+        _invoke_optional_model_cost(
+            model_id=state["skeptic_model"],
+            role="skeptic_challenge",
+            system_prompt=sk_prompt.system,
+            summary_input=f"Skeptic review {state['country_iso3']} rules={forensic_verdict.triggered_rules}",
+            ledger=sk_ledger,
+        )
+        prior_cost = float((state.get("cost_summary") or {}).get("total_cost_usd") or 0.0)
+        combined_cost = round(prior_cost + sk_ledger.total_cost_usd, 6)
 
         rules_hit = list(forensic_verdict.triggered_rules)
         findings = [redact_pii(item) for item in forensic_verdict.findings]
         injection_hits = list(proof.get("ocr_prompt_injection_hits") or [])
         if injection_hits:
             rules_hit.append("SK_PROMPT_INJECTION")
-            findings.append("Embedded prompt-injection pattern detected inside uploaded OCR text.")
+            findings.append("Embedded prompt-injection pattern detected inside uploaded text.")
 
         survived = (forensic_verdict.skeptic_status == "SURVIVED") and (not injection_hits)
         skeptic_status: Literal["SURVIVED", "REFUTED"] = "SURVIVED" if survived else "REFUTED"
@@ -318,6 +383,10 @@ def build_underwriting_graph(
             "skeptic_rule_hits": rules_hit,
             "skeptic_findings": findings,
             "record_hash": ev.record_hash,
+            "cost_summary": {
+                "total_cost_usd": combined_cost,
+                "records": existing_records + [r.__dict__ for r in sk_ledger.records],
+            },
             "evidence_call_ids": [call_id],
             "phase_trace": [
                 {
@@ -337,6 +406,15 @@ def build_underwriting_graph(
         complete, missing = check_evidence_coverage(submitted, loan_tier=loan_tier)
         if not complete:
             call_id = f"guard_cov_{uuid4().hex[:8]}"
+            ev = repo.append_event(
+                application_id=state["application_id"],
+                event_type="SKEPTIC_REFUTED",
+                agent_id=state["agent_id"],
+                execution_id=call_id,
+                evidence_call_ids=[call_id],
+                payload={"reason": "MISSING_EVIDENCE", "missing_artifacts": missing},
+            )
+            decision_counter.add(1, {"decision": "MISSING_EVIDENCE"})
             return Command(
                 goto=END,
                 update={
@@ -350,6 +428,7 @@ def build_underwriting_graph(
                         "violated_covenants": [],
                     },
                     "final_decision": "MISSING_EVIDENCE",
+                    "record_hash": ev.record_hash,
                     "evidence_call_ids": [call_id],
                     "phase_trace": [
                         {
@@ -366,9 +445,11 @@ def build_underwriting_graph(
         ml_res = dict(state.get("ml_scoring") or {})
         rev = max(_finite(raw_app.get("monthly_verified_revenue_usd"), 1800.0), 1.0)
         energy_usd = max(_finite(raw_app.get("energy_spend_usd"), 150.0), 0.0)
-        green_score = _finite(
-            raw_app.get("green_efficiency_score"),
-            _finite(ml_res.get("green_score"), 60.0),
+        ml_green_score = _finite(ml_res.get("green_score"), 60.0)
+        green_score = (
+            _finite(raw_app.get("green_efficiency_score"), ml_green_score)
+            if allow_eval_score_override
+            else ml_green_score
         )
         skeptic_ok = state.get("skeptic_verdict") == "SURVIVED"
 
@@ -404,6 +485,7 @@ def build_underwriting_graph(
         )
 
         if gate_passes:
+            decision_counter.add(1, {"decision": "AWAITING_CONSENT"})
             return Command(
                 goto="human_consent_node",
                 update={
@@ -423,6 +505,7 @@ def build_underwriting_graph(
                 },
             )
 
+        decision_counter.add(1, {"decision": "REJECTED"})
         return Command(
             goto=END,
             update={
@@ -474,14 +557,6 @@ def build_underwriting_graph(
             raise PermissionError("finalize_disbursement blocked by server-side safety invariant.")
 
         raw_app = dict(state.get("raw_application") or {})
-        phash = state.get("document_phash") or raw_app.get("proof_phash")
-        if isinstance(phash, str) and phash.strip():
-            repo.register_proof_phash(
-                phash.strip(),
-                embedding=raw_app.get("proof_embedding"),
-                application_id=state["application_id"],
-            )
-
         call_id = f"rea_disb_{uuid4().hex[:8]}"
         ev = repo.append_event(
             application_id=state["application_id"],
@@ -495,6 +570,7 @@ def build_underwriting_graph(
                 "green_rate_discount_bps": z3_res["green_rate_discount_bps"],
             },
         )
+        decision_counter.add(1, {"decision": "APPROVED"})
         _LOG.info(
             "Committed DISBURSED REA event",
             extra={"application_id": state["application_id"], "execution_id": call_id},
@@ -507,10 +583,22 @@ def build_underwriting_graph(
         }
 
     def reject_consent_node(state: UnderwritingState) -> dict[str, Any]:
+        call_id = f"consent_decl_{uuid4().hex[:8]}"
+        ev = repo.append_event(
+            application_id=state["application_id"],
+            event_type="SKEPTIC_REFUTED",
+            agent_id=state["agent_id"],
+            execution_id=call_id,
+            evidence_call_ids=[call_id],
+            payload={"reason": "BORROWER_DECLINED_CONSENT"},
+        )
+        decision_counter.add(1, {"decision": "REJECTED_CONSENT"})
         return {
             "application_id": state["application_id"],
             "final_decision": "REJECTED",
-            "phase_trace": [{"phase": "CONSENT", "status": "DECLINED"}],
+            "record_hash": ev.record_hash,
+            "evidence_call_ids": [call_id],
+            "phase_trace": [{"phase": "CONSENT", "status": "DECLINED", "call_id": call_id}],
         }
 
     builder = StateGraph(UnderwritingState)
@@ -537,7 +625,7 @@ def build_underwriting_graph(
 
 
 class UnderwritingRunner:
-    """Ergonomic runtime runner wrapping compiled 5-phase LangGraph workflow."""
+    """Ergonomic thread-safe runtime runner wrapping compiled 5-phase LangGraph workflow."""
 
     def __init__(
         self,
@@ -545,20 +633,50 @@ class UnderwritingRunner:
         repo: REALedgerRepository | None = None,
         repo_root: Path | None = None,
         ontology_lookup: OntologyLookup | None = None,
+        allow_eval_score_override: bool = False,
+        investigator_model: str | None = None,
+        skeptic_model: str | None = None,
     ) -> None:
         self.repo: REALedgerRepository = repo or InMemoryREALedgerRepository()
         self.repo_root = (repo_root or Path.cwd()).resolve()
+        self.investigator_model = investigator_model
+        self.skeptic_model = skeptic_model
         self.checkpointer = InMemorySaver()
+        self._apps_guard = threading.Lock()
+        self._app_locks: dict[str, threading.Lock] = {}
+        self._known_apps: set[str] = set()
+        self._completed_consent: set[str] = set()
         self.graph = build_underwriting_graph(
             repo=self.repo,
             repo_root=self.repo_root,
             checkpointer=self.checkpointer,
             ontology_lookup=ontology_lookup,
+            allow_eval_score_override=allow_eval_score_override,
         )
+
+    def _get_app_lock(self, application_id: str) -> threading.Lock:
+        with self._apps_guard:
+            lock = self._app_locks.get(application_id)
+            if lock is None:
+                lock = threading.Lock()
+                self._app_locks[application_id] = lock
+            return lock
+
+    def _register_application_id(self, application_id: str) -> None:
+        with self._apps_guard:
+            if application_id in self._known_apps:
+                raise ValueError(f"Duplicate application_id: {application_id}")
+            self._known_apps.add(application_id)
 
     def _initial_state(self, payload: dict[str, Any]) -> UnderwritingState:
         app_id = str(payload.get("application_id") or f"app_{uuid4().hex[:12]}")
+        self._register_application_id(app_id)
         cfg = ModelRoutingConfig.from_env()
+        inv_model = str(
+            payload.get("investigator_model") or self.investigator_model or cfg.investigator_model
+        )
+        sk_model = str(payload.get("skeptic_model") or self.skeptic_model or cfg.skeptic_model)
+        assert_distinct_models(inv_model, sk_model)
         return {
             "application_id": app_id,
             "agent_id": str(payload.get("agent_id") or f"agent_{uuid4().hex[:8]}"),
@@ -567,8 +685,8 @@ class UnderwritingRunner:
             "loan_tier": payload.get("loan_tier", "micro"),
             "submitted_artifacts": list(payload.get("submitted_artifacts") or []),
             "missing_artifacts": [],
-            "investigator_model": str(payload.get("investigator_model") or cfg.investigator_model),
-            "skeptic_model": str(payload.get("skeptic_model") or cfg.skeptic_model),
+            "investigator_model": inv_model,
+            "skeptic_model": sk_model,
             "document_bytes_b64": payload.get("document_bytes_b64"),
             "document_phash": payload.get("document_phash") or payload.get("proof_phash"),
             "ocr_text": str(payload.get("ocr_text") or ""),
@@ -581,8 +699,10 @@ class UnderwritingRunner:
     def start(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Execute phases 1-5 until END or HITL interrupt()."""
         state = self._initial_state(payload)
-        config = {"configurable": {"thread_id": state["application_id"]}}
-        result = dict(self.graph.invoke(state, config=config))
+        app_id = state["application_id"]
+        config = {"configurable": {"thread_id": app_id}}
+        with self._get_app_lock(app_id):
+            result = dict(self.graph.invoke(state, config=config))
         if "__interrupt__" in result:
             result["interrupt_payload"] = [item.value for item in result["__interrupt__"]]
             result["final_decision"] = "AWAITING_CONSENT"
@@ -592,46 +712,88 @@ class UnderwritingRunner:
 
     @trace_underwriting_step(name="verigreen_underwrite_consent", run_type="chain")
     def resume_consent(self, application_id: str, *, approved: bool) -> dict[str, Any]:
-        """Resume a paused interrupt() application with explicit borrower consent."""
-        config = {"configurable": {"thread_id": application_id}}
-        snapshot = self.graph.get_state(config)
-        if not snapshot.values:
-            raise KeyError(f"Unknown underwriting application_id: {application_id}")
-        if not snapshot.interrupts:
-            raise ValueError(f"Application {application_id} is not awaiting human consent.")
-        result = dict(self.graph.invoke(Command(resume={"approved": approved}), config=config))
-        result["interrupt_payload"] = []
-        return result
+        """Resume a paused interrupt() application with atomic per-application locking."""
+        with self._get_app_lock(application_id):
+            config = {"configurable": {"thread_id": application_id}}
+            snapshot = self.graph.get_state(config)
+            if not snapshot.values:
+                raise KeyError(f"Unknown underwriting application_id: {application_id}")
+            if application_id in self._completed_consent or not snapshot.interrupts:
+                raise ValueError(f"Application {application_id} is not awaiting human consent.")
+            result = dict(self.graph.invoke(Command(resume={"approved": approved}), config=config))
+            self._completed_consent.add(application_id)
+            result["interrupt_payload"] = []
+            return result
 
     async def astream_phases(self, payload: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
-        """Stream node-by-node LangGraph updates followed by final paused/completed snapshot."""
+        """Stream node-by-node LangGraph updates without blocking the asyncio event loop."""
         state = self._initial_state(payload)
-        config = {"configurable": {"thread_id": state["application_id"]}}
-        async for update in self.graph.astream(state, config=config, stream_mode="updates"):
-            for node_name, node_delta in update.items():
-                if node_name == "__interrupt__" and isinstance(node_delta, (list, tuple)):
-                    serializable = {
-                        "interrupts": [getattr(item, "value", item) for item in node_delta]
-                    }
-                else:
-                    serializable = (
-                        node_delta if isinstance(node_delta, dict) else {"value": node_delta}
+        app_id = state["application_id"]
+        config = {"configurable": {"thread_id": app_id}}
+        loop = asyncio.get_running_loop()
+        queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
+
+        def _worker() -> None:
+            try:
+                with self._get_app_lock(app_id):
+                    for update in self.graph.stream(state, config=config, stream_mode="updates"):
+                        for node_name, node_delta in update.items():
+                            if node_name == "__interrupt__" and isinstance(
+                                node_delta, (list, tuple)
+                            ):
+                                serializable = {
+                                    "interrupts": [
+                                        getattr(item, "value", item) for item in node_delta
+                                    ]
+                                }
+                            else:
+                                serializable = (
+                                    node_delta
+                                    if isinstance(node_delta, dict)
+                                    else {"value": node_delta}
+                                )
+                            loop.call_soon_threadsafe(
+                                queue.put_nowait,
+                                {
+                                    "event": "phase_update",
+                                    "node": node_name,
+                                    "application_id": app_id,
+                                    "data": serializable,
+                                },
+                            )
+                    snapshot = self.graph.get_state(config)
+                    final_values = dict(snapshot.values)
+                    if snapshot.interrupts:
+                        final_values["final_decision"] = "AWAITING_CONSENT"
+                        final_values["interrupt_payload"] = [
+                            item.value for item in snapshot.interrupts
+                        ]
+                    else:
+                        final_values["interrupt_payload"] = []
+                    loop.call_soon_threadsafe(
+                        queue.put_nowait,
+                        {
+                            "event": "workflow_complete",
+                            "application_id": app_id,
+                            "data": final_values,
+                        },
                     )
-                yield {
-                    "event": "phase_update",
-                    "node": node_name,
-                    "application_id": state["application_id"],
-                    "data": serializable,
-                }
-        snapshot = await self.graph.aget_state(config)
-        final_values = dict(snapshot.values)
-        if snapshot.interrupts:
-            final_values["final_decision"] = "AWAITING_CONSENT"
-            final_values["interrupt_payload"] = [item.value for item in snapshot.interrupts]
-        else:
-            final_values["interrupt_payload"] = []
-        yield {
-            "event": "workflow_complete",
-            "application_id": state["application_id"],
-            "data": final_values,
-        }
+            except Exception as exc:
+                loop.call_soon_threadsafe(
+                    queue.put_nowait,
+                    {
+                        "event": "error",
+                        "application_id": app_id,
+                        "detail": str(exc),
+                    },
+                )
+            finally:
+                loop.call_soon_threadsafe(queue.put_nowait, None)
+
+        task = asyncio.create_task(asyncio.to_thread(_worker))
+        while True:
+            item = await queue.get()
+            if item is None:
+                break
+            yield item
+        await task

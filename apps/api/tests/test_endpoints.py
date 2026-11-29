@@ -67,6 +67,14 @@ def test_replay_quadrants_simulate_and_ontology_contracts() -> None:
     assert sim_body["msmes_banked_projected"] == 10000
     assert sim_body["co2e_tonnes_avoided_annual"] > 0
 
+    assert (
+        client.post(
+            "/api/v1/simulate", json={"region": "Country", "country_iso3": "XYZ"}
+        ).status_code
+        == 404
+    )
+    assert client.post("/api/v1/simulate", json={"region": "Country"}).status_code == 422
+
     ont = client.post("/api/v1/ontology/ask", json={"question": "Show top Africa Green Alpha"})
     assert ont.status_code == 200
     ont_body = ont.json()

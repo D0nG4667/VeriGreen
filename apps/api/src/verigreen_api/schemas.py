@@ -4,13 +4,12 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class UnderwriteRequest(BaseModel):
     """Applicant submission payload for 5-phase LangGraph green underwriting."""
 
-    application_id: str | None = Field(default=None, max_length=64)
     agent_id: str | None = Field(default=None, max_length=64)
     country_iso3: str = Field(default="NGA", min_length=3, max_length=3)
     industry_isic: str = Field(default="C10_AGRO_COLDCHAIN", min_length=2, max_length=64)
@@ -21,7 +20,6 @@ class UnderwriteRequest(BaseModel):
     energy_spend_usd: float = Field(default=120.0, ge=0.0)
     claimed_solar_share_pct: float = Field(default=0.0)
     diesel_receipts_usd: float = Field(default=0.0, ge=0.0)
-    green_efficiency_score: float | None = Field(default=None, ge=0.0, le=100.0)
     submitted_artifacts: list[str] = Field(default_factory=lambda: ["utility_bill", "cashflow_3m"])
     proof_phash: str | None = Field(default=None, max_length=128)
     proof_embedding: list[float] | None = None
@@ -111,6 +109,12 @@ class SimulateRequest(BaseModel):
     green_rate_subsidy_bps: int = Field(default=250, ge=0, le=450)
     min_green_score_threshold: float = Field(default=55.0, ge=50.0, le=85.0)
     avg_msme_loan_usd: float = Field(default=2500.0, ge=250.0, le=100_000.0)
+
+    @model_validator(mode="after")
+    def _validate_country_scope(self) -> SimulateRequest:
+        if self.region == "Country" and not self.country_iso3:
+            raise ValueError("country_iso3 is required when region is 'Country'.")
+        return self
 
 
 class SimulateResponse(BaseModel):

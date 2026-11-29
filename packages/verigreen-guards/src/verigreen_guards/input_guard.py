@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import re
+import unicodedata
+from collections.abc import Mapping
+from typing import Any
 from urllib.parse import urlparse
 
 ALLOWED_OPEN_DATA_HOSTS: frozenset[str] = frozenset(
@@ -23,6 +26,15 @@ INJECTION_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"system\s+prompt|developer\s+message", re.IGNORECASE),
 )
 
+_ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\ufeff]")
+
+
+def _normalize_for_scan(text: str) -> str:
+    """Strip zero-width obfuscation and collapse whitespace before pattern matching."""
+    normalized = unicodedata.normalize("NFKC", text)
+    cleaned = _ZERO_WIDTH_RE.sub("", normalized)
+    return re.sub(r"\s+", " ", cleaned)
+
 
 def validate_https_url(url: str, allowed_hosts: frozenset[str] = ALLOWED_OPEN_DATA_HOSTS) -> str:
     """Validate that an external data URL uses HTTPS and an explicitly allowlisted hostname."""
@@ -39,9 +51,30 @@ def validate_archive_budget(size_bytes: int, max_bytes: int = MAX_DOWNLOAD_BYTES
 
 
 def detect_prompt_injection(ocr_text: str) -> list[str]:
-    """Scan OCR/invoice text for embedded prompt-injection instructions."""
+    """Scan normalized OCR/text strings for embedded prompt-injection instructions."""
+    if not ocr_text:
+        return []
+    candidate = _normalize_for_scan(ocr_text)
     hits: list[str] = []
     for pattern in INJECTION_PATTERNS:
-        if pattern.search(ocr_text):
+        if pattern.search(candidate):
             hits.append(pattern.pattern)
     return hits
+
+
+def scan_application_text_fields(payload: Mapping[str, Any]) -> list[str]:
+    """Scan OCR and free-text application fields (industry, identifiers, notes) for injection."""
+    fields_to_check = (
+        "ocr_text",
+        "industry_isic",
+        "proof_phash",
+        "agent_id",
+        "country_iso3",
+        "notes",
+    )
+    hits: list[str] = []
+    for field_name in fields_to_check:
+        val = payload.get(field_name)
+        if isinstance(val, str) and val.strip():
+            hits.extend(detect_prompt_injection(val))
+    return list(dict.fromkeys(hits))

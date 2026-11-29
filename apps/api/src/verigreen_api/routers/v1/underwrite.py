@@ -35,13 +35,32 @@ def _to_response(raw: dict[str, Any]) -> UnderwriteResponse:
     )
 
 
+def _map_domain_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, KeyError):
+        return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    if isinstance(exc, PermissionError):
+        return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+    if isinstance(exc, ValueError):
+        msg = str(exc)
+        code = (
+            status.HTTP_409_CONFLICT
+            if ("Duplicate" in msg or "awaiting" in msg)
+            else status.HTTP_400_BAD_REQUEST
+        )
+        return HTTPException(status_code=code, detail=msg)
+    return HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc))
+
+
 @router.post("", response_model=UnderwriteResponse)
 def run_underwriting(
     req: UnderwriteRequest,
     container: Annotated[AppContainer, Depends(get_container)],
 ) -> UnderwriteResponse:
     """Execute Phases 1-5 through LangGraph until terminal rejection or HITL interrupt()."""
-    raw = container.runner.start(req.model_dump(exclude_none=True))
+    try:
+        raw = container.runner.start(req.model_dump(exclude_none=True))
+    except (ValueError, PermissionError, KeyError) as exc:
+        raise _map_domain_error(exc) from exc
     return _to_response(raw)
 
 
@@ -54,16 +73,8 @@ def submit_human_consent(
     """Resume paused LangGraph interrupt() after explicit borrower approval or decline."""
     try:
         raw = container.runner.resume_consent(application_id, approved=body.approved)
-    except KeyError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Application '{application_id}' was not found.",
-        ) from exc
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=str(exc),
-        ) from exc
+    except (KeyError, ValueError, PermissionError) as exc:
+        raise _map_domain_error(exc) from exc
     return _to_response(raw)
 
 
@@ -76,10 +87,14 @@ async def stream_underwriting(
     payload = req.model_dump(exclude_none=True)
 
     async def _event_generator() -> AsyncIterator[str]:
-        async for evt in container.runner.astream_phases(payload):
-            event_name = str(evt.get("event", "phase_update"))
-            encoded = json.dumps(evt, default=str)
-            yield f"event: {event_name}\ndata: {encoded}\n\n"
+        try:
+            async for evt in container.runner.astream_phases(payload):
+                event_name = str(evt.get("event", "phase_update"))
+                encoded = json.dumps(evt, default=str)
+                yield f"event: {event_name}\ndata: {encoded}\n\n"
+        except Exception as exc:
+            err_payload = json.dumps({"event": "error", "detail": str(exc)}, default=str)
+            yield f"event: error\ndata: {err_payload}\n\n"
 
     return StreamingResponse(
         _event_generator(),

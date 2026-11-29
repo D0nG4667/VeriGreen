@@ -6,6 +6,8 @@ requires-python = ">=3.12"
 dependencies = [
     "verigreen-guards",
     "langsmith>=0.3",
+    "opentelemetry-api>=1.28",
+    "opentelemetry-sdk>=1.28",
 ]
 
 [tool.uv.sources]

@@ -34,3 +34,6 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/verigreen_ai"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"prompts" = "verigreen_ai/prompts_yaml"
