@@ -2,17 +2,97 @@
 
 from __future__ import annotations
 
+import pytest
 from fastapi.testclient import TestClient
 
-from verigreen_api.main import app
+from verigreen_api.config import Settings
+from verigreen_api.main import app, create_app
 
 
-def test_health_endpoint_contract() -> None:
+def test_root_and_health_endpoint_contract() -> None:
     client = TestClient(app)
+    root_resp = client.get("/")
+    assert root_resp.status_code == 200
+    assert root_resp.json() == {
+        "service": "verigreen-api",
+        "status": "ok",
+        "version": "0.1.0",
+        "docs": "/docs",
+        "health": "/health",
+    }
+
     resp = client.get("/health")
     assert resp.status_code == 200
     assert resp.json() == {"status": "ok", "service": "verigreen-api", "version": "0.1.0"}
     assert "X-Request-ID" in resp.headers
+
+
+def test_cors_settings_parsing_and_preflight_behavior(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Default origins include localhost and 127.0.0.1
+    monkeypatch.delenv("CORS_ORIGINS", raising=False)
+    monkeypatch.delenv("CORS_ORIGIN_REGEX", raising=False)
+    default_settings = Settings(_env_file=None)
+    assert default_settings.cors_origins == ["http://localhost:3000", "http://127.0.0.1:3000"]
+    assert default_settings.cors_origin_regex is None
+
+    # JSON array input with trailing slashes stripped
+    monkeypatch.setenv(
+        "CORS_ORIGINS",
+        '["https://verigreen.vercel.app/","http://localhost:3000/"]',
+    )
+    json_settings = Settings(_env_file=None)
+    assert json_settings.cors_origins == ["https://verigreen.vercel.app", "http://localhost:3000"]
+
+    # Comma-separated input with whitespace and trailing slashes stripped
+    monkeypatch.setenv(
+        "CORS_ORIGINS",
+        " https://verigreen.vercel.app/ , http://localhost:3000/ , https://verigreen.vercel.app ",
+    )
+    monkeypatch.setenv("CORS_ORIGIN_REGEX", r"^https://.*verigreen.*\.vercel\.app$")
+    csv_settings = Settings(_env_file=None)
+    assert csv_settings.cors_origins == ["https://verigreen.vercel.app", "http://localhost:3000"]
+    assert csv_settings.cors_origin_regex == r"^https://.*verigreen.*\.vercel\.app$"
+
+    # Empty regex string normalizes cleanly to None
+    monkeypatch.setenv("CORS_ORIGIN_REGEX", "   ")
+    assert Settings(_env_file=None).cors_origin_regex is None
+
+    # Preflight OPTIONS checks on freshly configured app
+    monkeypatch.setenv("CORS_ORIGIN_REGEX", r"^https://.*verigreen.*\.vercel\.app$")
+    cors_client = TestClient(create_app())
+
+    allowed = cors_client.options(
+        "/api/v1/underwrite",
+        headers={
+            "Origin": "https://verigreen.vercel.app",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
+    assert allowed.status_code == 200
+    assert allowed.headers.get("access-control-allow-origin") == "https://verigreen.vercel.app"
+
+    preview = cors_client.options(
+        "/api/v1/quadrants",
+        headers={
+            "Origin": "https://verigreen-git-preview-abc.vercel.app",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert preview.status_code == 200
+    assert (
+        preview.headers.get("access-control-allow-origin")
+        == "https://verigreen-git-preview-abc.vercel.app"
+    )
+
+    rejected = cors_client.options(
+        "/api/v1/underwrite",
+        headers={
+            "Origin": "https://unapproved-origin.invalid",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
+    assert rejected.status_code == 400
+    assert "access-control-allow-origin" not in rejected.headers
 
 
 def test_openapi_schema_generated() -> None:
