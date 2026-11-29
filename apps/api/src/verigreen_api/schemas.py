@@ -50,6 +50,35 @@ class ConsentRequest(BaseModel):
     approved: bool
 
 
+class OfferTermsDTO(BaseModel):
+    """Amortized offer computed by verigreen-domain from a Z3-proven discount."""
+
+    principal_usd: float
+    term_months: int
+    base_rate_bps: int
+    green_rate_discount_bps: int
+    approved_rate_bps: int
+    base_monthly_payment_usd: float
+    monthly_payment_usd: float
+    base_total_interest_usd: float
+    total_interest_usd: float
+    interest_saved_usd: float
+
+
+class Sdg12ImpactDTO(BaseModel):
+    """Modelled SDG 12 estimate anchored on the borrower's verified country Ember factor."""
+
+    country_iso3: str
+    method_id: str
+    is_estimate: bool = True
+    annual_grid_kwh: float
+    kwh_displaced_annual: float
+    tco2e_avoided_annual: float
+    grid_factor_gco2_per_kwh: float | None = None
+    grid_factor_source_id: Literal["ember_country", "unavailable"]
+    method_note: str
+
+
 class UnderwriteResponse(BaseModel):
     """Unified underwriting response serialized for Next.js 16 and REST clients."""
 
@@ -70,6 +99,8 @@ class UnderwriteResponse(BaseModel):
     record_hash: str | None = None
     interrupt_payload: list[dict[str, Any]] = Field(default_factory=list)
     phase_trace: list[dict[str, Any]] = Field(default_factory=list)
+    offer_terms: OfferTermsDTO | None = None
+    sdg12_impact: Sdg12ImpactDTO | None = None
 
 
 class ReplayScenarioSummary(BaseModel):

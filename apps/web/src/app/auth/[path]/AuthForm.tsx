@@ -112,14 +112,13 @@ export function AuthForm({ mode, authConfigured }: AuthFormProps) {
     <div className="mx-auto max-w-md space-y-6 rounded-xl border border-vg-border-200 bg-white p-6 shadow-sm">
       <div className="space-y-1">
         <p className="text-xs font-semibold tracking-wide text-vg-emerald-700 uppercase">
-          Neon Managed Better Auth (ADR-009)
+          Secure pilot sign-in
         </p>
         <h1 className="text-xl font-bold text-vg-forest-950">
-          {isSignUp ? "Create Pilot Account" : "Sign In to Pilot Workbench"}
+          {isSignUp ? "Create your pilot account" : "Sign in to your pilot account"}
         </h1>
         <p className="text-xs text-vg-ink-600">
-          Zero-key hackathon replays remain open on the home screen. Sign in to access tenant
-          sessions and authenticated database checks.
+          You can try VeriGreen without an account. Sign in to save your bank pilot sessions.
         </p>
       </div>
 

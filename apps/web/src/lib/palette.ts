@@ -1,4 +1,5 @@
 export const VERIGREEN_CHART_PALETTE = {
+  white: "#FFFFFF",
   forest950: "#071A12",
   forest900: "#0C291D",
   emerald700: "#0D7A4E",

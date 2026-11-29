@@ -230,10 +230,10 @@ export const VERIGREEN_USER_STORIES: readonly UserStory[] = [
     problemSolved:
       "Field apps fail completely when 3G drops in rural zones, and naive tariff checks falsely flag $0 grid electricity bills as arithmetic anomalies.",
     steps: [
-      "Checks the live Online/Offline Operational Badge in the top header (automatically indicating Offline: Browser Parity when FastAPI is unreachable).",
+      "Checks the connection badge in the top header, which switches to Offline mode automatically when the network drops.",
       "Selects UGA in the Edge Scanner Country dropdown, sets Verified Solar to 100% and Energy Spend to $0, and uploads the cooperative's meter proof.",
       "VeriGreen's off-grid solar rule skips false SK_TARIFF alerts and evaluates Z3 covenants deterministically over the governed 231-sovereign snapshot.",
-      "Clicks Retry Live API in the status bar once connectivity returns to persist the application to FastAPI + Neon PostgreSQL.",
+      "Taps Reconnect once signal returns so the application is saved to the bank ledger.",
     ],
     verifiedOutputs: [
       "Always-Visible Online vs. Offline Runtime Status Indicator",
@@ -256,11 +256,11 @@ export const VERIGREEN_USER_STORIES: readonly UserStory[] = [
     steps: [
       "Explores all public VeriGreen surfaces (/, /simulator, /trace, /ontology, /use-cases) with zero keys required.",
       "Compares Kenya (KEN), Uganda (UGA), Ethiopia (ETH), Nigeria (NGA), Brazil (BRA), and Norway (NOR) across Quadrant Map and Policy Simulator.",
-      "Signs into Pilot Account (/account) via Managed Better Auth (@neon/auth) backed by Neon PostgreSQL 16 + pgvector.",
+      "Signs into the Pilot Account (/account) with secure bank pilot sign-in backed by a managed cloud database.",
       "Confirms live Neon database connectivity, pgvector extension status, and 231 seeded sovereign rows inside the runtime diagnostics popover.",
     ],
     verifiedOutputs: [
-      "Zero-Key Public Evaluation Routes + Optional Neon Better Auth Tenant",
+      "Open public evaluation pages plus optional secure pilot sign-in",
       "Neon PostgreSQL 16 + pgvector Live Health Diagnostics",
       "End-to-End Auditable Sovereign & Transaction Data Stack",
     ],

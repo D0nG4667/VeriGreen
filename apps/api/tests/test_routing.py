@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -189,6 +190,35 @@ def test_langgraph_missing_evidence_skeptic_z3_hitl_and_sse() -> None:
     assert sse.status_code == 200
     assert "event: phase_update" in sse.text
     assert "event: workflow_complete" in sse.text
+
+    # Stream frames expose only phase markers, and the final frame is a typed UnderwriteResponse
+    frames = [
+        json.loads(line[5:].strip()) for line in sse.text.splitlines() if line.startswith("data:")
+    ]
+    phase_frames = [f for f in frames if f.get("event") == "phase_update"]
+    assert {f["node"] for f in phase_frames} >= {
+        "plan_node",
+        "execute_node",
+        "analyze_node",
+        "skeptic_challenge_node",
+        "coverage_gap_and_z3_finalize_gate_node",
+    }
+    for pf in phase_frames:
+        assert set(pf["data"].keys()) == {"phase_trace"}
+        assert "raw_application" not in json.dumps(pf)
+    complete = next(f for f in frames if f.get("event") == "workflow_complete")
+    final = complete["data"]
+    assert final["final_decision"] == "AWAITING_CONSENT"
+    assert final["offer_terms"]["approved_rate_bps"] == final["z3_result"]["approved_rate_bps"]
+    assert final["offer_terms"]["interest_saved_usd"] > 0
+    assert final["sdg12_impact"]["grid_factor_source_id"] == "ember_country"
+    assert final["sdg12_impact"]["is_estimate"] is True
+    assert final["sdg12_impact"]["tco2e_avoided_annual"] > 0
+
+    # Rejected / missing-evidence responses never carry offer terms
+    assert miss.json()["offer_terms"] is None
+    assert inj.json()["offer_terms"] is None
+    assert paused.json()["offer_terms"]["principal_usd"] == 1000.0
 
 
 def test_ontology_hash_rows_normalizes_postgres_decimal_and_uuid() -> None:

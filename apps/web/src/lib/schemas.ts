@@ -78,6 +78,37 @@ export const PhaseTraceStepSchema = z.object({
   detail: z.string().optional(),
 });
 
+export type PhaseTraceStep = z.infer<typeof PhaseTraceStepSchema>;
+
+export const OfferTermsSchema = z.object({
+  principal_usd: z.number(),
+  term_months: z.number(),
+  base_rate_bps: z.number(),
+  green_rate_discount_bps: z.number(),
+  approved_rate_bps: z.number(),
+  base_monthly_payment_usd: z.number(),
+  monthly_payment_usd: z.number(),
+  base_total_interest_usd: z.number(),
+  total_interest_usd: z.number(),
+  interest_saved_usd: z.number(),
+});
+
+export type OfferTerms = z.infer<typeof OfferTermsSchema>;
+
+export const Sdg12ImpactSchema = z.object({
+  country_iso3: z.string(),
+  method_id: z.string(),
+  is_estimate: z.boolean(),
+  annual_grid_kwh: z.number(),
+  kwh_displaced_annual: z.number(),
+  tco2e_avoided_annual: z.number(),
+  grid_factor_gco2_per_kwh: z.number().nullable(),
+  grid_factor_source_id: z.enum(["ember_country", "unavailable"]),
+  method_note: z.string(),
+});
+
+export type Sdg12Impact = z.infer<typeof Sdg12ImpactSchema>;
+
 export const ReaChainEventSchema = z.object({
   event_id: z.number(),
   application_id: z.string().optional(),
@@ -113,9 +144,24 @@ export const UnderwriteResponseSchema = z.object({
   record_hash: z.string().nullable().optional(),
   interrupt_payload: z.array(z.record(z.string(), z.unknown())),
   phase_trace: z.array(PhaseTraceStepSchema),
+  offer_terms: OfferTermsSchema.nullable().optional(),
+  sdg12_impact: Sdg12ImpactSchema.nullable().optional(),
 });
 
 export type UnderwriteResponse = z.infer<typeof UnderwriteResponseSchema>;
+
+export const StreamPhaseFrameSchema = z.object({
+  event: z.literal("phase_update"),
+  node: z.string(),
+  application_id: z.string().nullable().optional(),
+  data: z.object({ phase_trace: z.array(PhaseTraceStepSchema) }),
+});
+
+export const StreamCompleteFrameSchema = z.object({
+  event: z.literal("workflow_complete"),
+  application_id: z.string().nullable().optional(),
+  data: UnderwriteResponseSchema,
+});
 
 export const ReplayScenarioSummarySchema = z.object({
   replay_id: z.string(),

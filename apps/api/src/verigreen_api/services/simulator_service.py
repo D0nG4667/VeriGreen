@@ -46,6 +46,15 @@ class SimulatorService:
         data = _load_gold_json(str(q_path), q_path.stat().st_mtime_ns)
         return dict(data) if isinstance(data, dict) else {}
 
+    def get_ember_factor(self, iso3: str) -> float | None:
+        """Return the verified country Ember grid factor (gCO2/kWh) or None when unavailable."""
+        target = iso3.strip().upper()
+        for row in self._load_sovereigns():
+            if str(row.get("iso3", "")).upper() == target:
+                raw = row.get("ext_ember_gco2_per_kwh")
+                return float(raw) if isinstance(raw, (int, float)) else None
+        return None
+
     def get_quadrants_snapshot(self) -> dict[str, Any]:
         metrics = self._load_metrics()
         quality = self._load_quality_report()

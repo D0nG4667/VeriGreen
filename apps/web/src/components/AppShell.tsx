@@ -51,11 +51,11 @@ function ConnectionStatusBadge() {
   const label =
     connectionState === "online"
       ? neonConnected
-        ? "Online: FastAPI + Neon"
-        : "Online: FastAPI Edge"
+        ? "Live: verified data"
+        : "Live"
       : connectionState === "offline"
-        ? "Offline: Browser Parity"
-        : "Checking Backend...";
+        ? "Offline mode"
+        : "Connecting...";
 
   return (
     <div ref={popoverRef} className="relative">
@@ -76,9 +76,7 @@ function ConnectionStatusBadge() {
       {open ? (
         <div className="absolute right-0 z-50 mt-2 w-80 rounded-lg border border-vg-border-200 bg-white p-3.5 text-xs text-vg-ink-900 shadow-lg">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-display font-bold text-vg-forest-950">
-              Runtime Mode Diagnostics
-            </span>
+            <span className="font-display font-bold text-vg-forest-950">Connection details</span>
             <button
               type="button"
               onClick={() => void recheck()}
@@ -149,10 +147,9 @@ function OfflineModeStrip() {
     <div className="border-b border-vg-amber-500/40 bg-vg-amber-100 px-4 py-2 text-xs text-vg-ink-900">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
         <p>
-          <span className="font-semibold text-vg-forest-950">Offline Browser Parity Active: </span>
-          FastAPI backend (<span className="font-mono">{API_BASE}</span>) is unreachable. Quadrants,
-          Policy Simulator, Certified SQL, and Underwriting are running deterministically over the
-          governed 231-sovereign Gold snapshot.
+          <span className="font-semibold text-vg-forest-950">You are offline. </span>
+          Results use saved official data for 231 countries and are marked as offline estimates
+          until the live service reconnects.
         </p>
         <button
           type="button"
@@ -160,7 +157,7 @@ function OfflineModeStrip() {
           className="inline-flex items-center gap-1 rounded border border-vg-amber-500 bg-white px-2.5 py-1 font-mono text-[11px] font-semibold text-vg-forest-950 hover:bg-vg-surface-50"
         >
           <RefreshCw className="h-3 w-3" />
-          <span>Retry Live API</span>
+          <span>Reconnect</span>
         </button>
       </div>
     </div>
@@ -190,7 +187,7 @@ function AppShellInner({ children }: Readonly<{ children: ReactNode }>) {
                 10Alytics Hackathon 2026 | Track 2 &amp; UN SDG 12
               </p>
               <p className="text-xs text-white/75">
-                Zero-Key Dual-Surface Inclusive Green Underwriting
+                Proof-verified green credit for small businesses
               </p>
             </div>
           </div>
