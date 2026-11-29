@@ -1,0 +1,224 @@
+import { z } from "zod";
+import type { components } from "./api-types.generated";
+
+export type OpenApiUnderwriteRequest = Partial<components["schemas"]["UnderwriteRequest"]> &
+  Pick<
+    components["schemas"]["UnderwriteRequest"],
+    "requested_loan_usd" | "monthly_verified_revenue_usd"
+  >;
+export type OpenApiSimulateRequest = Partial<components["schemas"]["SimulateRequest"]>;
+
+export const HeadlineKpisSchema = z.object({
+  verified_sovereigns_count: z.number(),
+  quarantined_sovereigns_count: z.number(),
+  underserved_green_alpha_global_count: z.number().optional(),
+  underserved_green_alpha_africa_count: z.number(),
+  africa_verified_count: z.number().optional(),
+  mean_africa_ember_gco2_per_kwh: z.number(),
+  mean_africa_findex_account_pct: z.number().optional(),
+});
+
+export const SovereignPointSchema = z.object({
+  iso3: z.string(),
+  country_name: z.string(),
+  latest_year: z.number().optional(),
+  is_africa: z.boolean(),
+  axis1_financial_access_score: z.number(),
+  axis2_resource_efficiency_score: z.number(),
+  has_complete_dual_axis_evidence: z.boolean(),
+  quadrant_id: z.string(),
+  verigreen_quadrant: z.string(),
+  findex_account_pct: z.number().nullable().optional(),
+  ext_ember_gco2_per_kwh: z.number().nullable().optional(),
+  ext_unep_dmc_per_gdp: z.number().nullable().optional(),
+});
+
+export type SovereignPoint = z.infer<typeof SovereignPointSchema>;
+
+export const ShapDriverSchema = z.object({
+  axis: z.string().optional(),
+  driver_method: z.string().optional(),
+  feature: z.string(),
+  display_name: z.string().optional(),
+  feature_value: z.number().nullable().optional(),
+  shap_impact: z.number(),
+  direction: z.string(),
+});
+
+export type ShapDriver = z.infer<typeof ShapDriverSchema>;
+
+export const Z3ResultSchema = z.object({
+  z3_status: z.enum(["SAT", "UNSAT", "SKIPPED"]),
+  approved_eligible: z.boolean().optional(),
+  green_rate_discount_bps: z.number().default(0),
+  approved_rate_bps: z.number().optional(),
+  violated_covenants: z.array(z.string()).default([]),
+});
+
+export type Z3Result = z.infer<typeof Z3ResultSchema>;
+
+export const MlScoringSchema = z.object({
+  execution_id: z.string().optional(),
+  country_iso3: z.string().optional(),
+  access_prob: z.number().default(0),
+  green_score: z.number().default(0),
+  driver_method: z.string().optional(),
+  model_version: z.string().optional(),
+  scoring_mode: z.string().optional(),
+  top_5_shap_drivers: z.array(ShapDriverSchema).default([]),
+});
+
+export type MlScoring = z.infer<typeof MlScoringSchema>;
+
+export const PhaseTraceStepSchema = z.object({
+  phase: z.string(),
+  status: z.string(),
+  summary: z.string().optional(),
+  detail: z.string().optional(),
+});
+
+export const ReaChainEventSchema = z.object({
+  event_id: z.number(),
+  event_type: z.string(),
+  execution_id: z.string(),
+  prev_hash: z.string(),
+  record_hash: z.string(),
+  created_at_iso: z.string(),
+  payload: z.record(z.string(), z.unknown()),
+});
+
+export const UnderwriteResponseSchema = z.object({
+  application_id: z.string(),
+  country_iso3: z.string(),
+  final_decision: z.enum([
+    "PENDING",
+    "AWAITING_CONSENT",
+    "APPROVED",
+    "REJECTED",
+    "MISSING_EVIDENCE",
+  ]),
+  skeptic_verdict: z.enum(["PENDING", "SURVIVED", "REFUTED", "INCOMPLETE"]),
+  skeptic_rule_hits: z.array(z.string()),
+  skeptic_findings: z.array(z.string()),
+  missing_artifacts: z.array(z.string()),
+  z3_result: Z3ResultSchema,
+  ml_scoring: MlScoringSchema,
+  ontology_context: z.record(z.string(), z.unknown()),
+  analysis_memo: z.string(),
+  evidence_call_ids: z.array(z.string()),
+  record_hash: z.string().nullable().optional(),
+  interrupt_payload: z.array(z.record(z.string(), z.unknown())),
+  phase_trace: z.array(PhaseTraceStepSchema),
+});
+
+export type UnderwriteResponse = z.infer<typeof UnderwriteResponseSchema>;
+
+export const ReplayScenarioSummarySchema = z.object({
+  replay_id: z.string(),
+  title: z.string(),
+  country_iso3: z.string(),
+  outcome_label: z.string(),
+  final_decision: z.string(),
+  z3_status: z.string(),
+  skeptic_verdict: z.string(),
+  green_rate_discount_bps: z.number(),
+});
+
+export type ReplayScenarioSummary = z.infer<typeof ReplayScenarioSummarySchema>;
+
+export const ReplayTraceResponseSchema = ReplayScenarioSummarySchema.extend({
+  summary_banner: z.string(),
+  ml_scoring: MlScoringSchema,
+  z3_result: Z3ResultSchema,
+  skeptic_rule_hits: z.array(z.string()),
+  skeptic_findings: z.array(z.string()),
+  evidence_call_ids: z.array(z.string()),
+  phase_trace: z.array(PhaseTraceStepSchema),
+  rea_chain: z.array(ReaChainEventSchema),
+  chain_verified: z.boolean(),
+  sdg12_impact: z.record(z.string(), z.unknown()),
+});
+
+export type ReplayTraceResponse = z.infer<typeof ReplayTraceResponseSchema>;
+
+export const QuadrantsResponseSchema = z.object({
+  headline_kpis: HeadlineKpisSchema,
+  quadrant_counts_global: z.record(z.string(), z.number()),
+  quadrant_counts_africa: z.record(z.string(), z.number()),
+  sovereigns: z.array(SovereignPointSchema),
+});
+
+export type QuadrantsResponse = z.infer<typeof QuadrantsResponseSchema>;
+
+export const SimulateResponseSchema = z.object({
+  region: z.string(),
+  country_iso3: z.string().nullable(),
+  eligible_markets_count: z.number(),
+  underserved_alpha_markets_count: z.number(),
+  msmes_banked_projected: z.number(),
+  capital_deployed_usd: z.number(),
+  capital_shifted_to_alpha_usd: z.number(),
+  energy_mwh_displaced_annual: z.number(),
+  co2e_tonnes_avoided_annual: z.number(),
+  material_intensity_reduction_pct: z.number(),
+  weighted_ember_gco2_per_kwh: z.number(),
+  estimated_borrower_interest_saved_usd: z.number(),
+});
+
+export type SimulateResponse = z.infer<typeof SimulateResponseSchema>;
+
+export const AuditVerifyResponseSchema = z.object({
+  valid: z.boolean(),
+  checked_count: z.number(),
+  corrupted_event_id: z.number().nullable().optional(),
+  reason: z.string(),
+});
+
+export type AuditVerifyResponse = z.infer<typeof AuditVerifyResponseSchema>;
+
+export const SimulateTamperResponseSchema = z.object({
+  tampered: z.boolean(),
+  target_event_id: z.number().nullable().optional(),
+  chain_valid: z.boolean(),
+  checked_count: z.number(),
+  corrupted_event_id: z.number().nullable().optional(),
+  reason: z.string(),
+  live_ledger_intact: z.boolean(),
+});
+
+export type SimulateTamperResponse = z.infer<typeof SimulateTamperResponseSchema>;
+
+export const OntologyKPIItemSchema = z.object({
+  kpi_id: z.string(),
+  name: z.string(),
+  term_id: z.string(),
+  description: z.string(),
+  tables: z.array(z.string()),
+  grain_note: z.string(),
+  sql: z.string(),
+});
+
+export const OntologyKPIsResponseSchema = z.object({
+  database_role: z.string(),
+  kpis: z.array(OntologyKPIItemSchema),
+});
+
+export type OntologyKPIItem = z.infer<typeof OntologyKPIItemSchema>;
+export type OntologyKPIsResponse = z.infer<typeof OntologyKPIsResponseSchema>;
+
+export const OntologyAskResponseSchema = z.object({
+  question: z.string(),
+  answerable: z.boolean(),
+  status: z.enum(["ANSWERED", "UNANSWERABLE"]),
+  answer_summary: z.string(),
+  certified_kpi_id: z.string(),
+  sql_query: z.string(),
+  result_sha256: z.string(),
+  evidence_call_id: z.string(),
+  row_count: z.number(),
+  truncated: z.boolean(),
+  rows: z.array(z.record(z.string(), z.unknown())),
+  source_mode: z.enum(["auto_ontology_mcp", "certified_sql_fallback"]),
+});
+
+export type OntologyAskResponse = z.infer<typeof OntologyAskResponseSchema>;
