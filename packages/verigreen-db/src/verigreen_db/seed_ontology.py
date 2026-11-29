@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import argparse
 import json
+import os
 import sqlite3
+import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+import psycopg
 from sqlalchemy import create_engine, text
 
 from verigreen_db.repositories import StoredREAEvent
+from verigreen_db.session import normalize_postgres_url
 
 _DEFAULT_CORPORATE_BENCHMARKS: tuple[tuple[str, str, str, float, int, bool, float], ...] = (
     ("CORP-NGA-01", "NGA", "Agro-Processing & Cold Chain", 3.45, 7, True, 81.2),
@@ -357,11 +362,11 @@ def build_inmemory_sqlite_mirror(
 def seed_postgres_ontology_tables(database_url: str, repo_root: Path) -> dict[str, int]:
     """Upsert all mutable columns of analytical ontology tables into PostgreSQL 16."""
     datasets = load_ontology_datasets(repo_root)
-    engine = create_engine(database_url, pool_pre_ping=True)
+    engine = create_engine(normalize_postgres_url(database_url), pool_pre_ping=True)
     counts: dict[str, int] = {}
     try:
         with engine.begin() as conn:
-            for row in datasets["country_latest_quadrant"]:
+            if datasets["country_latest_quadrant"]:
                 conn.execute(
                     text(
                         """
@@ -395,9 +400,9 @@ def seed_postgres_ontology_tables(database_url: str, repo_root: Path) -> dict[st
                             mece_bucket_id = EXCLUDED.mece_bucket_id
                         """
                     ),
-                    row,
+                    datasets["country_latest_quadrant"],
                 )
-            for row in datasets["macro_green_finance_panel"]:
+            if datasets["macro_green_finance_panel"]:
                 conn.execute(
                     text(
                         """
@@ -425,9 +430,9 @@ def seed_postgres_ontology_tables(database_url: str, repo_root: Path) -> dict[st
                             verigreen_quadrant = EXCLUDED.verigreen_quadrant
                         """
                     ),
-                    row,
+                    datasets["macro_green_finance_panel"],
                 )
-            for row in datasets["corporate_sdg12_credit"]:
+            if datasets["corporate_sdg12_credit"]:
                 conn.execute(
                     text(
                         """
@@ -447,7 +452,7 @@ def seed_postgres_ontology_tables(database_url: str, repo_root: Path) -> dict[st
                             green_efficiency_score = EXCLUDED.green_efficiency_score
                         """
                     ),
-                    row,
+                    datasets["corporate_sdg12_credit"],
                 )
         counts = {
             "country_latest_quadrant": len(datasets["country_latest_quadrant"]),
@@ -457,3 +462,121 @@ def seed_postgres_ontology_tables(database_url: str, repo_root: Path) -> dict[st
     finally:
         engine.dispose()
     return counts
+
+
+def _default_sql_dir() -> Path:
+    return Path(__file__).resolve().parents[2] / "sql"
+
+
+def _default_repo_root() -> Path:
+    for parent in Path(__file__).resolve().parents:
+        if (parent / "pyproject.toml").is_file() and (parent / "data").is_dir():
+            return parent
+    return Path.cwd().resolve()
+
+
+def apply_postgres_schema(
+    database_url: str,
+    sql_dir: Path | None = None,
+    *,
+    apply_ro_role: bool = True,
+) -> tuple[str, ...]:
+    """Execute schema.sql and ontology_readonly_role.sql idempotently against Neon/Postgres."""
+    resolved_sql_dir = (sql_dir or _default_sql_dir()).resolve()
+    filenames = ["schema.sql"]
+    if apply_ro_role:
+        filenames.append("ontology_readonly_role.sql")
+    libpq_url = normalize_postgres_url(database_url, driver=None)
+    applied: list[str] = []
+    with psycopg.connect(libpq_url, autocommit=True) as conn, conn.cursor() as cur:
+        for name in filenames:
+            sql_path = resolved_sql_dir / name
+            if not sql_path.is_file():
+                raise FileNotFoundError(f"Required schema SQL file missing: {sql_path}")
+            cur.execute(sql_path.read_text(encoding="utf-8"))
+            applied.append(name)
+    return tuple(applied)
+
+
+def init_and_seed_postgres(
+    database_url: str,
+    repo_root: Path,
+    *,
+    apply_schema: bool = True,
+    apply_ro_role: bool = True,
+    seed: bool = True,
+    sql_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Initialize Neon/Postgres schema and upsert all analytical ontology tables."""
+    applied_scripts: tuple[str, ...] = ()
+    if apply_schema:
+        applied_scripts = apply_postgres_schema(
+            database_url,
+            sql_dir=sql_dir,
+            apply_ro_role=apply_ro_role,
+        )
+    seeded_counts: dict[str, int] = {}
+    if seed:
+        seeded_counts = seed_postgres_ontology_tables(database_url, repo_root)
+    return {
+        "applied_scripts": list(applied_scripts),
+        "seeded_counts": seeded_counts,
+    }
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """CLI entrypoint to initialize schema.sql, ontology role, and seed ontology tables on Neon/Postgres."""
+    parser = argparse.ArgumentParser(
+        description="Initialize VeriGreen PostgreSQL + pgvector schema and seed analytical ontology tables.",
+    )
+    parser.add_argument(
+        "--database-url",
+        type=str,
+        default=None,
+        help="Target PostgreSQL URL (defaults to DATABASE_URL_UNPOOLED then DATABASE_URL).",
+    )
+    parser.add_argument(
+        "--repo-root",
+        type=Path,
+        default=None,
+        help="Repository root containing data/processed/country_latest_quadrant.json.",
+    )
+    parser.add_argument(
+        "--schema-only",
+        action="store_true",
+        help="Apply schema/role SQL without seeding analytical rows.",
+    )
+    parser.add_argument(
+        "--skip-schema",
+        action="store_true",
+        help="Skip schema/role DDL and only upsert analytical rows.",
+    )
+    parser.add_argument(
+        "--skip-ro-role",
+        action="store_true",
+        help="Skip ontology_readonly_role.sql during schema initialization.",
+    )
+    args = parser.parse_args(list(argv) if argv is not None else None)
+
+    db_url = args.database_url or os.getenv("DATABASE_URL_UNPOOLED") or os.getenv("DATABASE_URL")
+    if not db_url:
+        print(
+            "Error: pass --database-url or set DATABASE_URL_UNPOOLED / DATABASE_URL.",
+            file=sys.stderr,
+        )
+        return 2
+
+    repo_root = (args.repo_root or _default_repo_root()).resolve()
+    result = init_and_seed_postgres(
+        db_url,
+        repo_root,
+        apply_schema=not args.skip_schema,
+        apply_ro_role=not args.skip_ro_role,
+        seed=not args.schema_only,
+    )
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

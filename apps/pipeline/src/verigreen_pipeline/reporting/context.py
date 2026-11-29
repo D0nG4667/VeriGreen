@@ -498,17 +498,23 @@ def build_roadmap_phases(ctx: ReportContext) -> tuple[RoadmapPhase, ...]:
     return (
         RoadmapPhase(
             horizon="Days 1-30",
-            title="Live Partner Sandbox and Receipt OCR Calibration",
-            owner="Risk and Partnerships",
-            deliverable=f"Pilot {ctx.underserved_green_alpha_africa_count} verified African Alpha markets with mobile receipt capture.",
-            target_kpi="Zero false approvals on forged bills; <12s triage latency.",
+            title="Pilot Sandbox, Better Auth RBAC and MinIO/S3 Capture",
+            owner="Risk, Platform and Security",
+            deliverable=(
+                f"Pilot {ctx.underserved_green_alpha_africa_count} verified African Alpha markets; "
+                "enable Better Auth JWKS roles and MinIO/S3 presigned binary receipt storage alongside zero-key replay."
+            ),
+            target_kpi="Zero false approvals on forged bills; 100% SHA-256 proof archival; <12s triage latency.",
         ),
         RoadmapPhase(
             horizon="Days 31-60",
-            title="Core Banking Webhook and Hash-Chain Audit Anchor",
+            title="Core Banking Webhook, WORM Storage and REA Audit Anchor",
             owner="Platform and Compliance",
-            deliverable="Attach SHA-256 REA ledger export and Z3 unsat-core remediation slips to core loan origination.",
-            target_kpi="100% deterministic Z3 covenant traceability on all credit committee files.",
+            deliverable=(
+                "Attach SHA-256 REA ledger export, Z3 unsat-core remediation slips, and KMS-encrypted S3/R2 "
+                "object retention to core loan origination."
+            ),
+            target_kpi="100% deterministic Z3 covenant and raw binary traceability on credit committee files.",
         ),
         RoadmapPhase(
             horizon="Days 61-90",

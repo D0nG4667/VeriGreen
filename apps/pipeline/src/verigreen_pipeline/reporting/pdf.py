@@ -1021,6 +1021,16 @@ def _render_audit_report(
         font_size=7.2,
         line_height=3.8,
     )
+    _callout(
+        pdf,
+        "Zero-Key Demo Boundary vs. Production Security & Object Storage Scaffold (ADR-009)",
+        "Hackathon builds retain Zero-Key Replay and zero-login access (ADR-006). Commercial bank cutover activates "
+        "Better Auth (PostgreSQL pg.Pool + JWKS RBAC across MSME, Bank, and Regulator roles) and MinIO/S3 presigned "
+        "binary proof capture anchored via object_sha256 inside the REA hash chain.",
+        fill_token="surface_50",
+        accent_token="emerald_700",
+        font_size=8.0,
+    )
 
     assert pdf.page_no() == 8, f"Executive Audit Report designed for 8 pages, got {pdf.page_no()}"
     pdf.output(str(out_path))
@@ -2288,8 +2298,8 @@ def _render_pitch_deck_pdf(
     )
     _callout(
         pdf,
-        "Day-1 Commercial Bank & DFI Integration Readiness",
-        "FastAPI OpenAPI 3.1 contracts generate strict TypeScript + Zod schemas directly for core banking connectors, while read-only PostgreSQL views serve compliance auditors out of the box.",
+        "Zero-Key Judge Replay + Production Auth & Object Storage Cutover (ADR-009)",
+        "FastAPI OpenAPI 3.1 + Zod contracts power zero-key judge replays today, while Better Auth JWKS RBAC and MinIO/S3 presigned binary storage lock commercial bank pilots.",
         y=162,
         fill_token="surface_50",
         accent_token="forest_900",

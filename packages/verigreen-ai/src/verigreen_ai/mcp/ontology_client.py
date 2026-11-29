@@ -10,15 +10,19 @@ import re
 from collections.abc import Coroutine, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import yaml
 from sqlalchemy import create_engine, text
 
 from verigreen_db.repositories import StoredREAEvent
 from verigreen_db.seed_ontology import build_inmemory_sqlite_mirror
+from verigreen_db.session import normalize_postgres_url
 from verigreen_observability.logger import get_logger
 
 _LOG = get_logger("verigreen.ontology")
@@ -143,8 +147,20 @@ def load_ossie_ontology(yaml_path: str) -> tuple[CertifiedKPI, ...]:
     return tuple(kpis)
 
 
+def _normalize_sql_value(val: Any) -> Any:
+    """Convert Postgres driver types (Decimal, datetime, UUID) to canonical JSON-safe primitives."""
+    if isinstance(val, Decimal):
+        return float(val)
+    if isinstance(val, (datetime, date)):
+        return val.isoformat()
+    if isinstance(val, UUID):
+        return str(val)
+    return val
+
+
 def _hash_rows(rows: list[dict[str, Any]]) -> str:
-    canonical = json.dumps(rows, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    normalized = [{k: _normalize_sql_value(v) for k, v in row.items()} for row in rows]
+    canonical = json.dumps(normalized, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
@@ -215,7 +231,10 @@ class AutoOntologyMCPClient:
         else:
             self._enable_mcp = enable_mcp
         raw_pg_url = ontology_database_url or os.getenv("ONTOLOGY_DATABASE_URL", "")
-        self._ontology_db_url: str | None = raw_pg_url.strip() or None
+        cleaned_pg_url = raw_pg_url.strip()
+        self._ontology_db_url: str | None = (
+            normalize_postgres_url(cleaned_pg_url) if cleaned_pg_url else None
+        )
         self._yaml_path = (ontology_yaml or (self._root / DEFAULT_ONTOLOGY_YAML_REL)).resolve()
         self._kpis = load_ossie_ontology(str(self._yaml_path))
 
@@ -317,7 +336,10 @@ class AutoOntologyMCPClient:
             with engine.connect() as conn:
                 conn.execution_options(isolation_level="AUTOCOMMIT")
                 res = conn.execute(text(safe_sql), params or {})
-                return [dict(row) for row in res.mappings().fetchmany(MAX_CERTIFIED_ROWS)]
+                return [
+                    {k: _normalize_sql_value(v) for k, v in dict(row).items()}
+                    for row in res.mappings().fetchmany(MAX_CERTIFIED_ROWS)
+                ]
         finally:
             engine.dispose()
 

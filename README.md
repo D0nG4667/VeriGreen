@@ -89,9 +89,9 @@ Judges can evaluate the complete VeriGreen loop with **zero external LLM API key
 
 ## Repository Structure & Deliverables
 
-- **Executive Deliverables (`reports/` & `docs/`):**
-  - [docs/PROPOSAL.md](docs/PROPOSAL.md) & [docs/IMPACT_ASSESSMENT.md](docs/IMPACT_ASSESSMENT.md)
-  - [docs/ACCURACY_REPORT.md](docs/ACCURACY_REPORT.md) & Architectural Decision Records (`docs/adr/ADR-001`..`ADR-008`)
+- **Executive Deliverables & Architecture Plans (`reports/` & `docs/`):**
+  - [docs/PROPOSAL.md](docs/PROPOSAL.md), [docs/IMPACT_ASSESSMENT.md](docs/IMPACT_ASSESSMENT.md), and [docs/PRODUCTION_SECURITY_STORAGE_PLAN.md](docs/PRODUCTION_SECURITY_STORAGE_PLAN.md) (Better Auth JWKS + MinIO/S3 production hardening plan preserving Zero-Key Hackathon Replay)
+  - [docs/ACCURACY_REPORT.md](docs/ACCURACY_REPORT.md) & Architectural Decision Records (`docs/adr/ADR-001`..`ADR-009`)
   - `reports/VeriGreen_Executive_Audit_Report.pdf` (8 pages), `reports/VeriGreen_Decision_Brief.pdf` (2 pages), `reports/VeriGreen_Technical_Monograph.pdf` (8 pages)
   - `reports/VeriGreen_Pitch_Deck.pptx` (12 slides w/ embedded Matplotlib PNGs) & `reports/VeriGreen_Pitch_Deck.pdf` (12 pages)
   - `reports/VeriGreen_Financial_Impact_Model.xlsx` (6 dynamic tabs: `SUM`/`SUMPRODUCT`/`IFERROR`), `reports/charts/01..13*.svg`, `reports/charts/png/*.png`, and `reports/pdf_layout_audit.json`
@@ -142,3 +142,27 @@ docker compose up -d
 # Optional NVIDIA Auto Ontology profile:
 docker compose --profile ontology up -d
 ```
+
+## Live Cloud Deployment (Vercel + FastAPI Cloud + Neon Postgres)
+
+1. **Provision and Seed Neon PostgreSQL 16 + `pgvector` + Managed Auth:**
+
+   ```powershell
+   neon login
+   neon init -y --org-id <org-id> --project-id <project-id> --branch production --services postgres,auth
+   neon deploy
+   # Initialize schema.sql, Neon-safe verigreen_ontology_ro role, and seed analytical tables (prefers DATABASE_URL_UNPOOLED):
+   uv run python -m verigreen_db.seed_ontology
+   # Rotate the read-only ontology role password before exposing production endpoints:
+   # ALTER ROLE verigreen_ontology_ro WITH PASSWORD '<strong-password>';
+   ```
+
+2. **Deploy FastAPI Inference Edge (`apps/api/` on FastAPI Cloud or Docker):**
+   - Set **Application Directory** to `apps/api` (or use `apps/api/Dockerfile` from repo root, which bundles the `.joblib` models and `country_latest_quadrant.json` at `REPO_ROOT=/app`; if deploying `apps/api` standalone without Docker, copy/mount `data/processed/{inclusion_model,efficiency_model}.joblib`, `data/processed/country_latest_quadrant.json`, and `docs/ontology/` and set `REPO_ROOT`). `apps/api/pyproject.toml` declares `[tool.fastapi] entrypoint = "verigreen_api.main:app"`.
+   - Set runtime environment variables: `DATABASE_URL` (pooled Neon URL with `?sslmode=require`), `USE_POSTGRES=true`, `REPO_ROOT=/app` (in Docker builds), `AUTO_ONTOLOGY_ENABLED=false` (uses the certified SQL fallback safely without an external MCP sidecar), `CORS_ORIGINS=["https://your-web-app.vercel.app"]`, plus optional `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, and `LANGSMITH_API_KEY`.
+   - Ensure the two trained models (`data/processed/inclusion_model.joblib`, `data/processed/efficiency_model.joblib`) and `data/processed/country_latest_quadrant.json` are present so `/api/v1/underwrite` executes in `joblib_live` + `tree_shap` mode.
+
+3. **Deploy Next.js 16 Edge PWA (`apps/web/` on Vercel, Node.js 26 Active LTS):**
+   - Set **Root Directory** to `apps/web` (Node.js `26.x`).
+   - Configure `NEXT_PUBLIC_API_URL=https://your-fastapi-cloud-url`, `DATABASE_URL` (pooled Neon string for Next.js API health/session routes), `NEON_AUTH_BASE_URL`, and `NEON_AUTH_COOKIE_SECRET` (32+ bytes from `openssl rand -base64 32`).
+   - Run `neon neon-auth domain add https://your-web-app.vercel.app` so Managed Better Auth redirects trust your production origin while keeping Zero-Key Judge Replay routes (`/`, `/simulator`, `/trace`, `/ontology`) publicly accessible.
