@@ -29,6 +29,7 @@ def create_app() -> FastAPI:
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
+        allow_origin_regex=settings.cors_origin_regex,
         allow_credentials=True,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["*"],
@@ -57,6 +58,16 @@ def create_app() -> FastAPI:
             extra={"request_id": req_id},
         )
         return response
+
+    @application.get("/")
+    def root() -> dict[str, str]:
+        return {
+            "service": "verigreen-api",
+            "status": "ok",
+            "version": settings.app_version,
+            "docs": "/docs",
+            "health": "/health",
+        }
 
     @application.get("/health")
     def health() -> dict[str, str]:
