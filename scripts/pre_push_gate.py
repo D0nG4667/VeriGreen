@@ -62,28 +62,31 @@ def main() -> int:
         ("Deliverable Audit", [py, "scripts/audit_deliverables.py"]),
     ]
 
-    if (root / "pyproject.toml").is_file() and shutil.which("uv"):
-        steps.append(("Ruff Check", ["uv", "run", "ruff", "check", "."]))
+    uv_bin = shutil.which("uv")
+    pnpm_bin = shutil.which("pnpm")
+
+    if (root / "pyproject.toml").is_file() and uv_bin:
+        steps.append(("Ruff Check", [uv_bin, "run", "ruff", "check", "."]))
         if (root / "packages" / "verigreen-domain" / "src").is_dir():
             steps.append(
                 (
                     "Strict Domain Mypy",
-                    ["uv", "run", "mypy", "--strict", "packages/verigreen-domain/src"],
+                    [uv_bin, "run", "mypy", "--strict", "packages/verigreen-domain/src"],
                 )
             )
         if (root / "tests" / "eval_grader_calibration.py").is_file():
             steps.append(
                 (
                     "Grader Calibration",
-                    ["uv", "run", "pytest", "tests/eval_grader_calibration.py", "-v"],
+                    [uv_bin, "run", "pytest", "tests/eval_grader_calibration.py", "-v"],
                 )
             )
 
-    if (root / ".markdownlint-cli2.jsonc").is_file() and shutil.which("pnpm"):
-        steps.append(("Markdown Lint", ["pnpm", "run", "md:lint"]))
+    if (root / ".markdownlint-cli2.jsonc").is_file() and pnpm_bin:
+        steps.append(("Markdown Lint", [pnpm_bin, "run", "md:lint"]))
 
-    if (root / "apps" / "web" / "package.json").is_file() and shutil.which("pnpm"):
-        steps.append(("Web Typecheck", ["pnpm", "--dir", "apps/web", "tsc", "--noEmit"]))
+    if (root / "apps" / "web" / "package.json").is_file() and pnpm_bin:
+        steps.append(("Web Typecheck", [pnpm_bin, "--dir", "apps/web", "tsc", "--noEmit"]))
 
     for label, cmd in steps:
         if not _run_step(label, cmd, root):
