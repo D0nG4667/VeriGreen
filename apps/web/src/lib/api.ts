@@ -18,6 +18,8 @@ import {
 import {
   type AuditVerifyResponse,
   AuditVerifyResponseSchema,
+  type BillExtractResponse,
+  BillExtractResponseSchema,
   type NeonHealthResponse,
   NeonHealthResponseSchema,
   type OntologyAskResponse,
@@ -1126,6 +1128,73 @@ export async function simulateGreenSwitches(
     if (err instanceof DOMException && err.name === "AbortError") throw err;
     if (err instanceof ApiHttpError) throw err;
     return { data: evaluateOfflineSwitchSimulation(req), offline: true };
+  }
+}
+
+export async function extractBillUpload(
+  file: File,
+  countryIso3: string,
+): Promise<{ data: BillExtractResponse; offline: boolean }> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("country_iso3", countryIso3);
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/underwrite/extract-bill`, {
+      method: "POST",
+      body: form,
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      let detail: string | undefined;
+      try {
+        const errJson: unknown = await res.json();
+        if (typeof errJson === "object" && errJson !== null && "detail" in errJson) {
+          detail = formatFastApiErrorDetail((errJson as { detail: unknown }).detail);
+        }
+      } catch {
+        // ignore non-JSON body
+      }
+      throw new ApiHttpError(res.status, "/api/v1/underwrite/extract-bill", detail);
+    }
+    const raw: unknown = await res.json();
+    return { data: BillExtractResponseSchema.parse(raw), offline: false };
+  } catch (err) {
+    if (err instanceof ApiHttpError) throw err;
+    const buffer = await file.arrayBuffer();
+    const sha256 = await computeBytesSha256Hex(buffer);
+    const isTextLike = file.type.startsWith("text/") || file.name.toLowerCase().endsWith(".txt");
+    const snippet = isTextLike
+      ? new TextDecoder().decode(buffer).trim().slice(0, 1800)
+      : `Utility bill photo checked locally (${countryIso3}, ${(file.size / 1024).toFixed(1)} KB).`;
+    const kwhMatch = snippet.match(/(\d+(?:\.\d+)?)\s*kwh\b/i);
+    const solarMatch = snippet.match(/(\d{1,3}(?:\.\d+)?)\s*%\s*(?:solar|clean|renewable)/i);
+    const spendMatch =
+      snippet.match(
+        /(?:total|amount|spend|due)\s*(?::|=|\s)\s*\$\s*([\d,]+(?:\.\d+)?)(?!\s*\/\s*kwh)/i,
+      ) ?? snippet.match(/\$\s*([\d,]+(?:\.\d+)?)(?!\s*\/\s*kwh)/i);
+    const tariffMatch = snippet.match(/\$\s*(\d+(?:\.\d+)?)\s*\/\s*kwh/i);
+    const hits = INJECTION_PATTERNS.filter((re) => re.test(snippet) || re.test(file.name)).map(
+      (re) => re.source,
+    );
+    return {
+      data: {
+        proof_phash: `bill_${sha256.slice(0, 32)}`,
+        sha256_hex: sha256,
+        filename: file.name,
+        mime_type: file.type || "application/octet-stream",
+        size_bytes: file.size,
+        extracted_text: snippet,
+        energy_spend_usd: spendMatch?.[1] ? Number(spendMatch[1].replace(/,/g, "")) : null,
+        kwh: kwhMatch?.[1] ? Number(kwhMatch[1]) : null,
+        unit_tariff_usd: tariffMatch?.[1] ? Number(tariffMatch[1]) : null,
+        claimed_solar_share_pct: solarMatch?.[1] ? Number(solarMatch[1]) : null,
+        has_editing_software_exif: false,
+        prompt_injection_hits: hits,
+        extraction_mode: "deterministic_parser",
+        ephemeral_photo_deleted: true,
+      },
+      offline: true,
+    };
   }
 }
 

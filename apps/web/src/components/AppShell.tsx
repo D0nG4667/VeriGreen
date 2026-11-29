@@ -1,5 +1,6 @@
 "use client";
 
+import { LocaleCurrencyProvider } from "@/components/LocaleCurrencyProvider";
 import { RuntimeStatusProvider, useRuntimeStatus } from "@/components/RuntimeStatusProvider";
 import { API_BASE } from "@/lib/api";
 import { RefreshCw, Wifi, WifiOff } from "lucide-react";
@@ -10,6 +11,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 const NAV_LINKS = [
   { href: "/", label: "Command Split-Screen" },
+  { href: "/apply", label: "Quick Apply" },
   { href: "/simulator", label: "Policy Simulator" },
   { href: "/trace", label: "SHA-256 Trace & Tamper" },
   { href: "/ontology", label: "Certified Ledger SQL" },
@@ -235,7 +237,9 @@ function AppShellInner({ children }: Readonly<{ children: ReactNode }>) {
 export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <RuntimeStatusProvider>
-      <AppShellInner>{children}</AppShellInner>
+      <LocaleCurrencyProvider>
+        <AppShellInner>{children}</AppShellInner>
+      </LocaleCurrencyProvider>
     </RuntimeStatusProvider>
   );
 }

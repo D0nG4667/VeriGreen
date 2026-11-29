@@ -7,12 +7,13 @@ from collections.abc import AsyncIterator, Mapping
 from dataclasses import asdict
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
 
 from verigreen_ai.workflows.switch_simulator import evaluate_green_switch_scenario
 from verigreen_api.dependencies import AppContainer, get_container
 from verigreen_api.schemas import (
+    BillExtractResponse,
     ConsentRequest,
     OfferTermsDTO,
     Sdg12ImpactDTO,
@@ -21,6 +22,7 @@ from verigreen_api.schemas import (
     UnderwriteRequest,
     UnderwriteResponse,
 )
+from verigreen_api.services.bill_extractor import extract_ephemeral_bill
 from verigreen_api.services.underwriting_enrichment import build_offer_terms, build_sdg12_impact
 from verigreen_domain.impact import DEFAULT_UNIT_TARIFF_USD, estimate_sdg12_impact
 
@@ -164,6 +166,16 @@ def simulate_green_switches(
         remediation_guidance=list(switched["remediation_guidance"]),
         latency_ms=float(switched["latency_ms"]),
     )
+
+
+@router.post("/extract-bill", response_model=BillExtractResponse)
+async def extract_bill_upload(
+    file: Annotated[UploadFile, File(...)],
+    country_iso3: Annotated[str, Form()] = "NGA",
+) -> BillExtractResponse:
+    """Inspect an uploaded utility bill strictly in RAM, screen for tampering, and discard bytes."""
+    extracted = await extract_ephemeral_bill(file, country_iso3=country_iso3)
+    return BillExtractResponse(**asdict(extracted))
 
 
 @router.post("/stream")

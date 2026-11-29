@@ -1,22 +1,15 @@
 "use client";
 
+import { LocaleCurrencySwitcher, useLocaleCurrency } from "@/components/LocaleCurrencyProvider";
 import { useRuntimeStatus } from "@/components/RuntimeStatusProvider";
 import { UnderwritingResultPanel } from "@/components/UnderwritingResultPanel";
 import { useUnderwritingFlow } from "@/hooks/useUnderwritingFlow";
-import { computeBytesSha256Hex } from "@/lib/api";
+import { extractBillUpload } from "@/lib/api";
 import { FALLBACK_QUADRANTS } from "@/lib/fixtures";
+import { formatDisplayMoney, fxDisclosureText } from "@/lib/i18n";
 import type { OpenApiUnderwriteRequest, SovereignPoint, UnderwriteResponse } from "@/lib/schemas";
-import {
-  CheckCircle2,
-  Download,
-  FileText,
-  FileWarning,
-  Mic,
-  ShieldAlert,
-  Upload,
-  X,
-} from "lucide-react";
-import { type ChangeEvent, useMemo, useRef, useState } from "react";
+import { Camera, ChevronDown, FileText, Mic, ShieldCheck, Upload, X } from "lucide-react";
+import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -52,11 +45,15 @@ interface UploadedBillInfo {
   name: string;
   sizeBytes: number;
   mimeType: string;
+  proofPhash: string;
   sha256: string;
   extractedSnippet: string;
+  hasEditingSoftwareExif: boolean;
+  ephemeralPhotoDeleted: boolean;
 }
 
 const MAX_BILL_UPLOAD_BYTES = 10 * 1024 * 1024;
+const QUICK_AMOUNTS_USD = [500, 1200, 1500, 3000] as const;
 
 const SAMPLE_BILLS: readonly SampleBill[] = [
   {
@@ -164,12 +161,15 @@ function parseSpokenHints(transcript: string): {
 }
 
 interface EdgeScannerProps {
-  onResult: (result: UnderwriteResponse) => void;
+  onResult?: (result: UnderwriteResponse) => void;
   sovereigns?: SovereignPoint[];
+  onReplayIntro?: () => void;
 }
 
-export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
+/** Camera-first bill capture & Edge proof runner (Figma frame 1:1678). */
+export function EdgeScanner({ onResult, sovereigns, onReplayIntro }: EdgeScannerProps) {
   const { connectionState } = useRuntimeStatus();
+  const { currency, t, speechLang } = useLocaleCurrency();
   const [selectedId, setSelectedId] = useState<string>("lagos_solar");
   const [countryIso3, setCountryIso3] = useState<string>("NGA");
   const [loanUsd, setLoanUsd] = useState<number>(1500);
@@ -182,6 +182,8 @@ export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
     "IKEDP Solar Microgrid Statement 1000 kWh verified.",
   );
   const [uploadedBill, setUploadedBill] = useState<UploadedBillInfo | null>(null);
+  const [extractingBill, setExtractingBill] = useState<boolean>(false);
+  const [cameraOpen, setCameraOpen] = useState<boolean>(false);
   const [voiceNote, setVoiceNote] = useState<string>("");
   const [listening, setListening] = useState<boolean>(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -189,6 +191,34 @@ export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
   const submitting = flow.state.phase === "streaming" || flow.state.phase === "consent";
 
   const billInputRef = useRef<HTMLInputElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  function stopCameraStream() {
+    if (streamRef.current) {
+      for (const track of streamRef.current.getTracks()) {
+        track.stop();
+      }
+      streamRef.current = null;
+    }
+    setCameraOpen(false);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (streamRef.current) {
+        for (const track of streamRef.current.getTracks()) {
+          track.stop();
+        }
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (cameraOpen && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+    }
+  }, [cameraOpen]);
 
   const { africaCountries, globalCountries } = useMemo(() => {
     const source = (
@@ -204,6 +234,7 @@ export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
 
   const selectedSample = SAMPLE_BILLS.find((b) => b.id === selectedId);
   const activeIndustry = selectedSample?.payload.industry_isic ?? "C10_AGRO_COLDCHAIN";
+  const fxNote = fxDisclosureText(currency);
 
   function switchToCustomIfForged() {
     if (selectedId === "forged_diesel") {
@@ -223,7 +254,7 @@ export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
     const parts: string[] = [];
     const notesTrimmed = ocrNotes.trim();
     if (uploadedBill) {
-      const header = `Utility Bill Upload: ${uploadedBill.name} (${uploadedBill.mimeType || "document"}, ${(uploadedBill.sizeBytes / 1024).toFixed(1)} KB, sha256:${uploadedBill.sha256.slice(0, 16)})`;
+      const header = `Utility Bill Upload: ${uploadedBill.name} (${uploadedBill.mimeType}, ${(uploadedBill.sizeBytes / 1024).toFixed(1)} KB, sha256:${uploadedBill.sha256.slice(0, 16)})`;
       parts.push(header);
     }
     if (notesTrimmed) {
@@ -235,6 +266,79 @@ export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
       parts.push(`Trader voice query: ${voiceNote.trim()}`);
     }
     return parts.join(" | ") || `Utility statement verified (${countryIso3}).`;
+  }
+
+  async function processBillFile(file: File) {
+    setErrorBanner(null);
+    if (file.size > MAX_BILL_UPLOAD_BYTES) {
+      setErrorBanner("Utility bill upload exceeds the 10 MB limit. Please upload a smaller file.");
+      return;
+    }
+    setExtractingBill(true);
+    try {
+      const { data } = await extractBillUpload(file, countryIso3);
+      setUploadedBill({
+        name: data.filename,
+        sizeBytes: data.size_bytes,
+        mimeType: data.mime_type,
+        proofPhash: data.proof_phash,
+        sha256: data.sha256_hex,
+        extractedSnippet: data.extracted_text,
+        hasEditingSoftwareExif: data.has_editing_software_exif,
+        ephemeralPhotoDeleted: data.ephemeral_photo_deleted,
+      });
+      switchToCustomIfForged();
+      if (data.extracted_text) setOcrNotes(data.extracted_text);
+      if (data.energy_spend_usd != null) setEnergyUsd(data.energy_spend_usd);
+      if (data.claimed_solar_share_pct != null) setSolarPct(data.claimed_solar_share_pct);
+    } catch {
+      setErrorBanner("Could not read uploaded utility bill file.");
+    } finally {
+      setExtractingBill(false);
+    }
+  }
+
+  async function openCameraOrFilePicker() {
+    setErrorBanner(null);
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      billInputRef.current?.click();
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" },
+        audio: false,
+      });
+      streamRef.current = stream;
+      setCameraOpen(true);
+    } catch {
+      billInputRef.current?.click();
+    }
+  }
+
+  async function captureCameraFrame() {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
+      stopCameraStream();
+      billInputRef.current?.click();
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      stopCameraStream();
+      return;
+    }
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    stopCameraStream();
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((out) => resolve(out), "image/jpeg", 0.9),
+    );
+    if (!blob) return;
+    const captured = new File([blob], `bill_capture_${Date.now()}.jpg`, { type: "image/jpeg" });
+    await processBillFile(captured);
   }
 
   async function runScan(overridePayload?: OpenApiUnderwriteRequest) {
@@ -257,12 +361,13 @@ export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
       energy_spend_usd: energyUsd,
       claimed_solar_share_pct: solarPct,
       diesel_receipts_usd: safeDiesel,
+      has_editing_software_exif: uploadedBill?.hasEditingSoftwareExif ?? false,
       submitted_artifacts: ["utility_bill", "cashflow_3m"],
       proof_phash:
         selectedId === "forged_diesel"
           ? "DUPLICATE_FORGED_DIESEL_01"
           : uploadedBill
-            ? `bill_${uploadedBill.sha256.slice(0, 32)}`
+            ? uploadedBill.proofPhash
             : `edge_${countryIso3.toLowerCase()}_${Math.round(loanUsd)}_${Date.now()}`,
       ocr_text: composeOcrText(),
     };
@@ -296,39 +401,7 @@ export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
   async function handleBillUpload(evt: ChangeEvent<HTMLInputElement>) {
     const file = evt.target.files?.[0];
     if (!file) return;
-    setErrorBanner(null);
-
-    if (file.size > MAX_BILL_UPLOAD_BYTES) {
-      setErrorBanner("Utility bill upload exceeds the 10 MB limit. Please upload a smaller file.");
-      evt.target.value = "";
-      return;
-    }
-
-    try {
-      const buffer = await file.arrayBuffer();
-      const sha256 = await computeBytesSha256Hex(buffer);
-      let extractedSnippet = "";
-      const isTextLike = file.type.startsWith("text/") || file.name.toLowerCase().endsWith(".txt");
-      if (isTextLike) {
-        extractedSnippet = new TextDecoder().decode(buffer).trim().slice(0, 1800);
-      }
-      const info: UploadedBillInfo = {
-        name: file.name,
-        sizeBytes: file.size,
-        mimeType: file.type || "application/octet-stream",
-        sha256,
-        extractedSnippet,
-      };
-      setUploadedBill(info);
-      switchToCustomIfForged();
-      if (extractedSnippet) {
-        setOcrNotes(extractedSnippet);
-      } else {
-        setOcrNotes(`Verified utility bill document attached (${countryIso3}).`);
-      }
-    } catch {
-      setErrorBanner("Could not read uploaded utility bill file.");
-    }
+    await processBillFile(file);
   }
 
   function clearUploadedBill() {
@@ -374,7 +447,7 @@ export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
     }
 
     const rec = new Recognition();
-    rec.lang = "en-US";
+    rec.lang = speechLang;
     rec.interimResults = false;
     setListening(true);
     rec.onresult = (evt) => {
@@ -408,9 +481,7 @@ export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
           claimed_solar_share_pct: nextSolar,
           diesel_receipts_usd: nextDiesel,
           submitted_artifacts: ["utility_bill", "cashflow_3m"],
-          proof_phash: uploadedBill
-            ? `bill_${uploadedBill.sha256.slice(0, 32)}`
-            : `voice_live_${Date.now()}`,
+          proof_phash: uploadedBill ? uploadedBill.proofPhash : `voice_live_${Date.now()}`,
           ocr_text: composeOcrText(`Spoken trader query (${nextCountry}): ${transcript}`),
         });
       }
@@ -446,9 +517,7 @@ export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
       claimed_solar_share_pct: solarPct,
       diesel_receipts_usd: nextDiesel,
       submitted_artifacts: ["utility_bill", "cashflow_3m"],
-      proof_phash: uploadedBill
-        ? `bill_${uploadedBill.sha256.slice(0, 32)}`
-        : `audio_upload_${Date.now()}`,
+      proof_phash: uploadedBill ? uploadedBill.proofPhash : `audio_upload_${Date.now()}`,
       ocr_text: composeOcrText(`${label} [${countryIso3}]`),
     });
   }
@@ -469,50 +538,213 @@ export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
     null;
 
   return (
-    <section className="rounded-lg border border-vg-border-200 bg-white p-5">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <p className="font-mono text-[11px] font-semibold tracking-wider text-vg-emerald-700 uppercase">
-            Small business green credit ({countryIso3})
-          </p>
-          <h2 className="font-display text-lg font-bold text-vg-forest-950">
-            Check your bill, get a fair offer
-          </h2>
-        </div>
-        <span
-          className={`rounded border px-2 py-0.5 font-mono text-[11px] font-semibold ${
-            effectiveMode === "live"
-              ? "border-vg-emerald-700/40 bg-vg-surface-50 text-vg-emerald-700"
+    <section className="space-y-4 rounded-xl border border-vg-border-200 bg-white p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-[11px] font-semibold tracking-wider text-vg-emerald-700 uppercase">
+            {t.scannerTag} ({countryIso3})
+          </span>
+          <span
+            className={`rounded border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+              effectiveMode === "live"
+                ? "border-vg-emerald-700/40 bg-vg-surface-50 text-vg-emerald-700"
+                : effectiveMode === "offline"
+                  ? "border-vg-amber-500/50 bg-vg-amber-100 text-vg-forest-950"
+                  : "border-vg-border-200 bg-vg-surface-50 text-vg-ink-600"
+            }`}
+          >
+            {effectiveMode === "live"
+              ? "Live"
               : effectiveMode === "offline"
-                ? "border-vg-amber-500/50 bg-vg-amber-100 text-vg-forest-950"
-                : "border-vg-border-200 bg-vg-surface-50 text-vg-ink-600"
-          }`}
-        >
-          {effectiveMode === "live"
-            ? "Live"
-            : effectiveMode === "offline"
-              ? "Offline mode"
-              : "Connecting..."}
-        </span>
+                ? "Offline mode"
+                : "Connecting..."}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <LocaleCurrencySwitcher />
+          {onReplayIntro ? (
+            <button
+              type="button"
+              onClick={onReplayIntro}
+              className="text-[11px] font-semibold text-vg-emerald-700 underline-offset-2 hover:underline"
+            >
+              {t.replayIntroBtn}
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="rounded-xl bg-vg-surface-50 px-4 py-3">
+        <h2 className="font-display text-xl font-bold text-vg-forest-950">{t.captureHeading}</h2>
+        <p className="mt-0.5 text-xs text-vg-ink-700">{t.privacyNote}</p>
       </div>
 
       {errorBanner ? (
-        <div className="mt-3 rounded border border-vg-danger-600/40 bg-vg-amber-100 px-3 py-2 text-xs text-vg-danger-600">
+        <div
+          role="alert"
+          className="rounded border border-vg-danger-600/40 bg-vg-amber-100 px-3 py-2 text-xs text-vg-danger-600"
+        >
           {errorBanner}
         </div>
       ) : null}
 
-      <div className="mt-4">
-        <p className="text-xs font-semibold text-vg-ink-600 uppercase">
-          1. Tap a Sample Proof Bill
+      <div className="rounded-2xl bg-vg-forest-950 p-4 text-white">
+        <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-vg-emerald-500/70 p-4 text-center">
+          {cameraOpen ? (
+            <div className="w-full space-y-3">
+              <video
+                ref={videoRef}
+                playsInline
+                muted
+                autoPlay
+                className="mx-auto max-h-56 w-full rounded-lg bg-black object-cover"
+              />
+              <div className="flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void captureCameraFrame()}
+                  className="rounded-xl bg-vg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-vg-emerald-500 hover:text-vg-forest-950"
+                >
+                  {t.capturePhotoBtn}
+                </button>
+                <button
+                  type="button"
+                  onClick={stopCameraStream}
+                  className="rounded-xl border border-white/30 px-3 py-2 text-xs font-semibold text-white hover:bg-white/10"
+                >
+                  {t.cancelCameraBtn}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10">
+                <Camera className="h-5 w-5 text-vg-emerald-500" aria-hidden="true" />
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void openCameraOrFilePicker()}
+                  disabled={extractingBill}
+                  className="inline-flex items-center gap-2 rounded-xl bg-vg-emerald-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-vg-emerald-500 hover:text-vg-forest-950 disabled:opacity-50"
+                >
+                  <Camera className="h-4 w-4" aria-hidden="true" />
+                  <span>{extractingBill ? "Checking bill..." : t.snapBillCta}</span>
+                </button>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/30 px-3 py-2.5 text-xs font-semibold text-white hover:bg-white/10">
+                  <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{uploadedBill ? "Replace Bill" : t.uploadFileCta}</span>
+                  <input
+                    ref={billInputRef}
+                    type="file"
+                    accept="image/*,.pdf,.txt"
+                    capture="environment"
+                    aria-label={t.uploadFileCta}
+                    onChange={(e) => void handleBillUpload(e)}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
+              <span className="rounded-full bg-vg-surface-50 px-3 py-0.5 text-[11px] font-bold text-vg-forest-900">
+                {t.z3BadgeNote}
+              </span>
+            </>
+          )}
+        </div>
+
+        {uploadedBill ? (
+          <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-vg-emerald-500/40 bg-vg-forest-900 px-3 py-2 text-xs">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-vg-emerald-500" />
+                <span className="truncate font-semibold text-white">{uploadedBill.name}</span>
+              </div>
+              <p className="mt-0.5 font-mono text-[10px] text-white/75">
+                {uploadedBill.ephemeralPhotoDeleted ? `${t.photoDeletedNote} | ` : ""}
+                {(uploadedBill.sizeBytes / 1024).toFixed(1)} KB |{" "}
+                {uploadedBill.proofPhash.slice(0, 18)}
+                {uploadedBill.hasEditingSoftwareExif ? " | Editor EXIF detected" : ""}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={clearUploadedBill}
+              aria-label="Remove uploaded utility bill"
+              className="rounded p-1 text-white/75 hover:bg-white/10 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="space-y-2.5 rounded-xl border border-vg-border-200 p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor="edge-loan-amount" className="text-xs font-bold text-vg-ink-900">
+            {t.requestAmountLabel}
+          </label>
+          <span className="font-mono text-[11px] font-semibold text-vg-emerald-700">
+            {formatDisplayMoney(loanUsd, currency)}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {QUICK_AMOUNTS_USD.map((amt) => (
+            <button
+              key={amt}
+              type="button"
+              onClick={() => {
+                setLoanUsd(amt);
+                switchToCustomIfForged();
+              }}
+              className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
+                loanUsd === amt
+                  ? "border-vg-forest-950 bg-vg-forest-950 text-white"
+                  : "border-vg-border-200 bg-vg-surface-50 text-vg-forest-950 hover:border-vg-emerald-700"
+              }`}
+            >
+              {formatDisplayMoney(amt, currency)}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex gap-2">
+          <input
+            id="edge-loan-amount"
+            type="number"
+            min={100}
+            max={500000}
+            value={loanUsd}
+            onChange={(e) => {
+              setLoanUsd(Number(e.target.value) || 0);
+              switchToCustomIfForged();
+            }}
+            className="min-w-0 flex-1 rounded-xl border border-vg-border-200 px-3 py-2 font-mono text-sm font-semibold text-vg-ink-900 tabular-nums-strict"
+          />
+          <button
+            type="button"
+            onClick={() => void runScan()}
+            disabled={submitting}
+            className="rounded-xl bg-vg-forest-950 px-5 py-2 text-sm font-bold text-white transition hover:bg-vg-forest-900 disabled:opacity-50"
+          >
+            {submitting ? t.checkingBtn : t.checkBtn}
+          </button>
+        </div>
+
+        {fxNote ? <p className="text-[11px] text-vg-ink-600">{fxNote}</p> : null}
+      </div>
+
+      <div>
+        <p className="text-[11px] font-semibold text-vg-ink-600 uppercase">
+          {t.quickSamplesHeading}
         </p>
-        <div className="mt-2 grid gap-2">
+        <div className="mt-1.5 grid gap-1.5">
           {SAMPLE_BILLS.map((bill) => (
             <button
               key={bill.id}
               type="button"
               onClick={() => applySample(bill)}
-              className={`rounded-md border px-3 py-2 text-left transition ${
+              className={`rounded-lg border px-3 py-2 text-left transition ${
                 selectedId === bill.id
                   ? "border-vg-emerald-700 bg-vg-surface-50"
                   : "border-vg-border-200 bg-white hover:border-vg-emerald-500"
@@ -530,141 +762,95 @@ export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
         </div>
       </div>
 
-      <div className="mt-4 space-y-2.5">
-        <label className="block text-xs">
-          <span className="font-medium text-vg-ink-600">
-            2. Country / Sovereign Market ({africaCountries.length} Africa, {globalCountries.length}{" "}
-            Global Verified)
-          </span>
-          <select
-            aria-label="Country or Sovereign Market"
-            value={countryIso3}
-            onChange={(e) => {
-              setCountryIso3(e.target.value);
-              setSelectedId("custom");
-              switchToCustomIfForged();
-            }}
-            className="mt-1 w-full rounded border border-vg-border-200 bg-white px-2.5 py-1.5 font-mono text-xs text-vg-ink-900"
-          >
-            <optgroup label={`Africa (${africaCountries.length} Verified Sovereigns)`}>
-              {africaCountries.map((s) => (
-                <option key={s.iso3} value={s.iso3}>
-                  {s.iso3} - {s.country_name} ({s.verigreen_quadrant})
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label={`Global (${globalCountries.length} Verified Sovereigns)`}>
-              {globalCountries.map((s) => (
-                <option key={s.iso3} value={s.iso3}>
-                  {s.iso3} - {s.country_name} ({s.verigreen_quadrant})
-                </option>
-              ))}
-            </optgroup>
-          </select>
-        </label>
+      <details className="rounded-xl border border-vg-border-200 bg-vg-surface-50 px-3.5 py-2.5">
+        <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-bold text-vg-forest-950">
+          <span>{t.editDetailsToggle}</span>
+          <ChevronDown className="h-4 w-4 text-vg-ink-600" aria-hidden="true" />
+        </summary>
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="mt-3 space-y-3">
           <label className="block text-xs">
-            <span className="font-medium text-vg-ink-600">Requested Loan ($)</span>
-            <input
-              type="number"
-              min={100}
-              max={500000}
-              value={loanUsd}
-              onChange={(e) => {
-                setLoanUsd(Number(e.target.value) || 0);
-                switchToCustomIfForged();
-              }}
-              className="mt-1 w-full rounded border border-vg-border-200 px-2.5 py-1.5 font-mono text-xs text-vg-ink-900 tabular-nums-strict"
-            />
-          </label>
-          <label className="block text-xs">
-            <span className="font-medium text-vg-ink-600">Monthly Revenue ($)</span>
-            <input
-              type="number"
-              min={100}
-              max={5000000}
-              value={revenueUsd}
-              onChange={(e) => {
-                setRevenueUsd(Number(e.target.value) || 0);
-                switchToCustomIfForged();
-              }}
-              className="mt-1 w-full rounded border border-vg-border-200 px-2.5 py-1.5 font-mono text-xs text-vg-ink-900 tabular-nums-strict"
-            />
-          </label>
-          <label className="block text-xs">
-            <span className="font-medium text-vg-ink-600">Verified Solar (%)</span>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              value={solarPct}
-              onChange={(e) => {
-                const nextSolar = Number(e.target.value) || 0;
-                setSolarPct(nextSolar);
-                if (nextSolar >= 100) setDieselUsd(0);
-                switchToCustomIfForged();
-              }}
-              className="mt-1 w-full rounded border border-vg-border-200 px-2.5 py-1.5 font-mono text-xs text-vg-ink-900 tabular-nums-strict"
-            />
-          </label>
-          <label className="block text-xs">
-            <span className="font-medium text-vg-ink-600">Energy Spend ($)</span>
-            <input
-              type="number"
-              min={0}
-              max={500000}
-              value={energyUsd}
-              onChange={(e) => {
-                const nextEnergy = Number(e.target.value) || 0;
-                setEnergyUsd(nextEnergy);
-                if (nextEnergy === 0) setDieselUsd(0);
-                switchToCustomIfForged();
-              }}
-              className="mt-1 w-full rounded border border-vg-border-200 px-2.5 py-1.5 font-mono text-xs text-vg-ink-900 tabular-nums-strict"
-            />
-          </label>
-        </div>
-
-        <div className="rounded-md border border-dashed border-vg-border-200 bg-vg-surface-50 p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-vg-ink-900">
-              3. Utility Bill Photo / PDF Proof (Wired to OCR &amp; SHA-256)
+            <span className="font-medium text-vg-ink-600">
+              Country / Sovereign Market ({africaCountries.length} Africa, {globalCountries.length}{" "}
+              Global Verified)
             </span>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-vg-emerald-700 bg-white px-2.5 py-1 text-[11px] font-semibold text-vg-emerald-700 hover:bg-vg-surface-50">
-              <FileText className="h-3.5 w-3.5" />
-              <span>{uploadedBill ? "Replace Bill" : "Upload Photo / PDF"}</span>
+            <select
+              aria-label="Country or Sovereign Market"
+              value={countryIso3}
+              onChange={(e) => {
+                setCountryIso3(e.target.value);
+                setSelectedId("custom");
+                switchToCustomIfForged();
+              }}
+              className="mt-1 w-full rounded border border-vg-border-200 bg-white px-2.5 py-1.5 font-mono text-xs text-vg-ink-900"
+            >
+              <optgroup label={`Africa (${africaCountries.length} Verified Sovereigns)`}>
+                {africaCountries.map((s) => (
+                  <option key={s.iso3} value={s.iso3}>
+                    {s.iso3} - {s.country_name} ({s.verigreen_quadrant})
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label={`Global (${globalCountries.length} Verified Sovereigns)`}>
+                {globalCountries.map((s) => (
+                  <option key={s.iso3} value={s.iso3}>
+                    {s.iso3} - {s.country_name} ({s.verigreen_quadrant})
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          </label>
+
+          <div className="grid grid-cols-3 gap-2">
+            <label className="block text-xs">
+              <span className="font-medium text-vg-ink-600">Revenue ($)</span>
               <input
-                ref={billInputRef}
-                type="file"
-                accept="image/*,.pdf,.txt"
-                onChange={(e) => void handleBillUpload(e)}
-                className="hidden"
+                type="number"
+                min={100}
+                max={5000000}
+                value={revenueUsd}
+                onChange={(e) => {
+                  setRevenueUsd(Number(e.target.value) || 0);
+                  switchToCustomIfForged();
+                }}
+                className="mt-1 w-full rounded border border-vg-border-200 bg-white px-2 py-1.5 font-mono text-xs text-vg-ink-900 tabular-nums-strict"
+              />
+            </label>
+            <label className="block text-xs">
+              <span className="font-medium text-vg-ink-600">Solar (%)</span>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={solarPct}
+                onChange={(e) => {
+                  const nextSolar = Number(e.target.value) || 0;
+                  setSolarPct(nextSolar);
+                  if (nextSolar >= 100) setDieselUsd(0);
+                  switchToCustomIfForged();
+                }}
+                className="mt-1 w-full rounded border border-vg-border-200 bg-white px-2 py-1.5 font-mono text-xs text-vg-ink-900 tabular-nums-strict"
+              />
+            </label>
+            <label className="block text-xs">
+              <span className="font-medium text-vg-ink-600">Energy ($)</span>
+              <input
+                type="number"
+                min={0}
+                max={500000}
+                value={energyUsd}
+                onChange={(e) => {
+                  const nextEnergy = Number(e.target.value) || 0;
+                  setEnergyUsd(nextEnergy);
+                  if (nextEnergy === 0) setDieselUsd(0);
+                  switchToCustomIfForged();
+                }}
+                className="mt-1 w-full rounded border border-vg-border-200 bg-white px-2 py-1.5 font-mono text-xs text-vg-ink-900 tabular-nums-strict"
               />
             </label>
           </div>
 
-          {uploadedBill ? (
-            <div className="mt-2 flex items-center justify-between gap-2 rounded border border-vg-emerald-700/30 bg-white px-2.5 py-1.5 text-[11px]">
-              <div className="min-w-0">
-                <p className="truncate font-semibold text-vg-forest-950">{uploadedBill.name}</p>
-                <p className="font-mono text-[10px] text-vg-ink-600">
-                  {(uploadedBill.sizeBytes / 1024).toFixed(1)} KB | sha256:
-                  {uploadedBill.sha256.slice(0, 16)} (re-uploading same file tests SK_REPLAY)
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={clearUploadedBill}
-                aria-label="Remove uploaded utility bill"
-                className="rounded p-1 text-vg-ink-600 hover:bg-vg-surface-50 hover:text-vg-danger-600"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ) : null}
-
-          <label className="mt-2 block text-[11px]">
+          <label className="block text-[11px]">
             <span className="font-medium text-vg-ink-600">
               Extracted Bill Text / OCR Notes (Scanned for Prompt Injection)
             </span>
@@ -679,39 +865,31 @@ export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
               className="mt-1 w-full rounded border border-vg-border-200 bg-white px-2.5 py-1.5 font-mono text-[11px] text-vg-ink-900"
             />
           </label>
-        </div>
-      </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => void runScan()}
-          disabled={submitting}
-          className="flex-1 rounded-md bg-vg-emerald-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-vg-forest-900 disabled:opacity-50"
-        >
-          {submitting ? "Verifying Proofs..." : "Run Proof & Z3 Check"}
-        </button>
-        <button
-          type="button"
-          onClick={handleVoiceQuery}
-          className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold transition ${
-            listening
-              ? "border-vg-amber-500 bg-vg-amber-100 text-vg-ink-900"
-              : "border-vg-border-200 bg-vg-surface-50 text-vg-ink-900 hover:border-vg-emerald-700"
-          }`}
-        >
-          <Mic className="h-3.5 w-3.5 text-vg-emerald-700" />
-          <span>{listening ? "Listening..." : "Voice Query"}</span>
-        </button>
-        <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-vg-border-200 bg-white px-2.5 py-2 text-xs font-medium text-vg-ink-600 hover:border-vg-emerald-700">
-          <Upload className="h-3.5 w-3.5" />
-          <span>Audio</span>
-          <input type="file" accept="audio/*" onChange={handleAudioUpload} className="hidden" />
-        </label>
-      </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleVoiceQuery}
+              className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
+                listening
+                  ? "border-vg-amber-500 bg-vg-amber-100 text-vg-ink-900"
+                  : "border-vg-border-200 bg-white text-vg-ink-900 hover:border-vg-emerald-700"
+              }`}
+            >
+              <Mic className="h-3.5 w-3.5 text-vg-emerald-700" />
+              <span>{listening ? t.listeningBtn : t.voiceBtn}</span>
+            </button>
+            <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-vg-border-200 bg-white px-2.5 py-1.5 text-xs font-medium text-vg-ink-600 hover:border-vg-emerald-700">
+              <Upload className="h-3.5 w-3.5" />
+              <span>{t.audioBtn}</span>
+              <input type="file" accept="audio/*" onChange={handleAudioUpload} className="hidden" />
+            </label>
+          </div>
+        </div>
+      </details>
 
       {voiceNote ? (
-        <p className="mt-2 rounded border border-vg-border-200 bg-vg-amber-100 px-2.5 py-1.5 text-[11px] text-vg-ink-900">
+        <p className="rounded border border-vg-border-200 bg-vg-amber-100 px-2.5 py-1.5 text-[11px] text-vg-ink-900">
           Voice input: {voiceNote}
         </p>
       ) : null}

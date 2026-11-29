@@ -11,7 +11,8 @@
     "start": "next start",
     "lint": "biome check .",
     "typecheck": "tsc --noEmit",
-    "test:parity": "node --test tests/"
+    "test:parity": "node --test tests/",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@neon/auth": "^0.8.2",
@@ -26,6 +27,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "^26.0.0",
     "@types/pg": "^8.23.1",

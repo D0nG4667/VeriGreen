@@ -102,6 +102,25 @@ class SimulateSwitchesResponse(BaseModel):
     latency_ms: float
 
 
+class BillExtractResponse(BaseModel):
+    """Ephemeral bill inspection response returned without persisting raw upload bytes."""
+
+    proof_phash: str
+    sha256_hex: str
+    filename: str
+    mime_type: str
+    size_bytes: int
+    extracted_text: str
+    energy_spend_usd: float | None = None
+    kwh: float | None = None
+    unit_tariff_usd: float | None = None
+    claimed_solar_share_pct: float | None = None
+    has_editing_software_exif: bool = False
+    prompt_injection_hits: list[str] = Field(default_factory=list)
+    extraction_mode: Literal["vision_llm", "deterministic_parser"]
+    ephemeral_photo_deleted: bool = True
+
+
 class OfferTermsDTO(BaseModel):
     """Amortized offer computed by verigreen-domain from a Z3-proven discount."""
 
