@@ -57,7 +57,7 @@ def test_portfolio_ssot_monthly_savings() -> None:
     assert total_savings == 67.83
 
 
-def test_build_all_deliverables_hermetic_with_minimal_context(tmp_path: Path) -> None:
+def test_build_all_deliverables_hermetic_with_governed_context(tmp_path: Path) -> None:
     """Compile 13 SVGs, 7 PNGs, 4 PDFs, 12-slide PPTX, 6-tab XLSX, and offline HTML."""
     ctx = ReportContext.load_default()
     artifacts = build_all_deliverables(tmp_path, ctx=ctx, use_browser=False)
@@ -203,3 +203,19 @@ def test_governed_pdf_density_and_zero_overflow(tmp_path: Path) -> None:
     assert mono["min_non_final_fill"] >= 0.75
     assert mono["final_fill"] >= 0.50
     assert mono["max_overflow_mm"] == 0.0
+
+
+def test_build_all_deliverables_with_empty_context(tmp_path: Path) -> None:
+    """Empty ReportContext must compile all deliverables without ZeroDivisionError or empty-max crash."""
+    empty_ctx = ReportContext.from_metrics({})
+    artifacts = build_all_deliverables(tmp_path, ctx=empty_ctx, use_browser=False)
+    for key in (
+        "executive_audit_pdf",
+        "decision_brief_pdf",
+        "technical_monograph_pdf",
+        "pitch_deck_pdf",
+        "pitch_deck_pptx",
+        "financial_workbook_xlsx",
+    ):
+        assert artifacts[key].is_file()
+        assert artifacts[key].stat().st_size > 0

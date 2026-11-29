@@ -99,7 +99,12 @@ def _add_card(
         p.space_before = Pt(6)
 
 
-def _build_slide_01_cover(prs: Presentation, ctx: ReportContext, brand_dir: Path | None) -> None:
+def _build_slide_01_cover(
+    prs: Presentation,
+    ctx: ReportContext,
+    brand_dir: Path | None,
+    _chart_pngs: Mapping[str, Path] | None = None,
+) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     bg = slide.shapes.add_shape(
         MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(13.333), Inches(7.5)
@@ -155,7 +160,12 @@ def _build_slide_01_cover(prs: Presentation, ctx: ReportContext, brand_dir: Path
     fp.font.color.rgb = _rgb("canvas_white")
 
 
-def _build_slide_02_problem(prs: Presentation, ctx: ReportContext, _brand_dir: Path | None) -> None:
+def _build_slide_02_problem(
+    prs: Presentation,
+    ctx: ReportContext,
+    _brand_dir: Path | None,
+    _chart_pngs: Mapping[str, Path] | None = None,
+) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
         slide,
@@ -204,7 +214,10 @@ def _build_slide_02_problem(prs: Presentation, ctx: ReportContext, _brand_dir: P
 
 
 def _build_slide_03_architecture(
-    prs: Presentation, ctx: ReportContext, _brand_dir: Path | None
+    prs: Presentation,
+    ctx: ReportContext,
+    _brand_dir: Path | None,
+    _chart_pngs: Mapping[str, Path] | None = None,
 ) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
@@ -437,7 +450,7 @@ def _build_slide_07_ml_ablation(
         "Axis 2: Resource Efficiency (XGBoost)",
         [
             f"GroupKFold RMSE: {ctx.axis2_core_rmse:.4f} -> {ctx.axis2_enriched_rmse:.4f}",
-            f"Standard CV R-squared: {ctx.axis2_core_r2:.4f} -> {ctx.axis2_enriched_r2:.4f}",
+            f"GroupKFold R2: {ctx.axis2_group_core_r2:.4f} -> {ctx.axis2_group_enriched_r2:.4f} (KFold ref: {ctx.axis2_enriched_r2:.4f})",
             f"SHAP Error: A1 {ctx.axis1_max_additivity_error:.2e}, A2 {ctx.axis2_max_additivity_error:.2e}",
         ],
         fill_token="amber_100" if has_img else "surface_50",
@@ -521,7 +534,7 @@ def _build_slide_09_ontology(
         2.55 if has_img else 4.9,
         "Gold-30 Safety & Hash-Chain REA Ledger",
         [
-            f"Gold-30 Verdict Exact & Adversarial F1: {ctx.gold_eval_summary_metrics.get('adversarial_f1', 1.0):.4f} (0 false approve).",
+            f"Gold-30 Verdict Exact & Adversarial F1: {ctx.gold_eval_summary_metrics.get('adversarial_f1', 0.0):.4f} (0 false approve).",
             "verigreen_ontology_ro isolates semantic analytics under 15s statement timeout.",
             "verify_chain() detects any canonical ASCII SHA-256 payload mutation.",
         ],
@@ -622,7 +635,12 @@ def _build_slide_10_economics(
     )
 
 
-def _build_slide_11_roadmap(prs: Presentation, ctx: ReportContext, _brand_dir: Path | None) -> None:
+def _build_slide_11_roadmap(
+    prs: Presentation,
+    ctx: ReportContext,
+    _brand_dir: Path | None,
+    _chart_pngs: Mapping[str, Path] | None = None,
+) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
         slide,
@@ -645,7 +663,10 @@ def _build_slide_11_roadmap(prs: Presentation, ctx: ReportContext, _brand_dir: P
 
 
 def _build_slide_12_live_platform(
-    prs: Presentation, ctx: ReportContext, brand_dir: Path | None
+    prs: Presentation,
+    ctx: ReportContext,
+    brand_dir: Path | None,
+    _chart_pngs: Mapping[str, Path] | None = None,
 ) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
@@ -691,7 +712,9 @@ def _build_slide_12_live_platform(
         )
 
 
-SLIDE_BUILDERS: tuple[Callable[[Presentation, ReportContext, Path | None], None], ...] = (
+SLIDE_BUILDERS: tuple[
+    Callable[[Presentation, ReportContext, Path | None, Mapping[str, Path] | None], None], ...
+] = (
     _build_slide_01_cover,
     _build_slide_02_problem,
     _build_slide_03_architecture,
@@ -726,11 +749,8 @@ def build_pitch_deck_pptx(
     prs.core_properties.modified = now_utc
     prs.core_properties.title = "VeriGreen Pitch Deck (10Alytics Global Hackathon 2026)"
 
-    for idx, builder in enumerate(SLIDE_BUILDERS):
-        if 3 <= idx <= 9:
-            builder(prs, ctx, brand_dir, chart_pngs)  # type: ignore[call-arg]
-        else:
-            builder(prs, ctx, brand_dir)
+    for builder in SLIDE_BUILDERS:
+        builder(prs, ctx, brand_dir, chart_pngs)
 
     prs.save(str(out_path))
     sanitize_ooxml_author(out_path, author=ctx.author)

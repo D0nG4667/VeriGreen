@@ -6,6 +6,7 @@ import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 from xml.etree import ElementTree as ET
+from xml.sax.saxutils import escape as xml_escape
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -13,7 +14,11 @@ from openpyxl.utils import get_column_letter
 
 from verigreen_domain.schemas import QUADRANTS, TEAM_AUTHORS
 from verigreen_domain.viz.theme import palette_hex_bare
-from verigreen_pipeline.reporting.context import MODELLED_PORTFOLIO, ReportContext
+from verigreen_pipeline.reporting.context import (
+    DIESEL_KG_CO2E_PER_LITER,
+    MODELLED_PORTFOLIO,
+    ReportContext,
+)
 
 
 def _fill(token: str) -> PatternFill:
@@ -36,14 +41,15 @@ def _style_header(ws: object, row: int, headers: tuple[str, ...]) -> None:
 def sanitize_ooxml_author(package_path: Path, author: str = TEAM_AUTHORS) -> None:
     """Rewrite docProps/core.xml and strip third-party tool signatures inside XLSX/PPTX."""
     now_iso = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    safe_author = xml_escape(author)
     core_xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
         'xmlns:dc="http://purl.org/dc/elements/1.1/" '
         'xmlns:dcterms="http://purl.org/dc/terms/" '
         'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
-        f"<dc:creator>{author}</dc:creator>"
-        f"<cp:lastModifiedBy>{author}</cp:lastModifiedBy>"
+        f"<dc:creator>{safe_author}</dc:creator>"
+        f"<cp:lastModifiedBy>{safe_author}</cp:lastModifiedBy>"
         f'<dcterms:created xsi:type="dcterms:W3CDTF">{now_iso}</dcterms:created>'
         f'<dcterms:modified xsi:type="dcterms:W3CDTF">{now_iso}</dcterms:modified>'
         "</cp:coreProperties>"
@@ -162,7 +168,7 @@ def build_financial_workbook(ctx: ReportContext, out_path: Path) -> Path:
         )
         for b in MODELLED_PORTFOLIO
     ]
-    diesel_factor = 2.68
+    diesel_factor = DIESEL_KG_CO2E_PER_LITER
     u_start = row + 1
     for case_id, principal, rev, score, liters in sample_cases:
         row += 1

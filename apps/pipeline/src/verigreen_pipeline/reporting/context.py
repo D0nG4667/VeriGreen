@@ -12,6 +12,8 @@ from typing import Any
 from verigreen_domain.schemas import ML_FEATURE_DISPLAY_NAMES, QUADRANT_BY_ID, TEAM_AUTHORS
 from verigreen_domain.skeptic.rules import SKEPTIC_RULE_SUMMARIES
 
+DIESEL_KG_CO2E_PER_LITER = 2.68
+
 
 @dataclass(frozen=True)
 class PortfolioBorrower:
@@ -34,7 +36,7 @@ MODELLED_PORTFOLIO: tuple[PortfolioBorrower, ...] = (
 
 def compute_portfolio_rows(
     portfolio: tuple[PortfolioBorrower, ...] = MODELLED_PORTFOLIO,
-    diesel_factor: float = 2.68,
+    diesel_factor: float = DIESEL_KG_CO2E_PER_LITER,
 ) -> tuple[dict[str, Any], ...]:
     """Compute Z3-aligned linear green discounts, savings, and avoided CO2e per borrower."""
     rows: list[dict[str, Any]] = []
@@ -150,6 +152,8 @@ class ReportContext:
     axis2_group_enriched_r2: float = 0.0
     axis1_n_countries: int = 0
     axis2_n_countries: int = 0
+    axis1_n_rows: int = 0
+    axis2_n_rows: int = 0
     axis1_core_feature_count: int = 0
     axis1_enriched_feature_count: int = 0
     axis2_core_feature_count: int = 0
@@ -444,6 +448,8 @@ class ReportContext:
             axis2_group_enriched_r2=float(a2_enr.get("r2", 0.0)),
             axis1_n_countries=int(axis1.get("n_countries", 0)),
             axis2_n_countries=int(axis2.get("n_countries", 0)),
+            axis1_n_rows=int(a1_enr.get("n_rows", 0)),
+            axis2_n_rows=int(a2_enr.get("n_rows", 0)),
             axis1_core_feature_count=len(list(axis1.get("core_features") or [])),
             axis1_enriched_feature_count=len(list(axis1.get("enriched_features") or [])),
             axis2_core_feature_count=len(list(axis2.get("core_features") or [])),

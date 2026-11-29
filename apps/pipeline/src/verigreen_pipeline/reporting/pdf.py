@@ -520,7 +520,7 @@ def _render_audit_report(
         chart_paths,
         "mece_waterfall",
         width_mm=164,
-        caption="Figure 1: MECE Sovereign Quarantine funnel from total pool (231) to Africa Alpha (18).",
+        caption=f"Figure 1: MECE Sovereign Quarantine funnel from total pool ({ctx.total_sovereigns}) to Africa Alpha ({ctx.underserved_green_alpha_africa_count}).",
     )
     _render_table(
         pdf,
@@ -534,12 +534,12 @@ def _render_audit_report(
             (
                 "Adversarial Receipt Skeptic",
                 "Six deterministic SK_* rules + 72h pHash",
-                "1.0000 Gold-30 Adversarial F1",
+                f"{ctx.gold_eval_summary_metrics.get('adversarial_f1', 0.0):.4f} Gold-{ctx.gold_eval_total_cases} Adversarial F1",
             ),
             (
                 "Formal Loan Covenant Gate",
                 "Z3 SMT solver with unsat-core remediation",
-                "0.0000 False Approval Rate",
+                f"{ctx.gold_eval_summary_metrics.get('false_approval_rate', 0.0):.4f} False Approval Rate",
             ),
             (
                 "Certified Semantic SQL",
@@ -1060,7 +1060,7 @@ def _render_decision_brief(
             ("Portfolio Relief", f"${sav_mo:.2f}/mo", f"${sav_mo * 12:.2f}/yr on ${tot_p:,}"),
             (
                 "Safety & Ontology",
-                f"F1 {ctx.gold_eval_summary_metrics.get('adversarial_f1', 1.0):.2f}",
+                f"F1 {ctx.gold_eval_summary_metrics.get('adversarial_f1', 0.0):.2f}",
                 f"{ctx.ontology_treatment_exact * 100:.0f}% Certified SQL",
             ),
         ],
@@ -1362,14 +1362,14 @@ def _render_technical_monograph(
         [
             (
                 "Axis 1 ROC-AUC (LightGBM)",
-                "StratifiedGroupKFold (158 ISO)",
+                f"StratifiedGroupKFold ({ctx.axis1_n_countries} ISO)",
                 f"{ctx.axis1_core_roc_auc:.4f}",
                 f"{ctx.axis1_enriched_roc_auc:.4f}",
                 f"+{ctx.axis1_enriched_roc_auc - ctx.axis1_core_roc_auc:.4f}",
             ),
             (
                 "Axis 1 ROC-AUC (Leak-Prone Ref)",
-                "StratifiedKFold (562 rows)",
+                f"StratifiedKFold ({ctx.axis1_n_rows} rows)",
                 f"{ctx.axis1_core_kfold_roc_auc:.4f}",
                 f"{ctx.axis1_kfold_roc_auc:.4f}",
                 f"+{ctx.axis1_kfold_roc_auc - ctx.axis1_core_kfold_roc_auc:.4f}",
@@ -1390,14 +1390,14 @@ def _render_technical_monograph(
             ),
             (
                 "Axis 2 RMSE (XGBoost)",
-                "GroupKFold (212 ISO, 2403 rows)",
+                f"GroupKFold ({ctx.axis2_n_countries} ISO, {ctx.axis2_n_rows} rows)",
                 f"{ctx.axis2_core_rmse:.4f}",
                 f"{ctx.axis2_enriched_rmse:.4f}",
                 f"{ctx.axis2_enriched_rmse - ctx.axis2_core_rmse:.4f}",
             ),
             (
                 "Axis 2 MAE",
-                "GroupKFold (2403 rows)",
+                f"GroupKFold ({ctx.axis2_n_rows} rows)",
                 f"{ctx.axis2_core_mae:.4f}",
                 f"{ctx.axis2_enriched_mae:.4f}",
                 f"{ctx.axis2_enriched_mae - ctx.axis2_core_mae:.4f}",
@@ -1509,7 +1509,7 @@ def _render_technical_monograph(
         pdf,
         f"Phase 1 Input Guard sanitizes OCR payloads and blocks HTTPS domain / byte-cap violations. Phase 4 runs deterministic "
         f"Skeptic checks and Verigreen-Guards coverage checks (utility_bill, cashflow_3m) before Z3 pricing. Across all "
-        f"{ctx.gold_eval_total_cases} gold scenarios, adversarial precision, recall, F1, and citation grounding score 1.0000.",
+        f"{ctx.gold_eval_total_cases} gold scenarios, adversarial precision, recall, F1, and adversarial F1 score {ctx.gold_eval_summary_metrics.get('adversarial_f1', 0.0):.4f}.",
     )
     _render_table(
         pdf,
@@ -1588,7 +1588,7 @@ def _render_technical_monograph(
     _heading(pdf, "8. Certified Semantic Layer (NVIDIA Auto Ontology) & Operational Bounds")
     _para(
         pdf,
-        f"Raw text-to-SQL prompts struggle with cross-grain joins and unanswerable requests (25.0% exact match, 0.0% refusal). "
+        f"Raw text-to-SQL prompts struggle with cross-grain joins and unanswerable requests ({ctx.ontology_control_exact * 100:.1f}% exact match, {ctx.ontology_control_refusal * 100:.1f}% refusal). "
         f"Constraining semantic generation to certified read-only PostgreSQL KPI views under role verigreen_ontology_ro (15s "
         f"statement timeout) raises 12-question exact match to {ctx.ontology_treatment_exact * 100:.1f}% and unanswerable "
         f"refusal to {ctx.ontology_treatment_refusal * 100:.1f}%.",
@@ -1677,7 +1677,7 @@ def _render_pitch_deck_pdf(
         23,
         "Verified Benchmark Snapshot",
         [
-            f"Gold-30 F1: {ctx.gold_eval_summary_metrics.get('adversarial_f1', 1.0):.4f} | Ontology: {ctx.ontology_treatment_exact * 100:.0f}% | Conservation: 0 err"
+            f"Gold-30 F1: {ctx.gold_eval_summary_metrics.get('adversarial_f1', 0.0):.4f} | Ontology: {ctx.ontology_treatment_exact * 100:.0f}% | Conservation: {ctx.mece_conservation_error:.0f} err"
         ],
         fill_token="amber_100",
         header_token="amber_500",
@@ -1699,7 +1699,7 @@ def _render_pitch_deck_pdf(
             ("Modelled Portfolio", f"${tot_p:,}", f"${sav_mo:.2f}/mo relief (${w_bps:.1f} bps)"),
             (
                 "Governance Accuracy",
-                f"{ctx.ontology_treatment_exact * 100:.0f}% / 100%",
+                f"{ctx.ontology_treatment_exact * 100:.0f}% / {ctx.gold_eval_summary_metrics.get('adversarial_f1', 0.0) * 100:.0f}%",
                 "12Q Ontology & Gold-30 F1",
             ),
         ],
@@ -1877,7 +1877,7 @@ def _render_pitch_deck_pdf(
             (
                 "Independent Skeptic Blind Spot Prevention",
                 "INVESTIGATOR_MODEL != SKEPTIC_MODEL + SK_* rules",
-                "8/8 sabotage checks + Gold-30 1.000 F1",
+                f"8/8 sabotage checks + Gold-{ctx.gold_eval_total_cases} {ctx.gold_eval_summary_metrics.get('adversarial_f1', 0.0):.3f} F1",
             ),
             (
                 "Tamper-Evident Auditability",
@@ -1887,7 +1887,7 @@ def _render_pitch_deck_pdf(
             (
                 "Least-Privilege Semantic Analytics",
                 "verigreen_ontology_ro role + 15s timeout + KPI views",
-                "100% exact match across 12-Q SQL benchmark",
+                f"{ctx.ontology_treatment_exact * 100:.0f}% exact match across 12-Q SQL benchmark",
             ),
         ],
         col_widths=(72, 108, 93),
@@ -2151,7 +2151,7 @@ def _render_pitch_deck_pdf(
             ),
             (
                 "Gold-30 Adversarial F1",
-                f"{ctx.gold_eval_summary_metrics.get('adversarial_f1', 1.0):.4f}",
+                f"{ctx.gold_eval_summary_metrics.get('adversarial_f1', 0.0):.4f}",
                 "15 valid + 15 adversarial traps",
             ),
             (
@@ -2336,23 +2336,23 @@ def _render_pitch_deck_pdf(
         [
             (
                 "lagos-coldchain-approved",
-                "Solar-backed clean cold chain, 84/100 score",
-                "APPROVED: 290 bps discount + REA hash seal",
+                "Lagos Cold-Chain Agro-Processor (NGA, USD 1,800, 83/100)",
+                "APPROVED (SAT): 280 bps discount, 15.20% APR + REA hash seal",
             ),
             (
-                "greenwash-diesel-trap",
-                "85% claimed solar vs heavy diesel receipts",
-                "REJECT_GREENWASH: SK_PHYSICAL tripped",
+                "nairobi-solar-approved",
+                "Nairobi Solar Micro-Kiosk (KEN, USD 1,200, 89/100)",
+                "APPROVED (SAT): 340 bps discount, 14.60% APR + REA hash seal",
             ),
             (
-                "duplicate-bill-replay",
-                "Previously settled bill re-submitted (<72h)",
-                "REJECT_GREENWASH: SK_REPLAY 0.96 pHash match",
+                "forged-diesel-refuted",
+                "Forged Diesel-Bill Claim (ZAF, USD 3,000, 42/100)",
+                "REJECTED (UNSAT): Skeptic REFUTED [SK_REPLAY, SK_PHYSICAL]",
             ),
             (
-                "missing-cashflow-gap",
-                "Utility bill attached without 3m cashflow",
-                "MISSING_EVIDENCE: deterministic coverage gap",
+                "overleveraged-brown-unsat",
+                "Over-Leveraged Brown Plant (EGY, USD 4,800, 41/100)",
+                "REJECTED (UNSAT): RULE_MAX_DSR_40_PCT + RULE_SDG12_MIN_GREEN_SCORE_55",
             ),
         ],
         col_widths=(54, 62, 68),

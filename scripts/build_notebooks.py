@@ -786,7 +786,7 @@ fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(10.5, 4.0))
 labels_a = ["Core AUC", "Enriched AUC", "Std KFold AUC"]
 vals_a = [a1["stratified_group_kfold"]["core_only"]["roc_auc"], a1["stratified_group_kfold"]["core_plus_external"]["roc_auc"], a1["stratified_kfold"]["core_plus_external"]["roc_auc"]]
 ax_l.bar(labels_a, vals_a, color=[VERIGREEN_PALETTE["slate_500"], VERIGREEN_PALETTE["emerald_700"], VERIGREEN_PALETTE["amber_500"]])
-ax_l.set_ylim(0.7, 1.0)
+ax_l.set_ylim(0.0, 1.05)
 ax_l.set_title("Group CV vs. Leak-Prone KFold Reference", fontweight="bold")
 
 ont_labels = ["Exact Control", "Exact Treatment", "Refusal Control", "Refusal Treatment"]

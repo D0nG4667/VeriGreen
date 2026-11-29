@@ -353,10 +353,11 @@ def _check_duplicate_authors(root: Path, author: str) -> list[str]:
             if p.suffix.lower() in TEXT_SUFFIXES:
                 candidates.append(p)
 
-    dup_marker = f"{author}, "
+    dup_marker = f"{author}, {author}"
+    partial_dup = f"{author}, David Somenu"
     for p in candidates:
         txt = _read_human_text(p)
-        if "Akosile, David Somenu" in txt or dup_marker in txt:
+        if "Akosile, David Somenu" in txt or dup_marker in txt or partial_dup in txt:
             hits.append(f"Duplicate author string in {p.relative_to(root)}")
     return hits
 

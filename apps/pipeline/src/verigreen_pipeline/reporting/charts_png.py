@@ -11,6 +11,7 @@ if "inline" not in matplotlib.get_backend().lower():
 import matplotlib.pyplot as plt
 import numpy as np
 
+from verigreen_domain.policy.z3_gate import MAX_GREEN_DISCOUNT_BPS
 from verigreen_domain.schemas import QUADRANT_BY_ID
 from verigreen_domain.viz.theme import VERIGREEN_PALETTE
 from verigreen_pipeline.reporting.context import ReportContext
@@ -179,9 +180,9 @@ def _render_slide07_ml_shap(ctx: ReportContext, out_path: Path) -> Path:
             bar.get_x() + bar.get_width() / 2.0, val + 2.5, f"{val:.1f}%", ha="center", fontsize=8
         )
 
-    shaps = list(ctx.shap_top_axis1[:5]) or [{"feature": "no_shap", "mean_abs_shap": 0.0}]
+    shaps = list(ctx.shap_top_axis1[:5]) or [{"label": "No Axis 1 SHAP", "mean_abs_shap": 0.0}]
     shaps_rev = list(reversed(shaps))
-    s_labels = [str(r.get("feature", ""))[:18] for r in shaps_rev]
+    s_labels = [str(r.get("label") or r.get("feature", ""))[:24] for r in shaps_rev]
     s_vals = [float(r.get("mean_abs_shap", 0.0)) for r in shaps_rev]
     b_r = ax_r.barh(s_labels, s_vals, color=VERIGREEN_PALETTE["emerald_500"], height=0.6)
     ax_r.set_xlabel("Mean |SHAP| (Axis 1)")
@@ -203,10 +204,11 @@ def _render_slide07_ml_shap(ctx: ReportContext, out_path: Path) -> Path:
 
 
 def _render_slide08_z3_curve(ctx: ReportContext, out_path: Path) -> Path:
-    del ctx
     fig, ax = plt.subplots(figsize=(6.2, 4.0))
     scores = np.arange(35, 101, 1)
-    discounts = np.where(scores < 55, 0, np.minimum(450, ((scores - 55) * 10).astype(int)))
+    discounts = np.where(
+        scores < 55, 0, np.minimum(MAX_GREEN_DISCOUNT_BPS, ((scores - 55) * 10).astype(int))
+    )
     ax.plot(
         scores,
         discounts,
@@ -223,16 +225,21 @@ def _render_slide08_z3_curve(ctx: ReportContext, out_path: Path) -> Path:
         label="SDG 12 Gate (55/100)",
     )
     ax.axhline(
-        450,
+        MAX_GREEN_DISCOUNT_BPS,
         color=VERIGREEN_PALETTE["amber_500"],
         linestyle=":",
         linewidth=1.4,
-        label="Max Discount Cap (450 bps)",
+        label=f"Max Discount Cap ({MAX_GREEN_DISCOUNT_BPS} bps)",
     )
-    ax.scatter(
-        [68, 75, 84, 100], [130, 200, 290, 450], color=VERIGREEN_PALETTE["forest_950"], zorder=5
-    )
-    for sc, bps in [(68, 130), (75, 200), (84, 290)]:
+    sample_pts = [(int(r["green_score"]), int(r["discount_bps"])) for r in ctx.portfolio_rows] or [
+        (68, 130),
+        (75, 200),
+        (84, 290),
+    ]
+    pt_x = [p[0] for p in sample_pts] + [100]
+    pt_y = [p[1] for p in sample_pts] + [MAX_GREEN_DISCOUNT_BPS]
+    ax.scatter(pt_x, pt_y, color=VERIGREEN_PALETTE["forest_950"], zorder=5)
+    for sc, bps in sample_pts[:3]:
         ax.annotate(
             f"{bps} bps\n({18.0 - bps / 100:.2f}% APR)",
             (sc, bps),
