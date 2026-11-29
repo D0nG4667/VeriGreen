@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "author": "Gabriel Okundaye",
-  "generated_utc": "2026-11-28T22:29:17.129035+00:00",
+  "generated_utc": "2026-11-28T23:55:07.268747+00:00",
   "bronze": {
     "schema_version": "1.0",
     "generated_utc": "2026-11-28T22:28:56.112348+00:00",
@@ -166,6 +166,16 @@
       "path": "data/processed/data_quality_report.json",
       "sha256": "7d8749b6f4407e4df8893008bf8fddcb9670ba592ab1b672b471457562948552",
       "size_bytes": 11858
+    },
+    {
+      "path": "data/processed/ml_evaluation_report.json",
+      "sha256": "34629dbb6a2a42c6750941a261ce9a8d1a44d7ac26544ccea0fe8bbc9731f22c",
+      "size_bytes": 7092
+    },
+    {
+      "path": "data/processed/shap_summary.json",
+      "sha256": "ee198ad492a6ec5d53c1b030fbd61562265de9753626c95bedb99f2f8a4f006b",
+      "size_bytes": 19700
     }
   ]
 }

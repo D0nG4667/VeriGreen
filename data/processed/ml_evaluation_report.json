@@ -1,0 +1,260 @@
+{
+  "schema_version": "1.0",
+  "author": "Gabriel Okundaye",
+  "model_version": "verigreen-ml-v1.0",
+  "generated_utc": "2026-11-28T23:55:04.402076+00:00",
+  "training_grain": "country_year_macro_open_data",
+  "gated_microdata_present": false,
+  "leakage_audit": {
+    "status": "PASSED",
+    "axis1_forbidden_cols": [
+      "axis1_financial_access_score",
+      "findex_account_pct",
+      "findex_female_account_pct",
+      "has_complete_dual_axis_evidence",
+      "mece_bucket_id",
+      "quadrant_id",
+      "source_baseline_findex_account_pct",
+      "verigreen_quadrant"
+    ],
+    "axis2_forbidden_cols": [
+      "axis2_resource_efficiency_score",
+      "ext_ember_gco2_per_kwh",
+      "ext_ember_renewables_share_pct",
+      "has_complete_dual_axis_evidence",
+      "mece_bucket_id",
+      "quadrant_id",
+      "verigreen_quadrant",
+      "wb_renewable_energy_pct"
+    ]
+  },
+  "axis1_lightgbm": {
+    "target": "source_baseline_findex_account_pct >= 50.0",
+    "n_countries": 158,
+    "core_features": [
+      "imf_fas_branches_per_100k",
+      "imf_fas_atms_per_100k",
+      "wb_private_credit_pct_gdp",
+      "wb_gdp_per_capita_usd",
+      "population",
+      "is_africa",
+      "year"
+    ],
+    "enriched_features": [
+      "imf_fas_branches_per_100k",
+      "imf_fas_atms_per_100k",
+      "wb_private_credit_pct_gdp",
+      "wb_gdp_per_capita_usd",
+      "population",
+      "is_africa",
+      "year",
+      "wb_electricity_access_pct",
+      "wb_clean_cooking_pct",
+      "wb_renewable_energy_pct",
+      "ext_unep_dmc_per_gdp",
+      "ext_unep_dmc_per_capita",
+      "ext_ember_gco2_per_kwh",
+      "ext_ember_renewables_share_pct"
+    ],
+    "stratified_group_kfold": {
+      "core_only": {
+        "n_rows": 562,
+        "n_splits": 5,
+        "positive_rate": 0.6388,
+        "roc_auc": 0.8682,
+        "pr_auc": 0.923,
+        "f1": 0.8364,
+        "accuracy": 0.7918,
+        "brier_score": 0.1576,
+        "max_shap_additivity_error": 0.0
+      },
+      "core_plus_external": {
+        "n_rows": 562,
+        "n_splits": 5,
+        "positive_rate": 0.6388,
+        "roc_auc": 0.8757,
+        "pr_auc": 0.9244,
+        "f1": 0.8603,
+        "accuracy": 0.8203,
+        "brier_score": 0.1468,
+        "max_shap_additivity_error": 9.769962616701378e-15
+      },
+      "delta_roc_auc": 0.0075,
+      "delta_pr_auc": 0.0014,
+      "delta_brier_score": -0.0108
+    },
+    "stratified_kfold": {
+      "core_only": {
+        "n_rows": 562,
+        "n_splits": 5,
+        "positive_rate": 0.6388,
+        "roc_auc": 0.9255,
+        "pr_auc": 0.9554,
+        "f1": 0.8886,
+        "accuracy": 0.8594,
+        "brier_score": 0.1048,
+        "max_shap_additivity_error": 0.0
+      },
+      "core_plus_external": {
+        "n_rows": 562,
+        "n_splits": 5,
+        "positive_rate": 0.6388,
+        "roc_auc": 0.9407,
+        "pr_auc": 0.9666,
+        "f1": 0.9076,
+        "accuracy": 0.8826,
+        "brier_score": 0.0931,
+        "max_shap_additivity_error": 0.0
+      },
+      "delta_roc_auc": 0.0152,
+      "delta_pr_auc": 0.0112,
+      "delta_brier_score": -0.0117
+    },
+    "calibration_bins": [
+      {
+        "bin_lower": 0.0,
+        "bin_upper": 0.2,
+        "count": 152,
+        "mean_predicted_prob": 0.0606,
+        "fraction_positive": 0.1908
+      },
+      {
+        "bin_lower": 0.2,
+        "bin_upper": 0.4,
+        "count": 26,
+        "mean_predicted_prob": 0.284,
+        "fraction_positive": 0.3077
+      },
+      {
+        "bin_lower": 0.4,
+        "bin_upper": 0.6,
+        "count": 34,
+        "mean_predicted_prob": 0.491,
+        "fraction_positive": 0.7059
+      },
+      {
+        "bin_lower": 0.6,
+        "bin_upper": 0.8,
+        "count": 45,
+        "mean_predicted_prob": 0.7173,
+        "fraction_positive": 0.6444
+      },
+      {
+        "bin_lower": 0.8,
+        "bin_upper": 1.0,
+        "count": 305,
+        "mean_predicted_prob": 0.9717,
+        "fraction_positive": 0.882
+      }
+    ],
+    "fairness_subgroups": {
+      "median_gdp_per_capita_usd": 5824.77,
+      "subgroups": {
+        "africa": {
+          "n": 157,
+          "positive_rate": 0.3631,
+          "predicted_positive_rate": 0.3057,
+          "roc_auc": 0.8442,
+          "pr_auc": 0.7256,
+          "brier_score": 0.1581
+        },
+        "non_africa": {
+          "n": 405,
+          "positive_rate": 0.7457,
+          "predicted_positive_rate": 0.7802,
+          "roc_auc": 0.8557,
+          "pr_auc": 0.9438,
+          "brier_score": 0.1424
+        },
+        "lower_income": {
+          "n": 281,
+          "positive_rate": 0.3559,
+          "predicted_positive_rate": 0.3203,
+          "roc_auc": 0.7481,
+          "pr_auc": 0.595,
+          "brier_score": 0.2143
+        },
+        "higher_income": {
+          "n": 281,
+          "positive_rate": 0.9217,
+          "predicted_positive_rate": 0.9751,
+          "roc_auc": 0.7338,
+          "pr_auc": 0.969,
+          "brier_score": 0.0793
+        }
+      },
+      "demographic_parity_gap_africa_minus_non_africa": -0.4745,
+      "demographic_parity_gap_lower_minus_higher_income": -0.6548
+    }
+  },
+  "axis2_xgboost": {
+    "target": "clip(100 - ext_ember_gco2_per_kwh / 10, 0, 100)",
+    "n_countries": 212,
+    "core_features": [
+      "findex_account_pct",
+      "imf_fas_branches_per_100k",
+      "imf_fas_atms_per_100k",
+      "wb_private_credit_pct_gdp",
+      "wb_gdp_per_capita_usd",
+      "population",
+      "is_africa",
+      "year"
+    ],
+    "enriched_features": [
+      "findex_account_pct",
+      "imf_fas_branches_per_100k",
+      "imf_fas_atms_per_100k",
+      "wb_private_credit_pct_gdp",
+      "wb_gdp_per_capita_usd",
+      "population",
+      "is_africa",
+      "year",
+      "wb_electricity_access_pct",
+      "wb_clean_cooking_pct",
+      "ext_unep_dmc_per_gdp",
+      "ext_unep_dmc_per_capita"
+    ],
+    "group_kfold": {
+      "core_only": {
+        "n_rows": 2403,
+        "n_splits": 5,
+        "rmse": 24.0298,
+        "mae": 19.1931,
+        "r2": -0.0147,
+        "max_shap_additivity_error": 0.0
+      },
+      "core_plus_external": {
+        "n_rows": 2403,
+        "n_splits": 5,
+        "rmse": 23.9995,
+        "mae": 19.0309,
+        "r2": -0.0121,
+        "max_shap_additivity_error": 7.051974534988403e-05
+      },
+      "delta_rmse": -0.0303,
+      "delta_mae": -0.1622,
+      "delta_r2": 0.0026
+    },
+    "standard_kfold": {
+      "core_only": {
+        "n_rows": 2403,
+        "n_splits": 5,
+        "rmse": 15.3284,
+        "mae": 12.1506,
+        "r2": 0.5871,
+        "max_shap_additivity_error": 0.0
+      },
+      "core_plus_external": {
+        "n_rows": 2403,
+        "n_splits": 5,
+        "rmse": 14.0269,
+        "mae": 11.1354,
+        "r2": 0.6543,
+        "max_shap_additivity_error": 0.0
+      },
+      "delta_rmse": -1.3015,
+      "delta_mae": -1.0152,
+      "delta_r2": 0.0672
+    }
+  }
+}

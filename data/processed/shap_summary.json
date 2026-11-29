@@ -1,0 +1,625 @@
+{
+  "schema_version": "1.0",
+  "author": "Gabriel Okundaye",
+  "model_version": "verigreen-ml-v1.0",
+  "generated_utc": "2026-11-28T23:55:04.402076+00:00",
+  "additivity_tolerance": 0.0001,
+  "axis1_max_additivity_error": 9.769962616701378e-15,
+  "axis2_max_additivity_error": 7.051974534988403e-05,
+  "axis1_global_importance": [
+    {
+      "feature": "wb_gdp_per_capita_usd",
+      "display_name": "GDP per Capita (USD)",
+      "mean_abs_shap": 1.595782
+    },
+    {
+      "feature": "imf_fas_atms_per_100k",
+      "display_name": "ATMs per 100k Adults (IMF FAS)",
+      "mean_abs_shap": 0.940291
+    },
+    {
+      "feature": "year",
+      "display_name": "Observation Year",
+      "mean_abs_shap": 0.550552
+    },
+    {
+      "feature": "ext_unep_dmc_per_gdp",
+      "display_name": "Material Consumption per GDP (UNEP SDG 12.2.2)",
+      "mean_abs_shap": 0.539005
+    },
+    {
+      "feature": "ext_unep_dmc_per_capita",
+      "display_name": "Material Consumption per Capita (Tonnes, UNEP)",
+      "mean_abs_shap": 0.343291
+    },
+    {
+      "feature": "wb_electricity_access_pct",
+      "display_name": "Population with Electricity Access (%)",
+      "mean_abs_shap": 0.292606
+    },
+    {
+      "feature": "population",
+      "display_name": "National Population",
+      "mean_abs_shap": 0.289389
+    },
+    {
+      "feature": "wb_renewable_energy_pct",
+      "display_name": "Renewable Final Energy Share (%)",
+      "mean_abs_shap": 0.215682
+    },
+    {
+      "feature": "wb_private_credit_pct_gdp",
+      "display_name": "Domestic Private Credit (% of GDP)",
+      "mean_abs_shap": 0.198971
+    },
+    {
+      "feature": "wb_clean_cooking_pct",
+      "display_name": "Clean Cooking Access (%)",
+      "mean_abs_shap": 0.17912
+    },
+    {
+      "feature": "imf_fas_branches_per_100k",
+      "display_name": "Bank Branches per 100k Adults (IMF FAS)",
+      "mean_abs_shap": 0.171539
+    },
+    {
+      "feature": "ext_ember_gco2_per_kwh",
+      "display_name": "Grid Carbon Intensity (gCO2e/kWh, Ember)",
+      "mean_abs_shap": 0.160028
+    },
+    {
+      "feature": "ext_ember_renewables_share_pct",
+      "display_name": "Grid Renewables Share (%, Ember)",
+      "mean_abs_shap": 0.150232
+    },
+    {
+      "feature": "is_africa",
+      "display_name": "Africa Sovereign Indicator",
+      "mean_abs_shap": 0.016863
+    }
+  ],
+  "axis2_global_importance": [
+    {
+      "feature": "findex_account_pct",
+      "display_name": "Formal Financial Account Ownership (% Adults)",
+      "mean_abs_shap": 3.641215
+    },
+    {
+      "feature": "population",
+      "display_name": "National Population",
+      "mean_abs_shap": 3.432818
+    },
+    {
+      "feature": "ext_unep_dmc_per_gdp",
+      "display_name": "Material Consumption per GDP (UNEP SDG 12.2.2)",
+      "mean_abs_shap": 2.705201
+    },
+    {
+      "feature": "wb_gdp_per_capita_usd",
+      "display_name": "GDP per Capita (USD)",
+      "mean_abs_shap": 2.323017
+    },
+    {
+      "feature": "wb_clean_cooking_pct",
+      "display_name": "Clean Cooking Access (%)",
+      "mean_abs_shap": 2.312687
+    },
+    {
+      "feature": "imf_fas_atms_per_100k",
+      "display_name": "ATMs per 100k Adults (IMF FAS)",
+      "mean_abs_shap": 2.299157
+    },
+    {
+      "feature": "imf_fas_branches_per_100k",
+      "display_name": "Bank Branches per 100k Adults (IMF FAS)",
+      "mean_abs_shap": 1.932712
+    },
+    {
+      "feature": "ext_unep_dmc_per_capita",
+      "display_name": "Material Consumption per Capita (Tonnes, UNEP)",
+      "mean_abs_shap": 1.195688
+    },
+    {
+      "feature": "year",
+      "display_name": "Observation Year",
+      "mean_abs_shap": 1.078846
+    },
+    {
+      "feature": "wb_private_credit_pct_gdp",
+      "display_name": "Domestic Private Credit (% of GDP)",
+      "mean_abs_shap": 1.033968
+    },
+    {
+      "feature": "wb_electricity_access_pct",
+      "display_name": "Population with Electricity Access (%)",
+      "mean_abs_shap": 0.942731
+    },
+    {
+      "feature": "is_africa",
+      "display_name": "Africa Sovereign Indicator",
+      "mean_abs_shap": 0.305722
+    }
+  ],
+  "africa_showcase_explanations": {
+    "ETH": {
+      "country_name": "Ethiopia",
+      "latest_year": 2025,
+      "predicted_access_prob": 0.1733,
+      "predicted_green_score": 81.41,
+      "axis1_top_drivers": [
+        {
+          "feature": "wb_gdp_per_capita_usd",
+          "display_name": "GDP per Capita (USD)",
+          "feature_value": 945.3588,
+          "shap_impact": -1.311176,
+          "direction": "negative"
+        },
+        {
+          "feature": "year",
+          "display_name": "Observation Year",
+          "feature_value": 2025.0,
+          "shap_impact": 0.905514,
+          "direction": "positive"
+        },
+        {
+          "feature": "ext_unep_dmc_per_gdp",
+          "display_name": "Material Consumption per GDP (UNEP SDG 12.2.2)",
+          "feature_value": 4.32,
+          "shap_impact": -0.643421,
+          "direction": "negative"
+        },
+        {
+          "feature": "wb_electricity_access_pct",
+          "display_name": "Population with Electricity Access (%)",
+          "feature_value": 56.6,
+          "shap_impact": -0.568721,
+          "direction": "negative"
+        },
+        {
+          "feature": "imf_fas_branches_per_100k",
+          "display_name": "Bank Branches per 100k Adults (IMF FAS)",
+          "feature_value": 14.2622,
+          "shap_impact": -0.455914,
+          "direction": "negative"
+        }
+      ],
+      "axis2_top_drivers": [
+        {
+          "feature": "wb_gdp_per_capita_usd",
+          "display_name": "GDP per Capita (USD)",
+          "feature_value": 945.3588,
+          "shap_impact": 7.740734,
+          "direction": "positive"
+        },
+        {
+          "feature": "population",
+          "display_name": "National Population",
+          "feature_value": 135472048.0,
+          "shap_impact": 5.82928,
+          "direction": "positive"
+        },
+        {
+          "feature": "ext_unep_dmc_per_gdp",
+          "display_name": "Material Consumption per GDP (UNEP SDG 12.2.2)",
+          "feature_value": 4.32,
+          "shap_impact": 5.398337,
+          "direction": "positive"
+        },
+        {
+          "feature": "year",
+          "display_name": "Observation Year",
+          "feature_value": 2025.0,
+          "shap_impact": 3.750668,
+          "direction": "positive"
+        },
+        {
+          "feature": "imf_fas_branches_per_100k",
+          "display_name": "Bank Branches per 100k Adults (IMF FAS)",
+          "feature_value": 14.2622,
+          "shap_impact": 1.505185,
+          "direction": "positive"
+        }
+      ]
+    },
+    "GHA": {
+      "country_name": "Ghana",
+      "latest_year": 2025,
+      "predicted_access_prob": 0.9211,
+      "predicted_green_score": 58.32,
+      "axis1_top_drivers": [
+        {
+          "feature": "year",
+          "display_name": "Observation Year",
+          "feature_value": 2025.0,
+          "shap_impact": 1.388369,
+          "direction": "positive"
+        },
+        {
+          "feature": "wb_gdp_per_capita_usd",
+          "display_name": "GDP per Capita (USD)",
+          "feature_value": 2260.5756,
+          "shap_impact": -1.083579,
+          "direction": "negative"
+        },
+        {
+          "feature": "population",
+          "display_name": "National Population",
+          "feature_value": 34427417.0,
+          "shap_impact": 0.671156,
+          "direction": "positive"
+        },
+        {
+          "feature": "wb_private_credit_pct_gdp",
+          "display_name": "Domestic Private Credit (% of GDP)",
+          "feature_value": 7.9139,
+          "shap_impact": -0.492435,
+          "direction": "negative"
+        },
+        {
+          "feature": "wb_electricity_access_pct",
+          "display_name": "Population with Electricity Access (%)",
+          "feature_value": 91.9,
+          "shap_impact": -0.391514,
+          "direction": "negative"
+        }
+      ],
+      "axis2_top_drivers": [
+        {
+          "feature": "imf_fas_atms_per_100k",
+          "display_name": "ATMs per 100k Adults (IMF FAS)",
+          "feature_value": 10.9657,
+          "shap_impact": -2.148582,
+          "direction": "negative"
+        },
+        {
+          "feature": "wb_clean_cooking_pct",
+          "display_name": "Clean Cooking Access (%)",
+          "feature_value": 35.0,
+          "shap_impact": 2.109616,
+          "direction": "positive"
+        },
+        {
+          "feature": "ext_unep_dmc_per_gdp",
+          "display_name": "Material Consumption per GDP (UNEP SDG 12.2.2)",
+          "feature_value": 3.95,
+          "shap_impact": 1.676998,
+          "direction": "positive"
+        },
+        {
+          "feature": "population",
+          "display_name": "National Population",
+          "feature_value": 34427417.0,
+          "shap_impact": 1.635907,
+          "direction": "positive"
+        },
+        {
+          "feature": "year",
+          "display_name": "Observation Year",
+          "feature_value": 2025.0,
+          "shap_impact": 1.411726,
+          "direction": "positive"
+        }
+      ]
+    },
+    "KEN": {
+      "country_name": "Kenya",
+      "latest_year": 2025,
+      "predicted_access_prob": 0.9619,
+      "predicted_green_score": 65.91,
+      "axis1_top_drivers": [
+        {
+          "feature": "year",
+          "display_name": "Observation Year",
+          "feature_value": 2025.0,
+          "shap_impact": 1.405388,
+          "direction": "positive"
+        },
+        {
+          "feature": "wb_gdp_per_capita_usd",
+          "display_name": "GDP per Capita (USD)",
+          "feature_value": 1907.8188,
+          "shap_impact": -0.797647,
+          "direction": "negative"
+        },
+        {
+          "feature": "population",
+          "display_name": "National Population",
+          "feature_value": 57532491.0,
+          "shap_impact": 0.457617,
+          "direction": "positive"
+        },
+        {
+          "feature": "wb_electricity_access_pct",
+          "display_name": "Population with Electricity Access (%)",
+          "feature_value": 77.0,
+          "shap_impact": -0.430788,
+          "direction": "negative"
+        },
+        {
+          "feature": "wb_clean_cooking_pct",
+          "display_name": "Clean Cooking Access (%)",
+          "feature_value": 32.0,
+          "shap_impact": 0.288055,
+          "direction": "positive"
+        }
+      ],
+      "axis2_top_drivers": [
+        {
+          "feature": "year",
+          "display_name": "Observation Year",
+          "feature_value": 2025.0,
+          "shap_impact": 4.629234,
+          "direction": "positive"
+        },
+        {
+          "feature": "population",
+          "display_name": "National Population",
+          "feature_value": 57532491.0,
+          "shap_impact": 4.101744,
+          "direction": "positive"
+        },
+        {
+          "feature": "wb_clean_cooking_pct",
+          "display_name": "Clean Cooking Access (%)",
+          "feature_value": 32.0,
+          "shap_impact": 2.985288,
+          "direction": "positive"
+        },
+        {
+          "feature": "imf_fas_atms_per_100k",
+          "display_name": "ATMs per 100k Adults (IMF FAS)",
+          "feature_value": 6.4216,
+          "shap_impact": -2.885969,
+          "direction": "negative"
+        },
+        {
+          "feature": "ext_unep_dmc_per_gdp",
+          "display_name": "Material Consumption per GDP (UNEP SDG 12.2.2)",
+          "feature_value": 1.83,
+          "shap_impact": -2.601942,
+          "direction": "negative"
+        }
+      ]
+    },
+    "NGA": {
+      "country_name": "Nigeria",
+      "latest_year": 2025,
+      "predicted_access_prob": 0.8336,
+      "predicted_green_score": 51.49,
+      "axis1_top_drivers": [
+        {
+          "feature": "year",
+          "display_name": "Observation Year",
+          "feature_value": 2025.0,
+          "shap_impact": 1.569036,
+          "direction": "positive"
+        },
+        {
+          "feature": "wb_gdp_per_capita_usd",
+          "display_name": "GDP per Capita (USD)",
+          "feature_value": 2368.5387,
+          "shap_impact": -1.101529,
+          "direction": "negative"
+        },
+        {
+          "feature": "wb_electricity_access_pct",
+          "display_name": "Population with Electricity Access (%)",
+          "feature_value": 62.5,
+          "shap_impact": -0.478604,
+          "direction": "negative"
+        },
+        {
+          "feature": "ext_unep_dmc_per_capita",
+          "display_name": "Material Consumption per Capita (Tonnes, UNEP)",
+          "feature_value": 3.66,
+          "shap_impact": -0.350521,
+          "direction": "negative"
+        },
+        {
+          "feature": "wb_clean_cooking_pct",
+          "display_name": "Clean Cooking Access (%)",
+          "feature_value": 28.0,
+          "shap_impact": 0.270904,
+          "direction": "positive"
+        }
+      ],
+      "axis2_top_drivers": [
+        {
+          "feature": "imf_fas_atms_per_100k",
+          "display_name": "ATMs per 100k Adults (IMF FAS)",
+          "feature_value": 12.8285,
+          "shap_impact": -2.553648,
+          "direction": "negative"
+        },
+        {
+          "feature": "year",
+          "display_name": "Observation Year",
+          "feature_value": 2025.0,
+          "shap_impact": 2.383795,
+          "direction": "positive"
+        },
+        {
+          "feature": "ext_unep_dmc_per_gdp",
+          "display_name": "Material Consumption per GDP (UNEP SDG 12.2.2)",
+          "feature_value": 1.26,
+          "shap_impact": -2.371919,
+          "direction": "negative"
+        },
+        {
+          "feature": "wb_clean_cooking_pct",
+          "display_name": "Clean Cooking Access (%)",
+          "feature_value": 28.0,
+          "shap_impact": 1.890736,
+          "direction": "positive"
+        },
+        {
+          "feature": "ext_unep_dmc_per_capita",
+          "display_name": "Material Consumption per Capita (Tonnes, UNEP)",
+          "feature_value": 3.66,
+          "shap_impact": -1.324515,
+          "direction": "negative"
+        }
+      ]
+    },
+    "UGA": {
+      "country_name": "Uganda",
+      "latest_year": 2025,
+      "predicted_access_prob": 0.9149,
+      "predicted_green_score": 79.6,
+      "axis1_top_drivers": [
+        {
+          "feature": "year",
+          "display_name": "Observation Year",
+          "feature_value": 2025.0,
+          "shap_impact": 1.302359,
+          "direction": "positive"
+        },
+        {
+          "feature": "wb_gdp_per_capita_usd",
+          "display_name": "GDP per Capita (USD)",
+          "feature_value": 1020.5762,
+          "shap_impact": -1.055784,
+          "direction": "negative"
+        },
+        {
+          "feature": "wb_renewable_energy_pct",
+          "display_name": "Renewable Final Energy Share (%)",
+          "feature_value": 90.9,
+          "shap_impact": 0.841228,
+          "direction": "positive"
+        },
+        {
+          "feature": "imf_fas_atms_per_100k",
+          "display_name": "ATMs per 100k Adults (IMF FAS)",
+          "feature_value": 3.6087,
+          "shap_impact": -0.614308,
+          "direction": "negative"
+        },
+        {
+          "feature": "wb_electricity_access_pct",
+          "display_name": "Population with Electricity Access (%)",
+          "feature_value": 55.3,
+          "shap_impact": -0.464587,
+          "direction": "negative"
+        }
+      ],
+      "axis2_top_drivers": [
+        {
+          "feature": "imf_fas_branches_per_100k",
+          "display_name": "Bank Branches per 100k Adults (IMF FAS)",
+          "feature_value": 2.0824,
+          "shap_impact": 7.922253,
+          "direction": "positive"
+        },
+        {
+          "feature": "population",
+          "display_name": "National Population",
+          "feature_value": 50015091.0,
+          "shap_impact": 6.958133,
+          "direction": "positive"
+        },
+        {
+          "feature": "wb_gdp_per_capita_usd",
+          "display_name": "GDP per Capita (USD)",
+          "feature_value": 1020.5762,
+          "shap_impact": 6.380188,
+          "direction": "positive"
+        },
+        {
+          "feature": "year",
+          "display_name": "Observation Year",
+          "feature_value": 2025.0,
+          "shap_impact": 5.139936,
+          "direction": "positive"
+        },
+        {
+          "feature": "imf_fas_atms_per_100k",
+          "display_name": "ATMs per 100k Adults (IMF FAS)",
+          "feature_value": 3.6087,
+          "shap_impact": -2.812033,
+          "direction": "negative"
+        }
+      ]
+    },
+    "ZAF": {
+      "country_name": "South Africa",
+      "latest_year": 2025,
+      "predicted_access_prob": 0.9657,
+      "predicted_green_score": 47.43,
+      "axis1_top_drivers": [
+        {
+          "feature": "imf_fas_atms_per_100k",
+          "display_name": "ATMs per 100k Adults (IMF FAS)",
+          "feature_value": 45.9615,
+          "shap_impact": 1.101273,
+          "direction": "positive"
+        },
+        {
+          "feature": "year",
+          "display_name": "Observation Year",
+          "feature_value": 2025.0,
+          "shap_impact": 0.479255,
+          "direction": "positive"
+        },
+        {
+          "feature": "wb_electricity_access_pct",
+          "display_name": "Population with Electricity Access (%)",
+          "feature_value": 90.2,
+          "shap_impact": -0.469941,
+          "direction": "negative"
+        },
+        {
+          "feature": "ext_unep_dmc_per_capita",
+          "display_name": "Material Consumption per Capita (Tonnes, UNEP)",
+          "feature_value": 11.14,
+          "shap_impact": 0.334917,
+          "direction": "positive"
+        },
+        {
+          "feature": "wb_renewable_energy_pct",
+          "display_name": "Renewable Final Energy Share (%)",
+          "feature_value": 9.7,
+          "shap_impact": -0.234455,
+          "direction": "negative"
+        }
+      ],
+      "axis2_top_drivers": [
+        {
+          "feature": "ext_unep_dmc_per_gdp",
+          "display_name": "Material Consumption per GDP (UNEP SDG 12.2.2)",
+          "feature_value": 1.94,
+          "shap_impact": -3.283115,
+          "direction": "negative"
+        },
+        {
+          "feature": "year",
+          "display_name": "Observation Year",
+          "feature_value": 2025.0,
+          "shap_impact": 2.981376,
+          "direction": "positive"
+        },
+        {
+          "feature": "wb_gdp_per_capita_usd",
+          "display_name": "GDP per Capita (USD)",
+          "feature_value": 5713.1192,
+          "shap_impact": -2.495712,
+          "direction": "negative"
+        },
+        {
+          "feature": "findex_account_pct",
+          "display_name": "Formal Financial Account Ownership (% Adults)",
+          "feature_value": 81.126,
+          "shap_impact": -1.993629,
+          "direction": "negative"
+        },
+        {
+          "feature": "wb_electricity_access_pct",
+          "display_name": "Population with Electricity Access (%)",
+          "feature_value": 90.2,
+          "shap_impact": -1.576558,
+          "direction": "negative"
+        }
+      ]
+    }
+  }
+}
