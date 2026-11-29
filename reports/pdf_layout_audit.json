@@ -1,0 +1,246 @@
+{
+  "generated_utc": "2026-11-29T08:38:58.977228+00:00",
+  "author": "Gabriel Okundaye, David Somenu, Nurudeen Akosile",
+  "documents": {
+    "VeriGreen_Executive_Audit_Report.pdf": {
+      "page_count": 8,
+      "min_non_final_fill": 0.8019,
+      "final_fill": 0.7564,
+      "max_overflow_mm": 0.0,
+      "pages": [
+        {
+          "page": 1,
+          "used_mm": 222.0,
+          "usable_mm": 266.0,
+          "fill_ratio": 0.8346,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 2,
+          "used_mm": 219.86,
+          "usable_mm": 266.0,
+          "fill_ratio": 0.8266,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 3,
+          "used_mm": 213.3,
+          "usable_mm": 266.0,
+          "fill_ratio": 0.8019,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 4,
+          "used_mm": 224.74,
+          "usable_mm": 266.0,
+          "fill_ratio": 0.8449,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 5,
+          "used_mm": 214.53,
+          "usable_mm": 266.0,
+          "fill_ratio": 0.8065,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 6,
+          "used_mm": 237.0,
+          "usable_mm": 266.0,
+          "fill_ratio": 0.891,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 7,
+          "used_mm": 217.6,
+          "usable_mm": 266.0,
+          "fill_ratio": 0.818,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 8,
+          "used_mm": 201.19,
+          "usable_mm": 266.0,
+          "fill_ratio": 0.7564,
+          "overflow_mm": 0.0
+        }
+      ]
+    },
+    "VeriGreen_Decision_Brief.pdf": {
+      "page_count": 2,
+      "min_fill": 0.8827,
+      "max_overflow_mm": 0.0,
+      "pages": [
+        {
+          "page": 1,
+          "used_mm": 234.8,
+          "usable_mm": 266.0,
+          "fill_ratio": 0.8827,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 2,
+          "used_mm": 236.21,
+          "usable_mm": 266.0,
+          "fill_ratio": 0.888,
+          "overflow_mm": 0.0
+        }
+      ]
+    },
+    "VeriGreen_Technical_Monograph.pdf": {
+      "page_count": 8,
+      "min_non_final_fill": 0.7609,
+      "final_fill": 0.892,
+      "max_overflow_mm": 0.0,
+      "pages": [
+        {
+          "page": 1,
+          "used_mm": 216.16,
+          "usable_mm": 266.0,
+          "fill_ratio": 0.8126,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 2,
+          "used_mm": 217.0,
+          "usable_mm": 266.0,
+          "fill_ratio": 0.8158,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 3,
+          "used_mm": 252.98,
+          "usable_mm": 266.0,
+          "fill_ratio": 0.9511,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 4,
+          "used_mm": 213.16,
+          "usable_mm": 266.0,
+          "fill_ratio": 0.8014,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 5,
+          "used_mm": 202.4,
+          "usable_mm": 266.0,
+          "fill_ratio": 0.7609,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 6,
+          "used_mm": 259.2,
+          "usable_mm": 266.0,
+          "fill_ratio": 0.9744,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 7,
+          "used_mm": 202.4,
+          "usable_mm": 266.0,
+          "fill_ratio": 0.7609,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 8,
+          "used_mm": 237.28,
+          "usable_mm": 266.0,
+          "fill_ratio": 0.892,
+          "overflow_mm": 0.0
+        }
+      ]
+    },
+    "VeriGreen_Pitch_Deck.pdf": {
+      "page_count": 12,
+      "min_fill": 0.8536,
+      "max_overflow_mm": 0.0,
+      "pages": [
+        {
+          "page": 1,
+          "used_mm": 152.8,
+          "usable_mm": 179.0,
+          "fill_ratio": 0.8536,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 2,
+          "used_mm": 160.8,
+          "usable_mm": 179.0,
+          "fill_ratio": 0.8983,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 3,
+          "used_mm": 160.8,
+          "usable_mm": 179.0,
+          "fill_ratio": 0.8983,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 4,
+          "used_mm": 160.6,
+          "usable_mm": 179.0,
+          "fill_ratio": 0.8972,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 5,
+          "used_mm": 160.6,
+          "usable_mm": 179.0,
+          "fill_ratio": 0.8972,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 6,
+          "used_mm": 160.6,
+          "usable_mm": 179.0,
+          "fill_ratio": 0.8972,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 7,
+          "used_mm": 160.6,
+          "usable_mm": 179.0,
+          "fill_ratio": 0.8972,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 8,
+          "used_mm": 160.6,
+          "usable_mm": 179.0,
+          "fill_ratio": 0.8972,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 9,
+          "used_mm": 152.8,
+          "usable_mm": 179.0,
+          "fill_ratio": 0.8536,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 10,
+          "used_mm": 154.0,
+          "usable_mm": 179.0,
+          "fill_ratio": 0.8603,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 11,
+          "used_mm": 160.8,
+          "usable_mm": 179.0,
+          "fill_ratio": 0.8983,
+          "overflow_mm": 0.0
+        },
+        {
+          "page": 12,
+          "used_mm": 158.6,
+          "usable_mm": 179.0,
+          "fill_ratio": 0.886,
+          "overflow_mm": 0.0
+        }
+      ]
+    }
+  }
+}

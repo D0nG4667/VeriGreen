@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="420" viewBox="0 0 760 420" role="img" aria-label="Silver Medallion Defect Rate Profile by Upstream Source Table">
+<rect width="760" height="420" rx="12" fill="#FFFFFF" stroke="#D3E3DB" stroke-width="1.5"/>
+<rect x="0" y="0" width="760" height="8" rx="4" fill="#071A12"/>
+<text x="28" y="38" font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#11221B">Silver Medallion Defect Rate Profile by Upstream Source Table</text>
+<text x="28" y="59" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" fill="#4A6157">Quantified anomalies remediated or isolated prior to causal join_asof and ML training</text>
+<text x="28" y="107" font-size="10.5" font-family="Inter, Arial, sans-serif" fill="#11221B">unep_dmc_per_gdp:...</text>
+<rect x="315" y="92" width="320" height="20" rx="4" fill="#F4F9F6"/>
+<rect x="315" y="92" width="54" height="20" rx="4" fill="#E29E1C"/>
+<text x="646" y="107" font-size="10.5" font-weight="700" font-family="JetBrains Mono, monospace" fill="#11221B">7.60% (MEDIUM)</text>
+<text x="28" y="144" font-size="10.5" font-family="Inter, Arial, sans-serif" fill="#11221B">unep_dmc_per_gdp:...</text>
+<rect x="315" y="129" width="320" height="20" rx="4" fill="#F4F9F6"/>
+<rect x="315" y="129" width="25" height="20" rx="4" fill="#C83E37"/>
+<text x="646" y="144" font-size="10.5" font-weight="700" font-family="JetBrains Mono, monospace" fill="#11221B">3.56% (HIGH)</text>
+<text x="28" y="181" font-size="10.5" font-family="Inter, Arial, sans-serif" fill="#11221B">unep_dmc_per_capita:...</text>
+<rect x="315" y="166" width="320" height="20" rx="4" fill="#F4F9F6"/>
+<rect x="315" y="166" width="49" height="20" rx="4" fill="#E29E1C"/>
+<text x="646" y="181" font-size="10.5" font-weight="700" font-family="JetBrains Mono, monospace" fill="#11221B">6.89% (MEDIUM)</text>
+<text x="28" y="218" font-size="10.5" font-family="Inter, Arial, sans-serif" fill="#11221B">unep_dmc_per_capita:...</text>
+<rect x="315" y="203" width="320" height="20" rx="4" fill="#F4F9F6"/>
+<rect x="315" y="203" width="43" height="20" rx="4" fill="#C83E37"/>
+<text x="646" y="218" font-size="10.5" font-weight="700" font-family="JetBrains Mono, monospace" fill="#11221B">6.06% (HIGH)</text>
+<text x="28" y="255" font-size="10.5" font-family="Inter, Arial, sans-serif" fill="#11221B">ember_carbon_intensity:...</text>
+<rect x="315" y="240" width="320" height="20" rx="4" fill="#F4F9F6"/>
+<rect x="315" y="240" width="72" height="20" rx="4" fill="#E29E1C"/>
+<text x="646" y="255" font-size="10.5" font-weight="700" font-family="JetBrains Mono, monospace" fill="#11221B">10.12% (MEDIUM)</text>
+<text x="28" y="292" font-size="10.5" font-family="Inter, Arial, sans-serif" fill="#11221B">ember_yearly_electricity:...</text>
+<rect x="315" y="277" width="320" height="20" rx="4" fill="#F4F9F6"/>
+<rect x="315" y="277" width="186" height="20" rx="4" fill="#E29E1C"/>
+<text x="646" y="292" font-size="10.5" font-weight="700" font-family="JetBrains Mono, monospace" fill="#11221B">26.15% (MEDIUM)</text>
+<text x="28" y="329" font-size="10.5" font-family="Inter, Arial, sans-serif" fill="#11221B">wb_macro_indicators:...</text>
+<rect x="315" y="314" width="320" height="20" rx="4" fill="#F4F9F6"/>
+<rect x="315" y="314" width="117" height="20" rx="4" fill="#E29E1C"/>
+<text x="646" y="329" font-size="10.5" font-weight="700" font-family="JetBrains Mono, monospace" fill="#11221B">16.48% (MEDIUM)</text>
+<text x="28" y="366" font-size="10.5" font-family="Inter, Arial, sans-serif" fill="#11221B">macro_panel_silver:...</text>
+<rect x="315" y="351" width="320" height="20" rx="4" fill="#F4F9F6"/>
+<rect x="315" y="351" width="320" height="20" rx="4" fill="#64748B"/>
+<text x="646" y="366" font-size="10.5" font-weight="700" font-family="JetBrains Mono, monospace" fill="#11221B">44.99% (LOW)</text>
+<text x="28" y="406" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" fill="#4A6157">VeriGreen SSOT Telemetry | Authors: Gabriel Okundaye, David Somenu, Nurudeen Akosile</text>
+</svg>

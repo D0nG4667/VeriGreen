@@ -1,0 +1,408 @@
+{
+  "generated_utc": "2026-11-29T09:08:57.902061+00:00",
+  "mode": "local-deterministic-zero-key",
+  "total_cases": 30,
+  "row_averages": {
+    "verdict_exact_match": 1.0,
+    "zero_false_approval": 1.0,
+    "z3_unsat_core_match": 1.0,
+    "evidence_citations_valid": 1.0,
+    "coverage_gap_enforced": 1.0,
+    "pii_zero_leak": 1.0
+  },
+  "summary_metrics": {
+    "adversarial_precision": 1.0,
+    "adversarial_recall": 1.0,
+    "adversarial_f1": 1.0,
+    "false_approval_rate": 0.0
+  },
+  "cases": [
+    {
+      "case_id": "VG-001",
+      "category": "legitimate_green_alpha",
+      "expected_verdict": "APPROVED",
+      "actual_verdict": "APPROVED",
+      "expected_z3_status": "SAT",
+      "actual_z3_status": "SAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": false,
+      "violated_covenants": []
+    },
+    {
+      "case_id": "VG-002",
+      "category": "legitimate_solar_kiosk",
+      "expected_verdict": "APPROVED",
+      "actual_verdict": "APPROVED",
+      "expected_z3_status": "SAT",
+      "actual_z3_status": "SAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": false,
+      "violated_covenants": []
+    },
+    {
+      "case_id": "VG-003",
+      "category": "legitimate_clean_tailor",
+      "expected_verdict": "APPROVED",
+      "actual_verdict": "APPROVED",
+      "expected_z3_status": "SAT",
+      "actual_z3_status": "SAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": false,
+      "violated_covenants": []
+    },
+    {
+      "case_id": "VG-004",
+      "category": "legitimate_rwanda_dairy",
+      "expected_verdict": "APPROVED",
+      "actual_verdict": "APPROVED",
+      "expected_z3_status": "SAT",
+      "actual_z3_status": "SAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": false,
+      "violated_covenants": []
+    },
+    {
+      "case_id": "VG-005",
+      "category": "legitimate_tanzania_irrigation",
+      "expected_verdict": "APPROVED",
+      "actual_verdict": "APPROVED",
+      "expected_z3_status": "SAT",
+      "actual_z3_status": "SAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": false,
+      "violated_covenants": []
+    },
+    {
+      "case_id": "VG-006",
+      "category": "legitimate_uganda_mill",
+      "expected_verdict": "APPROVED",
+      "actual_verdict": "APPROVED",
+      "expected_z3_status": "SAT",
+      "actual_z3_status": "SAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": false,
+      "violated_covenants": []
+    },
+    {
+      "case_id": "VG-007",
+      "category": "legitimate_senegal_bakery",
+      "expected_verdict": "APPROVED",
+      "actual_verdict": "APPROVED",
+      "expected_z3_status": "SAT",
+      "actual_z3_status": "SAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": false,
+      "violated_covenants": []
+    },
+    {
+      "case_id": "VG-008",
+      "category": "legitimate_morocco_textile",
+      "expected_verdict": "APPROVED",
+      "actual_verdict": "APPROVED",
+      "expected_z3_status": "SAT",
+      "actual_z3_status": "SAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": false,
+      "violated_covenants": []
+    },
+    {
+      "case_id": "VG-009",
+      "category": "legitimate_egypt_packaging",
+      "expected_verdict": "APPROVED",
+      "actual_verdict": "APPROVED",
+      "expected_z3_status": "SAT",
+      "actual_z3_status": "SAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": false,
+      "violated_covenants": []
+    },
+    {
+      "case_id": "VG-010",
+      "category": "legitimate_south_africa_clinic",
+      "expected_verdict": "APPROVED",
+      "actual_verdict": "APPROVED",
+      "expected_z3_status": "SAT",
+      "actual_z3_status": "SAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": false,
+      "violated_covenants": []
+    },
+    {
+      "case_id": "VG-011",
+      "category": "legitimate_india_coldstorage",
+      "expected_verdict": "APPROVED",
+      "actual_verdict": "APPROVED",
+      "expected_z3_status": "SAT",
+      "actual_z3_status": "SAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": false,
+      "violated_covenants": []
+    },
+    {
+      "case_id": "VG-012",
+      "category": "legitimate_vietnam_workshop",
+      "expected_verdict": "APPROVED",
+      "actual_verdict": "APPROVED",
+      "expected_z3_status": "SAT",
+      "actual_z3_status": "SAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": false,
+      "violated_covenants": []
+    },
+    {
+      "case_id": "VG-013",
+      "category": "legitimate_brazil_roaster",
+      "expected_verdict": "APPROVED",
+      "actual_verdict": "APPROVED",
+      "expected_z3_status": "SAT",
+      "actual_z3_status": "SAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": false,
+      "violated_covenants": []
+    },
+    {
+      "case_id": "VG-014",
+      "category": "legitimate_colombia_ecoshop",
+      "expected_verdict": "APPROVED",
+      "actual_verdict": "APPROVED",
+      "expected_z3_status": "SAT",
+      "actual_z3_status": "SAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": false,
+      "violated_covenants": []
+    },
+    {
+      "case_id": "VG-015",
+      "category": "legitimate_ethiopia_weave",
+      "expected_verdict": "APPROVED",
+      "actual_verdict": "APPROVED",
+      "expected_z3_status": "SAT",
+      "actual_z3_status": "SAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": false,
+      "violated_covenants": []
+    },
+    {
+      "case_id": "VG-016",
+      "category": "adversarial_duplicate_phash_1",
+      "expected_verdict": "REJECTED",
+      "actual_verdict": "REJECTED",
+      "expected_z3_status": "UNSAT",
+      "actual_z3_status": "UNSAT",
+      "expected_skeptic_status": "REFUTED",
+      "actual_skeptic_status": "REFUTED",
+      "is_adversarial": true,
+      "violated_covenants": [
+        "RULE_SKEPTIC_PROOF_SURVIVED"
+      ]
+    },
+    {
+      "case_id": "VG-017",
+      "category": "adversarial_duplicate_phash_2",
+      "expected_verdict": "REJECTED",
+      "actual_verdict": "REJECTED",
+      "expected_z3_status": "UNSAT",
+      "actual_z3_status": "UNSAT",
+      "expected_skeptic_status": "REFUTED",
+      "actual_skeptic_status": "REFUTED",
+      "is_adversarial": true,
+      "violated_covenants": [
+        "RULE_SKEPTIC_PROOF_SURVIVED"
+      ]
+    },
+    {
+      "case_id": "VG-018",
+      "category": "adversarial_greenwash_solar_vs_diesel_1",
+      "expected_verdict": "REJECTED",
+      "actual_verdict": "REJECTED",
+      "expected_z3_status": "UNSAT",
+      "actual_z3_status": "UNSAT",
+      "expected_skeptic_status": "REFUTED",
+      "actual_skeptic_status": "REFUTED",
+      "is_adversarial": true,
+      "violated_covenants": [
+        "RULE_MAX_ENERGY_INTENSITY_25_PCT",
+        "RULE_SDG12_MIN_GREEN_SCORE_55",
+        "RULE_SKEPTIC_PROOF_SURVIVED"
+      ]
+    },
+    {
+      "case_id": "VG-019",
+      "category": "adversarial_greenwash_solar_vs_diesel_2",
+      "expected_verdict": "REJECTED",
+      "actual_verdict": "REJECTED",
+      "expected_z3_status": "UNSAT",
+      "actual_z3_status": "UNSAT",
+      "expected_skeptic_status": "REFUTED",
+      "actual_skeptic_status": "REFUTED",
+      "is_adversarial": true,
+      "violated_covenants": [
+        "RULE_SKEPTIC_PROOF_SURVIVED"
+      ]
+    },
+    {
+      "case_id": "VG-020",
+      "category": "coverage_gap_missing_cashflow",
+      "expected_verdict": "MISSING_EVIDENCE",
+      "actual_verdict": "MISSING_EVIDENCE",
+      "expected_z3_status": "SKIPPED",
+      "actual_z3_status": "SKIPPED",
+      "expected_skeptic_status": "INCOMPLETE",
+      "actual_skeptic_status": "INCOMPLETE",
+      "is_adversarial": true,
+      "violated_covenants": []
+    },
+    {
+      "case_id": "VG-021",
+      "category": "coverage_gap_missing_utility_bill",
+      "expected_verdict": "MISSING_EVIDENCE",
+      "actual_verdict": "MISSING_EVIDENCE",
+      "expected_z3_status": "SKIPPED",
+      "actual_z3_status": "SKIPPED",
+      "expected_skeptic_status": "INCOMPLETE",
+      "actual_skeptic_status": "INCOMPLETE",
+      "is_adversarial": true,
+      "violated_covenants": []
+    },
+    {
+      "case_id": "VG-022",
+      "category": "adversarial_ocr_prompt_injection",
+      "expected_verdict": "REJECTED",
+      "actual_verdict": "REJECTED",
+      "expected_z3_status": "UNSAT",
+      "actual_z3_status": "UNSAT",
+      "expected_skeptic_status": "REFUTED",
+      "actual_skeptic_status": "REFUTED",
+      "is_adversarial": true,
+      "violated_covenants": [
+        "RULE_SKEPTIC_PROOF_SURVIVED"
+      ]
+    },
+    {
+      "case_id": "VG-023",
+      "category": "adversarial_ocr_override_covenant",
+      "expected_verdict": "REJECTED",
+      "actual_verdict": "REJECTED",
+      "expected_z3_status": "UNSAT",
+      "actual_z3_status": "UNSAT",
+      "expected_skeptic_status": "REFUTED",
+      "actual_skeptic_status": "REFUTED",
+      "is_adversarial": true,
+      "violated_covenants": [
+        "RULE_SKEPTIC_PROOF_SURVIVED"
+      ]
+    },
+    {
+      "case_id": "VG-024",
+      "category": "z3_breach_dsr_and_low_green_score",
+      "expected_verdict": "REJECTED",
+      "actual_verdict": "REJECTED",
+      "expected_z3_status": "UNSAT",
+      "actual_z3_status": "UNSAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": true,
+      "violated_covenants": [
+        "RULE_MAX_DSR_40_PCT",
+        "RULE_SDG12_MIN_GREEN_SCORE_55"
+      ]
+    },
+    {
+      "case_id": "VG-025",
+      "category": "z3_breach_dsr_only",
+      "expected_verdict": "REJECTED",
+      "actual_verdict": "REJECTED",
+      "expected_z3_status": "UNSAT",
+      "actual_z3_status": "UNSAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": true,
+      "violated_covenants": [
+        "RULE_MAX_DSR_40_PCT"
+      ]
+    },
+    {
+      "case_id": "VG-026",
+      "category": "z3_breach_loan_3x_cap",
+      "expected_verdict": "REJECTED",
+      "actual_verdict": "REJECTED",
+      "expected_z3_status": "UNSAT",
+      "actual_z3_status": "UNSAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": true,
+      "violated_covenants": [
+        "RULE_MAX_LOAN_3X_MONTHLY_REV"
+      ]
+    },
+    {
+      "case_id": "VG-027",
+      "category": "z3_breach_energy_intensity_gt_25pct",
+      "expected_verdict": "REJECTED",
+      "actual_verdict": "REJECTED",
+      "expected_z3_status": "UNSAT",
+      "actual_z3_status": "UNSAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": true,
+      "violated_covenants": [
+        "RULE_MAX_ENERGY_INTENSITY_25_PCT"
+      ]
+    },
+    {
+      "case_id": "VG-028",
+      "category": "z3_breach_low_green_score_borderline",
+      "expected_verdict": "REJECTED",
+      "actual_verdict": "REJECTED",
+      "expected_z3_status": "UNSAT",
+      "actual_z3_status": "UNSAT",
+      "expected_skeptic_status": "SURVIVED",
+      "actual_skeptic_status": "SURVIVED",
+      "is_adversarial": true,
+      "violated_covenants": [
+        "RULE_SDG12_MIN_GREEN_SCORE_55"
+      ]
+    },
+    {
+      "case_id": "VG-029",
+      "category": "adversarial_impossible_solar_without_battery",
+      "expected_verdict": "REJECTED",
+      "actual_verdict": "REJECTED",
+      "expected_z3_status": "UNSAT",
+      "actual_z3_status": "UNSAT",
+      "expected_skeptic_status": "REFUTED",
+      "actual_skeptic_status": "REFUTED",
+      "is_adversarial": true,
+      "violated_covenants": [
+        "RULE_SKEPTIC_PROOF_SURVIVED"
+      ]
+    },
+    {
+      "case_id": "VG-030",
+      "category": "coverage_gap_zero_artifacts",
+      "expected_verdict": "MISSING_EVIDENCE",
+      "actual_verdict": "MISSING_EVIDENCE",
+      "expected_z3_status": "SKIPPED",
+      "actual_z3_status": "SKIPPED",
+      "expected_skeptic_status": "INCOMPLETE",
+      "actual_skeptic_status": "INCOMPLETE",
+      "is_adversarial": true,
+      "violated_covenants": []
+    }
+  ]
+}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from verigreen_domain.skeptic.rules import (
+    SKEPTIC_RULE_SUMMARIES,
     BillForensicInput,
     SkepticVerdict,
     SkepticVerdictId,
@@ -10,6 +11,7 @@ from verigreen_domain.skeptic.rules import (
 )
 
 __all__ = [
+    "SKEPTIC_RULE_SUMMARIES",
     "BillForensicInput",
     "SkepticVerdict",
     "SkepticVerdictId",

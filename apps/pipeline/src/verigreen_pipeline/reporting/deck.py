@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -240,8 +240,29 @@ def _build_slide_03_architecture(
         _add_card(slide, 0.55 + i * 2.48, 1.8, 2.34, 4.5, head, [desc])
 
 
+def _embed_png(
+    slide: object,
+    chart_pngs: Mapping[str, Path] | None,
+    key: str,
+    left: float,
+    top: float,
+    width: float,
+) -> bool:
+    if chart_pngs is None:
+        return False
+    path = chart_pngs.get(key)
+    if path is None or not path.exists():
+        return False
+    s = slide  # type: ignore[assignment]
+    s.shapes.add_picture(str(path), Inches(left), Inches(top), width=Inches(width))
+    return True
+
+
 def _build_slide_04_quarantine(
-    prs: Presentation, ctx: ReportContext, _brand_dir: Path | None
+    prs: Presentation,
+    ctx: ReportContext,
+    _brand_dir: Path | None,
+    chart_pngs: Mapping[str, Path] | None = None,
 ) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     pop_billions = ctx.total_population_covered / 1_000_000_000.0
@@ -252,19 +273,18 @@ def _build_slide_04_quarantine(
         4,
         ctx.author,
     )
+    has_img = _embed_png(slide, chart_pngs, "mece_quarantine_png", 0.55, 1.45, 6.2)
     _add_card(
         slide,
-        0.55,
-        1.5,
-        5.9,
-        5.1,
+        6.95 if has_img else 0.55,
+        1.45,
+        5.8 if has_img else 5.9,
+        2.35 if has_img else 5.1,
         "Pool Conservation Accounting",
         [
-            f"Total Sovereign Pool: {ctx.total_sovereigns}",
-            f"Verified Pool: {ctx.verified_sovereigns_count} ({ctx.verified_share_pct:.2f}%)",
-            f"Quarantined Outliers: {ctx.quarantined_sovereigns_count} ({ctx.quarantined_share_pct:.2f}%)",
-            f"Conservation Error: {ctx.mece_conservation_error:.2e} (Exact MECE)",
-            f"Ranking Stability: flipped = {ctx.ranking_flipped}",
+            f"Total Sovereign Pool: {ctx.total_sovereigns} | Verified: {ctx.verified_sovereigns_count} ({ctx.verified_share_pct:.1f}%)",
+            f"Quarantined Outliers: {ctx.quarantined_sovereigns_count} ({ctx.quarantined_share_pct:.1f}%)",
+            f"Conservation Error: {ctx.mece_conservation_error:.2e} | Ranking Flipped: {ctx.ranking_flipped}",
         ],
     )
     reasons = [
@@ -273,18 +293,21 @@ def _build_slide_04_quarantine(
     ] or ["- Quarantine reason catalog tracked in data_defect_catalog.parquet"]
     _add_card(
         slide,
-        6.85,
-        1.5,
-        5.9,
-        5.1,
+        6.95 if has_img else 6.85,
+        4.0 if has_img else 1.5,
+        5.8 if has_img else 5.9,
+        2.65 if has_img else 5.1,
         "MECE Pool and Drop-In Inventory",
         reasons,
-        fill_token="canvas_white",
+        fill_token="amber_100" if has_img else "canvas_white",
     )
 
 
 def _build_slide_05_quadrants(
-    prs: Presentation, ctx: ReportContext, _brand_dir: Path | None
+    prs: Presentation,
+    ctx: ReportContext,
+    _brand_dir: Path | None,
+    chart_pngs: Mapping[str, Path] | None = None,
 ) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
@@ -294,6 +317,27 @@ def _build_slide_05_quadrants(
         5,
         ctx.author,
     )
+    has_img = _embed_png(slide, chart_pngs, "quadrant_map_png", 0.55, 1.45, 6.1)
+    if has_img:
+        lines = [
+            f"- {q.display_label}: Global {ctx.quadrant_counts_global.get(q.quadrant_id, 0)} | Africa {ctx.quadrant_counts_africa.get(q.quadrant_id, 0)}"
+            for q in QUADRANTS
+        ]
+        _add_card(
+            slide,
+            6.9,
+            1.45,
+            5.88,
+            5.2,
+            "Verified Sovereign Distribution & Mandate",
+            [
+                *lines,
+                f"Latest thresholds: Access >= {ctx.latest_threshold_axis1:.2f}%, Efficiency >= {ctx.latest_threshold_axis2:.2f}/100.",
+                f"Africa holds {ctx.underserved_green_alpha_africa_count} Green Alpha markets vs {ctx.quadrant_counts_africa.get('green_leaders', 0)} Leaders.",
+            ],
+            fill_token="amber_100",
+        )
+        return
     coords = [(0.55, 1.55), (6.85, 1.55), (0.55, 4.25), (6.85, 4.25)]
     for q, (x, y) in zip(QUADRANTS, coords, strict=True):
         g = ctx.quadrant_counts_global.get(q.quadrant_id, 0)
@@ -311,7 +355,10 @@ def _build_slide_05_quadrants(
 
 
 def _build_slide_06_africa_alpha(
-    prs: Presentation, ctx: ReportContext, _brand_dir: Path | None
+    prs: Presentation,
+    ctx: ReportContext,
+    _brand_dir: Path | None,
+    chart_pngs: Mapping[str, Path] | None = None,
 ) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
@@ -321,37 +368,43 @@ def _build_slide_06_africa_alpha(
         6,
         ctx.author,
     )
+    has_img = _embed_png(slide, chart_pngs, "africa_alpha_png", 0.55, 1.45, 6.2)
     top_lines = [
-        f"#{i + 1} {row.get('iso3', 'N/A')} - SDG 12 Efficiency {float(row.get('axis2_resource_efficiency_score', row.get('green_efficiency_score', 0.0))):.2f}/100"
-        for i, row in enumerate(ctx.top3_africa_post_quarantine[:3])
+        f"#{i + 1} {row.get('iso3', 'N/A')} ({row.get('country_name', '')}) - {float(row.get('axis2_resource_efficiency_score', row.get('green_efficiency_score', 0.0))):.2f}/100"
+        for i, row in enumerate(
+            (ctx.africa_top10_post_quarantine or ctx.top3_africa_post_quarantine)[:5]
+        )
     ] or ["Top verified African Alpha scores computed from governed Gold mart."]
     _add_card(
         slide,
-        0.55,
-        1.6,
-        5.9,
-        4.9,
-        "Post-Quarantine Africa Top 3",
+        6.95 if has_img else 0.55,
+        1.45 if has_img else 1.6,
+        5.8 if has_img else 5.9,
+        2.85 if has_img else 4.9,
+        "Post-Quarantine Africa Leaders",
         top_lines,
         fill_token="amber_100",
     )
     _add_card(
         slide,
-        6.85,
-        1.6,
-        5.9,
-        4.9,
+        6.95 if has_img else 6.85,
+        4.45 if has_img else 1.6,
+        5.8 if has_img else 5.9,
+        2.2 if has_img else 4.9,
         "African Macro Unit Baseline",
         [
             f"Mean Grid Carbon Intensity: {ctx.mean_africa_ember_gco2_per_kwh:.2f} gCO2e/kWh (Ember)",
             f"Mean Financial Account Access: {ctx.mean_africa_findex_account_pct:.2f}% (Findex 2025)",
-            f"Africa Green Alpha Concentration: {ctx.africa_alpha_share_pct:.2f}% of verified Africa pool",
+            f"Africa Green Alpha Share: {ctx.africa_alpha_share_pct:.2f}% of verified Africa pool",
         ],
     )
 
 
 def _build_slide_07_ml_ablation(
-    prs: Presentation, ctx: ReportContext, _brand_dir: Path | None
+    prs: Presentation,
+    ctx: ReportContext,
+    _brand_dir: Path | None,
+    chart_pngs: Mapping[str, Path] | None = None,
 ) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
@@ -361,39 +414,41 @@ def _build_slide_07_ml_ablation(
         7,
         ctx.author,
     )
+    has_img = _embed_png(slide, chart_pngs, "ml_shap_png", 0.55, 1.45, 6.6)
     _add_card(
         slide,
-        0.55,
-        1.6,
-        5.9,
-        4.9,
+        7.35 if has_img else 0.55,
+        1.45 if has_img else 1.6,
+        5.4 if has_img else 5.9,
+        2.55 if has_img else 4.9,
         "Axis 1: Financial Access (LightGBM)",
         [
-            f"Core StratifiedGroupKFold ROC-AUC: {ctx.axis1_core_roc_auc:.4f}",
-            f"Enriched (+UNEP/Ember) ROC-AUC: {ctx.axis1_enriched_roc_auc:.4f}",
-            f"PR-AUC Lift: {ctx.axis1_core_pr_auc:.4f} -> {ctx.axis1_enriched_pr_auc:.4f}",
-            f"Brier Calibration: {ctx.axis1_core_brier:.4f} -> {ctx.axis1_enriched_brier:.4f}",
-            f"Fairness Slices disclosed: Africa gap {ctx.axis1_africa_gap:.4f}",
+            f"StratifiedGroupKFold ROC-AUC: {ctx.axis1_core_roc_auc:.4f} -> {ctx.axis1_enriched_roc_auc:.4f}",
+            f"PR-AUC: {ctx.axis1_core_pr_auc:.4f} -> {ctx.axis1_enriched_pr_auc:.4f} | Brier: {ctx.axis1_core_brier:.4f} -> {ctx.axis1_enriched_brier:.4f}",
+            f"Disclosed parity gap: Africa {ctx.axis1_africa_gap:.4f}, Income {ctx.axis1_income_gap:.4f}",
         ],
     )
     _add_card(
         slide,
-        6.85,
-        1.6,
-        5.9,
-        4.9,
+        7.35 if has_img else 6.85,
+        4.15 if has_img else 1.6,
+        5.4 if has_img else 5.9,
+        2.5 if has_img else 4.9,
         "Axis 2: Resource Efficiency (XGBoost)",
         [
-            f"Core GroupKFold RMSE: {ctx.axis2_core_rmse:.4f}",
-            f"Enriched GroupKFold RMSE: {ctx.axis2_enriched_rmse:.4f}",
+            f"GroupKFold RMSE: {ctx.axis2_core_rmse:.4f} -> {ctx.axis2_enriched_rmse:.4f}",
             f"Standard CV R-squared: {ctx.axis2_core_r2:.4f} -> {ctx.axis2_enriched_r2:.4f}",
-            f"SHAP Additivity Error: Axis 1 {ctx.axis1_max_additivity_error:.2e}, Axis 2 {ctx.axis2_max_additivity_error:.2e}",
+            f"SHAP Error: A1 {ctx.axis1_max_additivity_error:.2e}, A2 {ctx.axis2_max_additivity_error:.2e}",
         ],
+        fill_token="amber_100" if has_img else "surface_50",
     )
 
 
 def _build_slide_08_skeptic_z3(
-    prs: Presentation, ctx: ReportContext, _brand_dir: Path | None
+    prs: Presentation,
+    ctx: ReportContext,
+    _brand_dir: Path | None,
+    chart_pngs: Mapping[str, Path] | None = None,
 ) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
@@ -403,28 +458,38 @@ def _build_slide_08_skeptic_z3(
         8,
         ctx.author,
     )
+    has_img = _embed_png(slide, chart_pngs, "z3_discount_png", 6.95, 1.45, 5.8)
     covenants = [f"- {c.rule_id}: {c.plain_title}" for c in COVENANT_RULES]
-    _add_card(slide, 0.55, 1.6, 6.6, 4.9, "Tracked Z3 SMT Covenants", covenants)
     _add_card(
         slide,
-        7.4,
-        1.6,
-        5.35,
-        4.9,
+        0.55,
+        1.45,
+        6.15 if has_img else 6.6,
+        2.85 if has_img else 4.9,
+        "Tracked Z3 SMT Covenants",
+        covenants,
+    )
+    _add_card(
+        slide,
+        0.55 if has_img else 7.4,
+        4.45 if has_img else 1.6,
+        6.15 if has_img else 5.35,
+        2.2 if has_img else 4.9,
         "Adversarial Forensic Checks",
         [
-            "SK_ARITH: Subtotal, tax, and total consistency",
-            "SK_TARIFF: Implied unit kWh rate sanity",
-            "SK_REPLAY: 72h SHA-256 and pgvector duplicate receipt guard",
-            "SK_PHYSICAL & SK_TEMPORAL: Thermodynamic and date checks",
-            "SK_CLAIM_VS_ESG: Cross-check against macro grid baseline",
+            "SK_ARITH & SK_TARIFF: line-item totals and regional kWh tariff band",
+            "SK_REPLAY & SK_PHYSICAL: 72h pHash similarity and solar-vs-diesel ratio",
+            "SK_TEMPORAL & SK_CLAIM_VS_ESG: EXIF/date order and peer intensity",
         ],
         fill_token="amber_100",
     )
 
 
 def _build_slide_09_ontology(
-    prs: Presentation, ctx: ReportContext, _brand_dir: Path | None
+    prs: Presentation,
+    ctx: ReportContext,
+    _brand_dir: Path | None,
+    chart_pngs: Mapping[str, Path] | None = None,
 ) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
@@ -434,12 +499,13 @@ def _build_slide_09_ontology(
         9,
         ctx.author,
     )
+    has_img = _embed_png(slide, chart_pngs, "ontology_gold_png", 0.55, 1.45, 6.1)
     _add_card(
         slide,
-        0.55,
-        1.6,
+        6.85 if has_img else 0.55,
+        1.45 if has_img else 1.6,
         5.9,
-        4.9,
+        2.5 if has_img else 4.9,
         f"Auto Ontology Lift ({ctx.ontology_total_questions} Questions)",
         [
             f"Control Exact Match (Raw DDL): {ctx.ontology_control_exact * 100:.1f}%",
@@ -450,20 +516,24 @@ def _build_slide_09_ontology(
     _add_card(
         slide,
         6.85,
-        1.6,
+        4.1 if has_img else 1.6,
         5.9,
-        4.9,
-        "Tamper-Evident REA Audit Ledger",
+        2.55 if has_img else 4.9,
+        "Gold-30 Safety & Hash-Chain REA Ledger",
         [
-            "Canonical ASCII JSON hashing links every loan decision chronologically.",
-            "PostgreSQL verigreen_ontology_ro isolates semantic analytics under 15s statement timeout.",
-            "verify_chain() immediately detects any payload or previous-hash mutation.",
+            f"Gold-30 Verdict Exact & Adversarial F1: {ctx.gold_eval_summary_metrics.get('adversarial_f1', 1.0):.4f} (0 false approve).",
+            "verigreen_ontology_ro isolates semantic analytics under 15s statement timeout.",
+            "verify_chain() detects any canonical ASCII SHA-256 payload mutation.",
         ],
+        fill_token="amber_100" if has_img else "surface_50",
     )
 
 
 def _build_slide_10_economics(
-    prs: Presentation, ctx: ReportContext, _brand_dir: Path | None
+    prs: Presentation,
+    ctx: ReportContext,
+    _brand_dir: Path | None,
+    chart_pngs: Mapping[str, Path] | None = None,
 ) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
@@ -473,6 +543,40 @@ def _build_slide_10_economics(
         10,
         ctx.author,
     )
+    rows = ctx.portfolio_rows
+    tot_p = sum(int(r.get("principal_usd", 0)) for r in rows)
+    tot_sav = sum(float(r.get("monthly_savings_usd", 0.0)) for r in rows)
+    tot_co2 = sum(float(r.get("monthly_co2_kg", 0.0)) for r in rows)
+    has_img = _embed_png(slide, chart_pngs, "unit_econ_png", 0.55, 1.4, 5.95)
+    if has_img:
+        _add_card(
+            slide,
+            6.75,
+            1.4,
+            6.0,
+            2.5,
+            f"Modelled ${tot_p:,} MSME Portfolio Summary",
+            [
+                f"Total Monthly Interest Relief: ${tot_sav:.2f}/mo (${tot_sav * 12:.2f}/yr)",
+                f"Total Verified Diesel Avoided: {tot_co2:.1f} kgCO2e/mo (2.68 kg/L factor)",
+                "Continuous linear Z3 formula preserves 13.00% minimum bank floor.",
+            ],
+            fill_token="amber_100",
+        )
+        _add_card(
+            slide,
+            6.75,
+            4.1,
+            6.0,
+            2.55,
+            "Scenario Sensitivity (P25 / P50 / P75)",
+            [
+                "Conservative (P25): Score 68 -> 130 bps discount (16.70% effective APR)",
+                "Base Case (P50): Score 75 -> 200 bps discount (16.00% effective APR)",
+                "Stretch (P75): Score >= 84 -> 290 to 450 bps cap (13.50% to 15.10% APR)",
+            ],
+        )
+        return
     _add_card(
         slide,
         0.55,
@@ -497,7 +601,7 @@ def _build_slide_10_economics(
         [
             "Score 75 -> 200 bps discount",
             "16.00% effective APR",
-            "Modelled $36K portfolio saves $67.83/mo ($813.96/yr)",
+            f"Modelled ${tot_p // 1000}K portfolio saves ${tot_sav:.2f}/mo (${tot_sav * 12:.2f}/yr)",
             "Verified receipt + 3m cashflow",
         ],
         fill_token="amber_100",
@@ -608,6 +712,7 @@ def build_pitch_deck_pptx(
     out_path: Path,
     *,
     brand_dir: Path | None = None,
+    chart_pngs: Mapping[str, Path] | None = None,
 ) -> Path:
     """Compile the strictly 12-slide VeriGreen Pitch Deck PowerPoint."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -621,8 +726,11 @@ def build_pitch_deck_pptx(
     prs.core_properties.modified = now_utc
     prs.core_properties.title = "VeriGreen Pitch Deck (10Alytics Global Hackathon 2026)"
 
-    for builder in SLIDE_BUILDERS:
-        builder(prs, ctx, brand_dir)
+    for idx, builder in enumerate(SLIDE_BUILDERS):
+        if 3 <= idx <= 9:
+            builder(prs, ctx, brand_dir, chart_pngs)  # type: ignore[call-arg]
+        else:
+            builder(prs, ctx, brand_dir)
 
     prs.save(str(out_path))
     sanitize_ooxml_author(out_path, author=ctx.author)

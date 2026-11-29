@@ -28,7 +28,11 @@ from verigreen_domain.schemas import (
     REQUIRED_TIER_ARTIFACTS,
     validate_required_columns,
 )
-from verigreen_domain.skeptic import BillForensicInput, evaluate_bill_forensics
+from verigreen_domain.skeptic import (
+    SKEPTIC_RULE_SUMMARIES,
+    BillForensicInput,
+    evaluate_bill_forensics,
+)
 from verigreen_domain.viz import (
     VERIGREEN_PALETTE,
     build_css_root_vars,
@@ -305,3 +309,17 @@ def test_skeptic_invalid_iso_dates_and_policy_simulator() -> None:
         compute_policy_simulation(
             SimulatorParams("Country", "XYZ", 10.0, 250, 55.0, 2000.0), sovereigns
         )
+
+
+def test_skeptic_rule_summaries_registry() -> None:
+    """SKEPTIC_RULE_SUMMARIES must declare all six deterministic SK_* forensic rules."""
+    rule_ids = [row[0] for row in SKEPTIC_RULE_SUMMARIES]
+    assert len(rule_ids) == 6
+    assert set(rule_ids) == {
+        "SK_ARITH",
+        "SK_TARIFF",
+        "SK_REPLAY",
+        "SK_PHYSICAL",
+        "SK_TEMPORAL",
+        "SK_CLAIM_VS_ESG",
+    }
