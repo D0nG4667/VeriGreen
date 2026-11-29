@@ -1,0 +1,54 @@
+name: Deploy FastAPI Cloud
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps/api/**'
+      - 'packages/**'
+      - 'data/processed/inclusion_model.joblib'
+      - 'data/processed/efficiency_model.joblib'
+      - 'data/processed/country_latest_quadrant.json'
+      - 'data/gold/executive_metrics.json'
+      - 'docs/ontology/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-fastapi-cloud-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy VeriGreen API to FastAPI Cloud
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+
+      - name: Deploy apps/api to FastAPI Cloud
+        env:
+          FASTAPI_CLOUD_TOKEN: ${{ secrets.FASTAPI_CLOUD_TOKEN }}
+          FASTAPI_CLOUD_APP_ID: ${{ secrets.FASTAPI_CLOUD_APP_ID }}
+        run: |
+          if [ -z "$FASTAPI_CLOUD_TOKEN" ] || [ -z "$FASTAPI_CLOUD_APP_ID" ]; then
+            echo "FASTAPI_CLOUD_TOKEN / FASTAPI_CLOUD_APP_ID secrets not set; skipping deploy."
+            echo "Run: uv run --package verigreen-api fastapi cloud setup-ci --secrets-only"
+            exit 0
+          fi
+          uv sync --frozen --no-dev --package verigreen-api
+          uv run --no-sync --package verigreen-api fastapi deploy apps/api
