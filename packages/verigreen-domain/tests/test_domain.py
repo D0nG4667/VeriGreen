@@ -12,12 +12,18 @@ from verigreen_domain.audit import (
     compute_record_hash,
     verify_chain,
 )
+from verigreen_domain.impact import IMPACT_METHOD_ID, estimate_sdg12_impact
 from verigreen_domain.policy import (
+    DEFAULT_BASE_RATE_BPS,
+    DEFAULT_TERM_MONTHS,
     MAX_GREEN_DISCOUNT_BPS,
     PolicyInput,
     SimulatorParams,
+    amortized_monthly_payment,
+    compute_offer_terms,
     compute_policy_simulation,
     evaluate_green_covenants,
+    round_half_up,
 )
 from verigreen_domain.rea import Agent, REAEvent, Resource
 from verigreen_domain.schemas import (
@@ -352,3 +358,82 @@ def test_skeptic_rule_summaries_registry() -> None:
         "SK_TEMPORAL",
         "SK_CLAIM_VS_ESG",
     }
+
+
+def test_offer_terms_amortization_and_rounding() -> None:
+    assert round_half_up(1.005) == 1.01
+    assert round_half_up(-2.345) == -2.35
+    assert round_half_up(0.12345, 3) == 0.123
+
+    assert amortized_monthly_payment(0.0, 1800, 12) == 0.0
+    assert amortized_monthly_payment(1200.0, 0, 12) == 100.0
+    with pytest.raises(ValueError, match="term_months"):
+        amortized_monthly_payment(1000.0, 1800, 0)
+
+    terms = compute_offer_terms(1500.0, 280)
+    assert terms.term_months == DEFAULT_TERM_MONTHS
+    assert terms.base_rate_bps == DEFAULT_BASE_RATE_BPS
+    assert terms.approved_rate_bps == 1520
+    assert terms.base_monthly_payment_usd == 137.52
+    assert terms.monthly_payment_usd == 135.53
+    assert terms.base_total_interest_usd == 150.24
+    assert terms.total_interest_usd == 126.35
+    assert terms.interest_saved_usd == 23.89
+
+    zero = compute_offer_terms(1000.0, 0, term_months=6, base_rate_bps=1200)
+    assert zero.interest_saved_usd == 0.0
+    assert zero.monthly_payment_usd == zero.base_monthly_payment_usd
+
+    with pytest.raises(ValueError, match="non-negative"):
+        compute_offer_terms(1000.0, -1)
+    with pytest.raises(ValueError, match="cannot exceed"):
+        compute_offer_terms(1000.0, 2000)
+
+
+def test_sdg12_impact_estimate_uses_country_ember_factor() -> None:
+    nga = estimate_sdg12_impact(
+        country_iso3="nga",
+        monthly_energy_spend_usd=180.0,
+        claimed_solar_share_pct=75.0,
+        ember_gco2_per_kwh=455.71,
+    )
+    assert nga.country_iso3 == "NGA"
+    assert nga.method_id == IMPACT_METHOD_ID
+    assert nga.is_estimate is True
+    assert nga.annual_grid_kwh == 18000.0
+    assert nga.kwh_displaced_annual == 54000.0
+    assert nga.tco2e_avoided_annual == 24.608
+    assert nga.grid_factor_source_id == "ember_country"
+    assert "455.71" in nga.method_note
+
+    metered = estimate_sdg12_impact(
+        country_iso3="KEN",
+        monthly_energy_spend_usd=0.0,
+        claimed_solar_share_pct=100.0,
+        ember_gco2_per_kwh=95.44,
+        monthly_grid_kwh=100.0,
+    )
+    assert metered.annual_grid_kwh == 1200.0
+    assert metered.kwh_displaced_annual == 10800.0
+    assert metered.tco2e_avoided_annual == 1.031
+
+    no_factor = estimate_sdg12_impact(
+        country_iso3="XKX",
+        monthly_energy_spend_usd=100.0,
+        claimed_solar_share_pct=50.0,
+        ember_gco2_per_kwh=None,
+    )
+    assert no_factor.tco2e_avoided_annual == 0.0
+    assert no_factor.grid_factor_gco2_per_kwh is None
+    assert no_factor.grid_factor_source_id == "unavailable"
+    assert "no verified Ember grid factor" in no_factor.method_note
+
+    offgrid = estimate_sdg12_impact(
+        country_iso3="UGA",
+        monthly_energy_spend_usd=0.0,
+        claimed_solar_share_pct=100.0,
+        ember_gco2_per_kwh=58.52,
+    )
+    assert offgrid.annual_grid_kwh == 0.0
+    assert offgrid.kwh_displaced_annual == 0.0
+    assert offgrid.tco2e_avoided_annual == 0.0

@@ -1,12 +1,9 @@
 "use client";
 
 import { useRuntimeStatus } from "@/components/RuntimeStatusProvider";
-import {
-  ApiHttpError,
-  computeBytesSha256Hex,
-  submitConsentDecision,
-  submitUnderwriting,
-} from "@/lib/api";
+import { UnderwritingResultPanel } from "@/components/UnderwritingResultPanel";
+import { useUnderwritingFlow } from "@/hooks/useUnderwritingFlow";
+import { computeBytesSha256Hex } from "@/lib/api";
 import { FALLBACK_QUADRANTS } from "@/lib/fixtures";
 import type { OpenApiUnderwriteRequest, SovereignPoint, UnderwriteResponse } from "@/lib/schemas";
 import {
@@ -187,11 +184,9 @@ export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
   const [uploadedBill, setUploadedBill] = useState<UploadedBillInfo | null>(null);
   const [voiceNote, setVoiceNote] = useState<string>("");
   const [listening, setListening] = useState<boolean>(false);
-  const [submitting, setSubmitting] = useState<boolean>(false);
-  const [outcome, setOutcome] = useState<UnderwriteResponse | null>(null);
-  const [submittedLoanUsd, setSubmittedLoanUsd] = useState<number>(1500);
-  const [lastCallMode, setLastCallMode] = useState<"auto" | "live" | "offline">("auto");
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const flow = useUnderwritingFlow(onResult);
+  const submitting = flow.state.phase === "streaming" || flow.state.phase === "consent";
 
   const billInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -250,44 +245,28 @@ export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
       return;
     }
 
-    setSubmitting(true);
     setErrorBanner(null);
-    try {
-      const safeDiesel = effectiveDieselSpend(energyUsd, solarPct, dieselUsd);
-      const reqPayload: OpenApiUnderwriteRequest = overridePayload ?? {
-        country_iso3: countryIso3,
-        industry_isic: activeIndustry,
-        loan_tier: "micro",
-        requested_loan_usd: loanUsd,
-        monthly_verified_revenue_usd: revenueUsd,
-        existing_monthly_debt_usd: existingDebtUsd,
-        energy_spend_usd: energyUsd,
-        claimed_solar_share_pct: solarPct,
-        diesel_receipts_usd: safeDiesel,
-        submitted_artifacts: ["utility_bill", "cashflow_3m"],
-        proof_phash:
-          selectedId === "forged_diesel"
-            ? "DUPLICATE_FORGED_DIESEL_01"
-            : uploadedBill
-              ? `bill_${uploadedBill.sha256.slice(0, 32)}`
-              : `edge_${countryIso3.toLowerCase()}_${Math.round(loanUsd)}_${Date.now()}`,
-        ocr_text: composeOcrText(),
-      };
-      const res = await submitUnderwriting(reqPayload);
-      setSubmittedLoanUsd(reqPayload.requested_loan_usd);
-      setOutcome(res.data);
-      setLastCallMode(res.offline ? "offline" : "live");
-      onResult(res.data);
-    } catch (err) {
-      setLastCallMode("live");
-      setErrorBanner(
-        err instanceof ApiHttpError
-          ? err.message
-          : "Request validation rejected by FastAPI inference edge.",
-      );
-    } finally {
-      setSubmitting(false);
-    }
+    const safeDiesel = effectiveDieselSpend(energyUsd, solarPct, dieselUsd);
+    const reqPayload: OpenApiUnderwriteRequest = overridePayload ?? {
+      country_iso3: countryIso3,
+      industry_isic: activeIndustry,
+      loan_tier: "micro",
+      requested_loan_usd: loanUsd,
+      monthly_verified_revenue_usd: revenueUsd,
+      existing_monthly_debt_usd: existingDebtUsd,
+      energy_spend_usd: energyUsd,
+      claimed_solar_share_pct: solarPct,
+      diesel_receipts_usd: safeDiesel,
+      submitted_artifacts: ["utility_bill", "cashflow_3m"],
+      proof_phash:
+        selectedId === "forged_diesel"
+          ? "DUPLICATE_FORGED_DIESEL_01"
+          : uploadedBill
+            ? `bill_${uploadedBill.sha256.slice(0, 32)}`
+            : `edge_${countryIso3.toLowerCase()}_${Math.round(loanUsd)}_${Date.now()}`,
+      ocr_text: composeOcrText(),
+    };
+    await flow.run(reqPayload);
   }
 
   function applySample(bill: SampleBill) {
@@ -474,72 +453,30 @@ export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
     });
   }
 
-  async function handleConsent(approved: boolean) {
-    if (!outcome) return;
-    setSubmitting(true);
-    setErrorBanner(null);
-    try {
-      const res = await submitConsentDecision(outcome.application_id, approved, outcome);
-      setOutcome(res.data);
-      setLastCallMode(res.offline ? "offline" : "live");
-      onResult(res.data);
-    } catch (err) {
-      setErrorBanner(
-        err instanceof ApiHttpError ? err.message : "Failed to submit consent decision.",
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  function downloadImpactCard() {
-    if (!outcome) return;
-    const card = {
-      platform: "VeriGreen SDG 12 Impact Certificate",
-      author: "Gabriel Okundaye, David Somenu, Nurudeen Akosile",
-      application_id: outcome.application_id,
-      country_iso3: outcome.country_iso3,
-      requested_loan_usd: submittedLoanUsd,
-      final_decision: outcome.final_decision,
-      green_score: outcome.ml_scoring.green_score,
-      access_probability: outcome.ml_scoring.access_prob,
-      z3_status: outcome.z3_result.z3_status,
-      green_rate_discount_bps: outcome.z3_result.green_rate_discount_bps,
-      record_hash: outcome.record_hash ?? null,
-      evidence_call_ids: outcome.evidence_call_ids,
-    };
-    const blob = new Blob([JSON.stringify(card, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `verigreen_sdg12_card_${outcome.application_id}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
-  }
-
   const effectiveMode =
-    lastCallMode !== "auto"
-      ? lastCallMode
-      : connectionState === "online"
-        ? "live"
-        : connectionState === "offline"
-          ? "offline"
-          : "auto";
+    flow.state.dataSource === "live_proof"
+      ? "live"
+      : flow.state.dataSource === "offline_parity"
+        ? "offline"
+        : connectionState === "online"
+          ? "live"
+          : connectionState === "offline"
+            ? "offline"
+            : "auto";
 
-  const greenScore = outcome?.ml_scoring.green_score ?? 0;
-  const discountBps = outcome?.z3_result.green_rate_discount_bps ?? 0;
-  const violatedCovenants = outcome?.z3_result.violated_covenants ?? [];
-  const z3Status = outcome?.z3_result.z3_status ?? "SKIPPED";
+  const selectedCountryName =
+    [...africaCountries, ...globalCountries].find((s) => s.iso3 === countryIso3)?.country_name ??
+    null;
 
   return (
     <section className="rounded-lg border border-vg-border-200 bg-white p-5">
       <div className="flex items-center justify-between gap-2">
         <div>
           <p className="font-mono text-[11px] font-semibold tracking-wider text-vg-emerald-700 uppercase">
-            Citizen &amp; MSME Edge Scanner ({countryIso3})
+            Small business green credit ({countryIso3})
           </p>
           <h2 className="font-display text-lg font-bold text-vg-forest-950">
-            Zero-Login Proof &amp; Voice Check
+            Check your bill, get a fair offer
           </h2>
         </div>
         <span
@@ -552,10 +489,10 @@ export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
           }`}
         >
           {effectiveMode === "live"
-            ? "Online: FastAPI"
+            ? "Live"
             : effectiveMode === "offline"
-              ? "Offline: Parity"
-              : "Checking API..."}
+              ? "Offline mode"
+              : "Connecting..."}
         </span>
       </div>
 
@@ -779,77 +716,11 @@ export function EdgeScanner({ onResult, sovereigns }: EdgeScannerProps) {
         </p>
       ) : null}
 
-      {outcome ? (
-        <div
-          className={`mt-4 rounded-md border p-3.5 ${
-            outcome.final_decision === "REJECTED" || outcome.final_decision === "MISSING_EVIDENCE"
-              ? "border-vg-danger-600/40 border-l-4 border-l-vg-danger-600 bg-white"
-              : "border-vg-emerald-700/40 border-l-4 border-l-vg-emerald-700 bg-vg-surface-50"
-          }`}
-        >
-          <div className="flex items-start gap-2">
-            {outcome.final_decision === "REJECTED" ? (
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-vg-danger-600" />
-            ) : outcome.final_decision === "MISSING_EVIDENCE" ? (
-              <FileWarning className="mt-0.5 h-4 w-4 shrink-0 text-vg-amber-500" />
-            ) : (
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-vg-emerald-700" />
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-vg-forest-950 tabular-nums-strict">
-                {outcome.final_decision === "APPROVED"
-                  ? `Approved & Disbursed | Green Score ${greenScore.toFixed(1)}/100 | -$${((submittedLoanUsd * discountBps) / 10000).toFixed(0)}/yr (-${discountBps} bps APR)`
-                  : outcome.final_decision === "AWAITING_CONSENT"
-                    ? `Verified Offer Ready | Green Score ${greenScore.toFixed(1)}/100 | $${submittedLoanUsd.toLocaleString()} at -${discountBps} bps APR`
-                    : `Blocked (${outcome.final_decision}) | Skeptic: ${outcome.skeptic_verdict} | Z3: ${z3Status}`}
-              </p>
-              <p className="mt-1 text-[11px] text-vg-ink-600">{outcome.analysis_memo}</p>
-              {outcome.skeptic_rule_hits.length > 0 ? (
-                <p className="mt-1 font-mono text-[11px] text-vg-danger-600">
-                  Skeptic hits: {outcome.skeptic_rule_hits.join(", ")}
-                </p>
-              ) : null}
-              {violatedCovenants.length > 0 ? (
-                <p className="mt-1 font-mono text-[11px] text-vg-danger-600">
-                  Violated Z3 Covenants: {violatedCovenants.join(", ")}
-                </p>
-              ) : null}
-            </div>
-          </div>
-
-          {outcome.final_decision === "AWAITING_CONSENT" ? (
-            <div className="mt-3 flex gap-2">
-              <button
-                type="button"
-                onClick={() => void handleConsent(true)}
-                disabled={submitting}
-                className="flex-1 rounded bg-vg-forest-950 px-3 py-1.5 text-xs font-semibold text-white hover:bg-vg-emerald-700"
-              >
-                Confirm &amp; Sign Green Credit Offer
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleConsent(false)}
-                disabled={submitting}
-                className="rounded border border-vg-border-200 bg-white px-3 py-1.5 text-xs font-semibold text-vg-ink-600 hover:text-vg-danger-600"
-              >
-                Decline
-              </button>
-            </div>
-          ) : null}
-
-          {outcome.final_decision === "APPROVED" ? (
-            <button
-              type="button"
-              onClick={downloadImpactCard}
-              className="mt-3 inline-flex items-center gap-1.5 rounded border border-vg-emerald-700 bg-white px-3 py-1.5 text-xs font-semibold text-vg-emerald-700 hover:bg-vg-surface-50"
-            >
-              <Download className="h-3.5 w-3.5" />
-              <span>Download SDG 12 Impact Card</span>
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      <UnderwritingResultPanel
+        state={flow.state}
+        countryName={selectedCountryName}
+        onDecide={(approved) => void flow.decide(approved)}
+      />
     </section>
   );
 }

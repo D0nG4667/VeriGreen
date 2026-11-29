@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { computeOfferTerms, estimateSdg12Impact } from "./domain-parity";
 import {
   FALLBACK_CORPORATE_BENCHMARKS,
   FALLBACK_ONTOLOGY_KPIS,
@@ -18,6 +19,7 @@ import {
   OntologyKPIsResponseSchema,
   type OpenApiSimulateRequest,
   type OpenApiUnderwriteRequest,
+  type PhaseTraceStep,
   type QuadrantsResponse,
   QuadrantsResponseSchema,
   type ReaChainEvent,
@@ -33,6 +35,8 @@ import {
   type SimulateTamperResponse,
   SimulateTamperResponseSchema,
   type SovereignPoint,
+  StreamCompleteFrameSchema,
+  StreamPhaseFrameSchema,
   type UnderwriteResponse,
   UnderwriteResponseSchema,
 } from "./schemas";
@@ -233,9 +237,19 @@ async function evaluateOfflineUnderwrite(
   const digest = await computeTextSha256Hex(
     JSON.stringify({ appId, country, loanUsd, revenueUsd, greenScore, skepticHits }),
   );
+  const offlineImpact = estimateSdg12Impact({
+    countryIso3: country,
+    monthlyEnergySpendUsd: energySpend,
+    claimedSolarSharePct: solarPct,
+    emberGco2PerKwh: sovMatch?.ext_ember_gco2_per_kwh ?? null,
+    unitTariffUsd: payload.unit_tariff_usd ?? undefined,
+    monthlyGridKwh: payload.kwh ?? null,
+  });
 
   if (missing.length > 0) {
     return {
+      offer_terms: null,
+      sdg12_impact: offlineImpact,
       application_id: appId,
       country_iso3: country,
       final_decision: "MISSING_EVIDENCE",
@@ -287,6 +301,8 @@ async function evaluateOfflineUnderwrite(
   const approvedRate = baseRate - appliedDiscount;
 
   return {
+    offer_terms: approved ? computeOfferTerms(loanUsd, appliedDiscount) : null,
+    sdg12_impact: offlineImpact,
     application_id: appId,
     country_iso3: country,
     final_decision: approved ? "AWAITING_CONSENT" : "REJECTED",
@@ -739,6 +755,156 @@ export async function submitUnderwriting(
   }
 }
 
+export type UnderwritingTransportId = "sse_stream" | "blocking_http" | "offline_parity";
+
+export interface UnderwritingStreamHandlers {
+  onPhase?: (node: string, trace: PhaseTraceStep[]) => void;
+  signal?: AbortSignal;
+}
+
+export interface UnderwritingStreamResult {
+  data: UnderwriteResponse;
+  offline: boolean;
+  transport: UnderwritingTransportId;
+}
+
+/** Adapter contract shared by SSE, blocking, and offline underwriting transports. */
+interface UnderwritingTransport {
+  readonly transportId: UnderwritingTransportId;
+  run(
+    payload: OpenApiUnderwriteRequest,
+    handlers: UnderwritingStreamHandlers,
+  ): Promise<UnderwriteResponse>;
+}
+
+class TransportUnavailableError extends Error {}
+
+const sseTransport: UnderwritingTransport = {
+  transportId: "sse_stream",
+  async run(payload, handlers) {
+    let res: Response;
+    try {
+      res = await fetch(`${API_BASE}/api/v1/underwrite/stream`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+        body: JSON.stringify(payload),
+        signal: handlers.signal,
+        cache: "no-store",
+      });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") throw err;
+      throw new TransportUnavailableError("SSE endpoint unreachable");
+    }
+    if (!res.ok) {
+      let detail: string | undefined;
+      try {
+        const errJson: unknown = await res.json();
+        if (typeof errJson === "object" && errJson !== null && "detail" in errJson) {
+          detail = formatFastApiErrorDetail((errJson as { detail: unknown }).detail);
+        }
+      } catch {
+        // ignore non-JSON body
+      }
+      throw new ApiHttpError(res.status, "/api/v1/underwrite/stream", detail);
+    }
+    if (!res.body) throw new TransportUnavailableError("SSE body unavailable");
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    const accumulated: PhaseTraceStep[] = [];
+    let buffer = "";
+    let currentEvent = "message";
+    let final: UnderwriteResponse | null = null;
+    let streamError: string | null = null;
+
+    const handleLine = (rawLine: string) => {
+      const line = rawLine.trim();
+      if (line.startsWith("event:")) {
+        currentEvent = line.slice(6).trim();
+        return;
+      }
+      if (!line.startsWith("data:")) return;
+      const parsed: unknown = JSON.parse(line.slice(5).trim());
+      if (currentEvent === "phase_update") {
+        const frame = StreamPhaseFrameSchema.parse(parsed);
+        accumulated.push(...frame.data.phase_trace);
+        handlers.onPhase?.(frame.node, [...accumulated]);
+      } else if (currentEvent === "workflow_complete") {
+        final = StreamCompleteFrameSchema.parse(parsed).data;
+      } else if (currentEvent === "error") {
+        const detail = (parsed as { detail?: unknown }).detail;
+        streamError = typeof detail === "string" ? detail : "Underwriting stream error";
+      }
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) handleLine(line);
+    }
+    buffer += decoder.decode();
+    for (const line of buffer.split("\n")) handleLine(line);
+
+    if (streamError) throw new ApiHttpError(422, "/api/v1/underwrite/stream", streamError);
+    if (!final) throw new TransportUnavailableError("SSE stream ended without result");
+    return final;
+  },
+};
+
+const blockingTransport: UnderwritingTransport = {
+  transportId: "blocking_http",
+  async run(payload, handlers) {
+    try {
+      return await fetchValidated("/api/v1/underwrite", UnderwriteResponseSchema, {
+        method: "POST",
+        body: JSON.stringify(payload),
+        signal: handlers.signal,
+      });
+    } catch (err) {
+      if (err instanceof ApiHttpError) throw err;
+      if (err instanceof DOMException && err.name === "AbortError") throw err;
+      throw new TransportUnavailableError("Blocking endpoint unreachable");
+    }
+  },
+};
+
+const offlineTransport: UnderwritingTransport = {
+  transportId: "offline_parity",
+  async run(payload) {
+    return evaluateOfflineUnderwrite(payload);
+  },
+};
+
+/**
+ * Run underwriting with live phase streaming. Falls back from SSE to blocking HTTP, then to the
+ * deterministic offline parity engine. HTTP 4xx/5xx errors are surfaced, never masked as offline.
+ */
+export async function submitUnderwritingStream(
+  payload: OpenApiUnderwriteRequest,
+  handlers: UnderwritingStreamHandlers = {},
+): Promise<UnderwritingStreamResult> {
+  for (const transport of [sseTransport, blockingTransport, offlineTransport]) {
+    try {
+      const data = await transport.run(payload, handlers);
+      if (transport.transportId !== "sse_stream") {
+        handlers.onPhase?.("complete", data.phase_trace);
+      }
+      return {
+        data,
+        offline: transport.transportId === "offline_parity",
+        transport: transport.transportId,
+      };
+    } catch (err) {
+      if (err instanceof TransportUnavailableError) continue;
+      throw err;
+    }
+  }
+  throw new Error("No underwriting transport available.");
+}
+
 async function buildOfflineConsentResponse(
   applicationId: string,
   approved: boolean,
@@ -783,6 +949,8 @@ async function buildOfflineConsentResponse(
     record_hash: digest,
     interrupt_payload: [],
     phase_trace: [...(priorOutcome?.phase_trace ?? []), nextPhase],
+    offer_terms: priorOutcome?.offer_terms ?? null,
+    sdg12_impact: priorOutcome?.sdg12_impact ?? null,
   };
 }
 

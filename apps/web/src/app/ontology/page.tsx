@@ -72,12 +72,12 @@ export default function OntologyPage() {
 
   const columns = answer.rows.length > 0 && answer.rows[0] ? Object.keys(answer.rows[0]) : [];
   const executionLabel = offline
-    ? "Offline: Browser Parity Snapshot"
+    ? "Offline mode: saved data"
     : apiStatus?.ontology_mode === "auto_ontology_mcp"
-      ? "Online: NVIDIA Auto Ontology MCP"
+      ? "Live: semantic layer"
       : apiStatus?.ontology_mode === "postgres_ro"
-        ? "Online: Neon/Postgres verigreen_ontology_ro"
-        : "Online: FastAPI SQLite Mirror";
+        ? "Live: read-only database"
+        : "Live: certified snapshot";
 
   return (
     <div className="space-y-6">

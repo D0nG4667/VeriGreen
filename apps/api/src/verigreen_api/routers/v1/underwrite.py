@@ -3,19 +3,28 @@
 from __future__ import annotations
 
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 
 from verigreen_api.dependencies import AppContainer, get_container
-from verigreen_api.schemas import ConsentRequest, UnderwriteRequest, UnderwriteResponse
+from verigreen_api.schemas import (
+    ConsentRequest,
+    OfferTermsDTO,
+    Sdg12ImpactDTO,
+    UnderwriteRequest,
+    UnderwriteResponse,
+)
+from verigreen_api.services.underwriting_enrichment import build_offer_terms, build_sdg12_impact
 
 router = APIRouter(prefix="/underwrite", tags=["underwriting"])
 
 
-def _to_response(raw: dict[str, Any]) -> UnderwriteResponse:
+def _to_response(raw: Mapping[str, Any], container: AppContainer) -> UnderwriteResponse:
+    offer = build_offer_terms(raw)
+    impact = build_sdg12_impact(raw, container.simulator_service.get_ember_factor)
     return UnderwriteResponse(
         application_id=str(raw.get("application_id", "")),
         country_iso3=str(raw.get("country_iso3", "NGA")),
@@ -32,7 +41,22 @@ def _to_response(raw: dict[str, Any]) -> UnderwriteResponse:
         record_hash=raw.get("record_hash"),
         interrupt_payload=list(raw.get("interrupt_payload") or []),
         phase_trace=list(raw.get("phase_trace") or []),
+        offer_terms=OfferTermsDTO(**offer) if offer is not None else None,
+        sdg12_impact=Sdg12ImpactDTO(**impact),
     )
+
+
+def _phase_summary(node_delta: Any) -> dict[str, Any]:
+    """Expose only phase/status markers on the stream (never raw application fields)."""
+    if not isinstance(node_delta, dict):
+        return {"phase_trace": []}
+    trace = []
+    for step in list(node_delta.get("phase_trace") or []):
+        if isinstance(step, dict):
+            trace.append(
+                {"phase": str(step.get("phase", "")), "status": str(step.get("status", ""))}
+            )
+    return {"phase_trace": trace}
 
 
 def _map_domain_error(exc: Exception) -> HTTPException:
@@ -61,7 +85,7 @@ def run_underwriting(
         raw = container.runner.start(req.model_dump(exclude_none=True))
     except (ValueError, PermissionError, KeyError) as exc:
         raise _map_domain_error(exc) from exc
-    return _to_response(raw)
+    return _to_response(raw, container)
 
 
 @router.post("/{application_id}/consent", response_model=UnderwriteResponse)
@@ -75,7 +99,7 @@ def submit_human_consent(
         raw = container.runner.resume_consent(application_id, approved=body.approved)
     except (KeyError, ValueError, PermissionError) as exc:
         raise _map_domain_error(exc) from exc
-    return _to_response(raw)
+    return _to_response(raw, container)
 
 
 @router.post("/stream")
@@ -83,15 +107,30 @@ async def stream_underwriting(
     req: UnderwriteRequest,
     container: Annotated[AppContainer, Depends(get_container)],
 ) -> StreamingResponse:
-    """Stream real-time LangGraph phase transitions over Server-Sent Events (SSE)."""
+    """Stream LangGraph phase transitions over SSE, ending with the typed UnderwriteResponse."""
     payload = req.model_dump(exclude_none=True)
 
     async def _event_generator() -> AsyncIterator[str]:
         try:
             async for evt in container.runner.astream_phases(payload):
                 event_name = str(evt.get("event", "phase_update"))
-                encoded = json.dumps(evt, default=str)
-                yield f"event: {event_name}\ndata: {encoded}\n\n"
+                if event_name == "workflow_complete":
+                    final = _to_response(dict(evt.get("data") or {}), container)
+                    frame: dict[str, Any] = {
+                        "event": event_name,
+                        "application_id": evt.get("application_id"),
+                        "data": final.model_dump(mode="json"),
+                    }
+                elif event_name == "phase_update":
+                    frame = {
+                        "event": event_name,
+                        "node": evt.get("node"),
+                        "application_id": evt.get("application_id"),
+                        "data": _phase_summary(evt.get("data")),
+                    }
+                else:
+                    frame = {"event": event_name, "detail": str(evt.get("detail", ""))}
+                yield f"event: {event_name}\ndata: {json.dumps(frame, default=str)}\n\n"
         except Exception as exc:
             err_payload = json.dumps({"event": "error", "detail": str(exc)}, default=str)
             yield f"event: error\ndata: {err_payload}\n\n"

@@ -107,7 +107,7 @@ export default function SimulatorPage() {
               : "border-vg-emerald-700/30 bg-white text-vg-emerald-700"
           }`}
         >
-          {offline ? "Offline: Browser Parity Engine" : "Online: Live FastAPI SSOT Engine"}
+          {offline ? "Offline mode: saved data" : "Live data"}
         </span>
       </div>
 

@@ -89,7 +89,7 @@ export interface paths {
     put?: never;
     /**
      * Stream Underwriting
-     * @description Stream real-time LangGraph phase transitions over Server-Sent Events (SSE).
+     * @description Stream LangGraph phase transitions over SSE, ending with the typed UnderwriteResponse.
      */
     post: operations["stream_underwriting_api_v1_underwrite_stream_post"];
     delete?: never;
@@ -358,6 +358,32 @@ export interface components {
       detail?: components["schemas"]["ValidationError"][];
     };
     /**
+     * OfferTermsDTO
+     * @description Amortized offer computed by verigreen-domain from a Z3-proven discount.
+     */
+    OfferTermsDTO: {
+      /** Principal Usd */
+      principal_usd: number;
+      /** Term Months */
+      term_months: number;
+      /** Base Rate Bps */
+      base_rate_bps: number;
+      /** Green Rate Discount Bps */
+      green_rate_discount_bps: number;
+      /** Approved Rate Bps */
+      approved_rate_bps: number;
+      /** Base Monthly Payment Usd */
+      base_monthly_payment_usd: number;
+      /** Monthly Payment Usd */
+      monthly_payment_usd: number;
+      /** Base Total Interest Usd */
+      base_total_interest_usd: number;
+      /** Total Interest Usd */
+      total_interest_usd: number;
+      /** Interest Saved Usd */
+      interest_saved_usd: number;
+    };
+    /**
      * OntologyAskRequest
      * @description Natural-language question targeting the certified VeriGreen semantic ledger.
      */
@@ -586,6 +612,36 @@ export interface components {
       rea_event_count: number;
       /** Verified Sovereigns Count */
       verified_sovereigns_count: number;
+    };
+    /**
+     * Sdg12ImpactDTO
+     * @description Modelled SDG 12 estimate anchored on the borrower's verified country Ember factor.
+     */
+    Sdg12ImpactDTO: {
+      /** Country Iso3 */
+      country_iso3: string;
+      /** Method Id */
+      method_id: string;
+      /**
+       * Is Estimate
+       * @default true
+       */
+      is_estimate: boolean;
+      /** Annual Grid Kwh */
+      annual_grid_kwh: number;
+      /** Kwh Displaced Annual */
+      kwh_displaced_annual: number;
+      /** Tco2E Avoided Annual */
+      tco2e_avoided_annual: number;
+      /** Grid Factor Gco2 Per Kwh */
+      grid_factor_gco2_per_kwh?: number | null;
+      /**
+       * Grid Factor Source Id
+       * @enum {string}
+       */
+      grid_factor_source_id: "ember_country" | "unavailable";
+      /** Method Note */
+      method_note: string;
     };
     /**
      * SimulateRequest
@@ -827,6 +883,8 @@ export interface components {
       phase_trace?: {
         [key: string]: unknown;
       }[];
+      offer_terms?: components["schemas"]["OfferTermsDTO"] | null;
+      sdg12_impact?: components["schemas"]["Sdg12ImpactDTO"] | null;
     };
     /** ValidationError */
     ValidationError: {

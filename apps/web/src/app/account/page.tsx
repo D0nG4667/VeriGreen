@@ -49,7 +49,7 @@ export default async function AccountPage() {
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="rounded-xl border border-vg-border-200 bg-white p-6">
         <p className="text-xs font-semibold tracking-wide text-vg-emerald-700 uppercase">
-          Neon Auth &amp; Lakebase Postgres Status
+          Your pilot account
         </p>
         <h1 className="mt-1 text-xl font-bold text-vg-forest-950">
           Pilot Tenant Identity &amp; Database Session
@@ -80,7 +80,7 @@ export default async function AccountPage() {
           </dl>
         ) : (
           <div className="mt-4 flex items-center justify-between rounded-lg border border-vg-border-200 bg-vg-surface-50 p-4">
-            <p className="text-xs text-vg-ink-700">Not signed in to Managed Better Auth.</p>
+            <p className="text-xs text-vg-ink-700">You are not signed in.</p>
             <Link
               href="/auth/sign-in"
               className="rounded-md bg-vg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white"
@@ -91,7 +91,7 @@ export default async function AccountPage() {
         )}
 
         <div className="mt-4 rounded-lg border border-vg-border-200 bg-white p-4 text-xs">
-          <p className="font-semibold text-vg-forest-950">Lakebase Postgres Connection</p>
+          <p className="font-semibold text-vg-forest-950">Data connection</p>
           <p className="mt-1 font-mono text-vg-ink-700">
             {dbName
               ? `Connected to ${dbName}${sovereignCount !== null ? ` (${sovereignCount} sovereign rows seeded)` : ""}`
