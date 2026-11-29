@@ -35,9 +35,9 @@ flowchart TD
 
 VeriGreen ties working-capital discounts directly to verified SDG 12 efficiency without sacrificing lender solvency:
 
-1. **Green Efficiency Discount Schedule (`z3-solver`):** Verified SDG 12 scores below `55` fail eligibility; scores `55-64` earn a `150` bps discount (`Conservative (P25)`), `65-79` earn `300` bps (`Base Case (P50)`), and `>= 80` earn the maximum `450` bps (`Stretch (P75)`).
-2. **Risk and Solvency Guards:** Requested loan principal cannot exceed `3.0x` verified monthly revenue, monthly debt service cannot exceed `40%` of verified monthly revenue, energy expenditure cannot exceed `25%` of revenue, and effective APR cannot fall below bank cost of funds plus minimum spread.
-3. **Portfolio Benchmark (Four-Borrower Modelled Portfolio):** Across `USD 36,000` in simulated MSME working capital (`MSME-LAGOS-SOLAR`, `MSME-NAIROBI-COLDCHAIN`, `MSME-ACCRA-TEXTILE`, `MSME-KAMPALA-MILL`), principal-weighted green interest reductions save borrowers `USD 1,200.00` annually (`USD 100.00/month`) while preserving strict covenant solvency.
+1. **Continuous Z3 Discount Schedule (`z3-solver`):** Verified SDG 12 scores below `55` fail eligibility; passing borrowers receive `int((green_score - 55.0) * 10)` bps, capped at `450` bps (`Conservative (P25)` score `68` earns `130` bps, `Base Case (P50)` score `75` earns `200` bps, and `Stretch (P75)` score `100` earns `450` bps).
+2. **Risk and Solvency Guards:** Requested loan principal cannot exceed `3.0x` verified monthly revenue, monthly existing debt plus principal installment `(existing_debt + loan / 12)` cannot exceed `40%` of verified monthly revenue, energy expenditure cannot exceed `25%` of revenue, and effective APR cannot fall below `1300` bps (`13.00%`, representing `1050` bps bank cost of funds plus `250` bps minimum spread).
+3. **Portfolio Benchmark (Four-Borrower Modelled Portfolio):** Across `USD 36,000` in simulated MSME working capital (`MSME-LAGOS-SOLAR` score `84` -> `290` bps, `MSME-NAIROBI-COLDCHAIN` score `81` -> `260` bps, `MSME-ACCRA-TEXTILE` score `68` -> `130` bps, `MSME-KAMPALA-MILL` score `74` -> `190` bps), principal-weighted green interest reductions save borrowers `USD 67.83/month` (`USD 813.96/year`) while preserving strict covenant solvency.
 
 ## 3. Avoided Emissions and Grid Intensity Method
 

@@ -8,6 +8,16 @@ export type OpenApiUnderwriteRequest = Partial<components["schemas"]["Underwrite
   >;
 export type OpenApiSimulateRequest = Partial<components["schemas"]["SimulateRequest"]>;
 
+export const HeadlineKpisSchema = z.object({
+  verified_sovereigns_count: z.number(),
+  quarantined_sovereigns_count: z.number(),
+  underserved_green_alpha_global_count: z.number().optional(),
+  underserved_green_alpha_africa_count: z.number(),
+  africa_verified_count: z.number().optional(),
+  mean_africa_ember_gco2_per_kwh: z.number(),
+  mean_africa_findex_account_pct: z.number().optional(),
+});
+
 export const SovereignPointSchema = z.object({
   iso3: z.string(),
   country_name: z.string(),
@@ -40,20 +50,41 @@ export type ShapDriver = z.infer<typeof ShapDriverSchema>;
 export const Z3ResultSchema = z.object({
   z3_status: z.enum(["SAT", "UNSAT", "SKIPPED"]),
   approved_eligible: z.boolean().optional(),
-  green_rate_discount_bps: z.number(),
+  green_rate_discount_bps: z.number().default(0),
   approved_rate_bps: z.number().optional(),
-  violated_covenants: z.array(z.string()).optional(),
+  violated_covenants: z.array(z.string()).default([]),
 });
+
+export type Z3Result = z.infer<typeof Z3ResultSchema>;
 
 export const MlScoringSchema = z.object({
   execution_id: z.string().optional(),
   country_iso3: z.string().optional(),
-  access_prob: z.number(),
-  green_score: z.number(),
+  access_prob: z.number().default(0),
+  green_score: z.number().default(0),
   driver_method: z.string().optional(),
   model_version: z.string().optional(),
   scoring_mode: z.string().optional(),
-  top_5_shap_drivers: z.array(ShapDriverSchema),
+  top_5_shap_drivers: z.array(ShapDriverSchema).default([]),
+});
+
+export type MlScoring = z.infer<typeof MlScoringSchema>;
+
+export const PhaseTraceStepSchema = z.object({
+  phase: z.string(),
+  status: z.string(),
+  summary: z.string().optional(),
+  detail: z.string().optional(),
+});
+
+export const ReaChainEventSchema = z.object({
+  event_id: z.number(),
+  event_type: z.string(),
+  execution_id: z.string(),
+  prev_hash: z.string(),
+  record_hash: z.string(),
+  created_at_iso: z.string(),
+  payload: z.record(z.string(), z.unknown()),
 });
 
 export const UnderwriteResponseSchema = z.object({
@@ -70,14 +101,14 @@ export const UnderwriteResponseSchema = z.object({
   skeptic_rule_hits: z.array(z.string()),
   skeptic_findings: z.array(z.string()),
   missing_artifacts: z.array(z.string()),
-  z3_result: Z3ResultSchema.or(z.record(z.string(), z.unknown())),
-  ml_scoring: MlScoringSchema.or(z.record(z.string(), z.unknown())),
+  z3_result: Z3ResultSchema,
+  ml_scoring: MlScoringSchema,
   ontology_context: z.record(z.string(), z.unknown()),
   analysis_memo: z.string(),
   evidence_call_ids: z.array(z.string()),
   record_hash: z.string().nullable().optional(),
   interrupt_payload: z.array(z.record(z.string(), z.unknown())),
-  phase_trace: z.array(z.record(z.string(), z.unknown())),
+  phase_trace: z.array(PhaseTraceStepSchema),
 });
 
 export type UnderwriteResponse = z.infer<typeof UnderwriteResponseSchema>;
@@ -102,8 +133,8 @@ export const ReplayTraceResponseSchema = ReplayScenarioSummarySchema.extend({
   skeptic_rule_hits: z.array(z.string()),
   skeptic_findings: z.array(z.string()),
   evidence_call_ids: z.array(z.string()),
-  phase_trace: z.array(z.record(z.string(), z.unknown())),
-  rea_chain: z.array(z.record(z.string(), z.unknown())),
+  phase_trace: z.array(PhaseTraceStepSchema),
+  rea_chain: z.array(ReaChainEventSchema),
   chain_verified: z.boolean(),
   sdg12_impact: z.record(z.string(), z.unknown()),
 });
@@ -111,7 +142,7 @@ export const ReplayTraceResponseSchema = ReplayScenarioSummarySchema.extend({
 export type ReplayTraceResponse = z.infer<typeof ReplayTraceResponseSchema>;
 
 export const QuadrantsResponseSchema = z.object({
-  headline_kpis: z.record(z.string(), z.unknown()),
+  headline_kpis: HeadlineKpisSchema,
   quadrant_counts_global: z.record(z.string(), z.number()),
   quadrant_counts_africa: z.record(z.string(), z.number()),
   sovereigns: z.array(SovereignPointSchema),

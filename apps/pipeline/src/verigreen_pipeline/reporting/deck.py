@@ -99,7 +99,7 @@ def _add_card(
         p.space_before = Pt(6)
 
 
-def _build_slide_01_cover(prs: Presentation, ctx: ReportContext) -> None:
+def _build_slide_01_cover(prs: Presentation, ctx: ReportContext, brand_dir: Path | None) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     bg = slide.shapes.add_shape(
         MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(13.333), Inches(7.5)
@@ -115,7 +115,12 @@ def _build_slide_01_cover(prs: Presentation, ctx: ReportContext) -> None:
     band.fill.fore_color.rgb = _rgb("emerald_700")
     band.line.fill.background()
 
-    tb = slide.shapes.add_textbox(Inches(0.9), Inches(1.4), Inches(11.4), Inches(4.5))
+    if brand_dir is not None and (brand_dir / "verigreen-logo-dark.jpg").exists():
+        slide.shapes.add_picture(
+            str(brand_dir / "verigreen-logo-dark.jpg"), Inches(9.5), Inches(0.6), width=Inches(3.2)
+        )
+
+    tb = slide.shapes.add_textbox(Inches(0.9), Inches(1.4), Inches(8.4), Inches(4.5))
     tf = tb.text_frame
     tf.word_wrap = True
     p0 = tf.paragraphs[0]
@@ -150,7 +155,7 @@ def _build_slide_01_cover(prs: Presentation, ctx: ReportContext) -> None:
     fp.font.color.rgb = _rgb("canvas_white")
 
 
-def _build_slide_02_problem(prs: Presentation, ctx: ReportContext) -> None:
+def _build_slide_02_problem(prs: Presentation, ctx: ReportContext, _brand_dir: Path | None) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
         slide,
@@ -168,7 +173,7 @@ def _build_slide_02_problem(prs: Presentation, ctx: ReportContext) -> None:
         "1. Capital Misallocation",
         [
             f"Mean African formal account ownership sits at {ctx.mean_africa_findex_account_pct:.2f}%.",
-            f"{ctx.underserved_green_alpha_africa_count} of {ctx.africa_verified_count} verified African sovereigns hold high resource efficiency but remain capital-starved.",
+            f"{ctx.underserved_green_alpha_africa_count} of {ctx.africa_verified_count} verified African sovereigns hold high resource efficiency with lagging bank penetration.",
         ],
     )
     _add_card(
@@ -179,7 +184,7 @@ def _build_slide_02_problem(prs: Presentation, ctx: ReportContext) -> None:
         2.4,
         "2. Dirty Data and Greenwashing",
         [
-            f"Unfiltered pools mix shell anomalies with clean firms: {ctx.quarantined_sovereigns_count} of {ctx.total_sovereigns} sovereigns fail completeness or outlier checks.",
+            f"Unfiltered pools mix anomalies with clean firms: {ctx.quarantined_sovereigns_count} of {ctx.total_sovereigns} sovereigns fail completeness or outlier checks.",
             "Manual underwriting cannot catch forged utility receipts or impossible tariff claims at MSME scale.",
         ],
     )
@@ -198,7 +203,9 @@ def _build_slide_02_problem(prs: Presentation, ctx: ReportContext) -> None:
     )
 
 
-def _build_slide_03_architecture(prs: Presentation, ctx: ReportContext) -> None:
+def _build_slide_03_architecture(
+    prs: Presentation, ctx: ReportContext, _brand_dir: Path | None
+) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
         slide,
@@ -216,7 +223,10 @@ def _build_slide_03_architecture(prs: Presentation, ctx: ReportContext) -> None:
             "Phase 2: Receipt Extract",
             "Investigator model parses structured kWh, diesel, spend, and revenue facts.",
         ),
-        ("Phase 3: ML + SHAP", "Off-context LightGBM + XGBoost scoring with exact SHAP drivers."),
+        (
+            "Phase 3: ML + SHAP",
+            "Off-context LightGBM + XGBoost scoring with exact SHAP drivers.",
+        ),
         (
             "Phase 4: Skeptic + Z3",
             "Adversarial Skeptic rules + missing-evidence check + Z3 formal solver.",
@@ -230,12 +240,15 @@ def _build_slide_03_architecture(prs: Presentation, ctx: ReportContext) -> None:
         _add_card(slide, 0.55 + i * 2.48, 1.8, 2.34, 4.5, head, [desc])
 
 
-def _build_slide_04_quarantine(prs: Presentation, ctx: ReportContext) -> None:
+def _build_slide_04_quarantine(
+    prs: Presentation, ctx: ReportContext, _brand_dir: Path | None
+) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
+    pop_billions = ctx.total_population_covered / 1_000_000_000.0
     _add_banner(
         slide,
         "MECE Forensic Quarantine Before Allocation",
-        "Zero double counting across 231 sovereign records and 8.20 billion people covered",
+        f"Zero double counting across {ctx.total_sovereigns} sovereign records and {pop_billions:.2f} billion people covered",
         4,
         ctx.author,
     )
@@ -256,14 +269,23 @@ def _build_slide_04_quarantine(prs: Presentation, ctx: ReportContext) -> None:
     )
     reasons = [
         f"- {r.get('reason_id', 'rule')}: {r.get('count', 0)} records"
-        for r in ctx.quarantine_reasons[:5]
+        for r in ctx.quarantine_reasons[:6]
     ] or ["- Quarantine reason catalog tracked in data_defect_catalog.parquet"]
     _add_card(
-        slide, 6.85, 1.5, 5.9, 5.1, "Quarantine Defect Taxonomy", reasons, fill_token="canvas_white"
+        slide,
+        6.85,
+        1.5,
+        5.9,
+        5.1,
+        "MECE Pool and Drop-In Inventory",
+        reasons,
+        fill_token="canvas_white",
     )
 
 
-def _build_slide_05_quadrants(prs: Presentation, ctx: ReportContext) -> None:
+def _build_slide_05_quadrants(
+    prs: Presentation, ctx: ReportContext, _brand_dir: Path | None
+) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
         slide,
@@ -288,7 +310,9 @@ def _build_slide_05_quadrants(prs: Presentation, ctx: ReportContext) -> None:
         )
 
 
-def _build_slide_06_africa_alpha(prs: Presentation, ctx: ReportContext) -> None:
+def _build_slide_06_africa_alpha(
+    prs: Presentation, ctx: ReportContext, _brand_dir: Path | None
+) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
         slide,
@@ -298,7 +322,7 @@ def _build_slide_06_africa_alpha(prs: Presentation, ctx: ReportContext) -> None:
         ctx.author,
     )
     top_lines = [
-        f"#{i + 1} {row.get('iso3', 'N/A')} - Green Efficiency {float(row.get('green_efficiency_score', 0.0)):.2f}/100"
+        f"#{i + 1} {row.get('iso3', 'N/A')} - SDG 12 Efficiency {float(row.get('axis2_resource_efficiency_score', row.get('green_efficiency_score', 0.0))):.2f}/100"
         for i, row in enumerate(ctx.top3_africa_post_quarantine[:3])
     ] or ["Top verified African Alpha scores computed from governed Gold mart."]
     _add_card(
@@ -326,7 +350,9 @@ def _build_slide_06_africa_alpha(prs: Presentation, ctx: ReportContext) -> None:
     )
 
 
-def _build_slide_07_ml_ablation(prs: Presentation, ctx: ReportContext) -> None:
+def _build_slide_07_ml_ablation(
+    prs: Presentation, ctx: ReportContext, _brand_dir: Path | None
+) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
         slide,
@@ -366,7 +392,9 @@ def _build_slide_07_ml_ablation(prs: Presentation, ctx: ReportContext) -> None:
     )
 
 
-def _build_slide_08_skeptic_z3(prs: Presentation, ctx: ReportContext) -> None:
+def _build_slide_08_skeptic_z3(
+    prs: Presentation, ctx: ReportContext, _brand_dir: Path | None
+) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
         slide,
@@ -395,7 +423,9 @@ def _build_slide_08_skeptic_z3(prs: Presentation, ctx: ReportContext) -> None:
     )
 
 
-def _build_slide_09_ontology(prs: Presentation, ctx: ReportContext) -> None:
+def _build_slide_09_ontology(
+    prs: Presentation, ctx: ReportContext, _brand_dir: Path | None
+) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
         slide,
@@ -432,12 +462,14 @@ def _build_slide_09_ontology(prs: Presentation, ctx: ReportContext) -> None:
     )
 
 
-def _build_slide_10_economics(prs: Presentation, ctx: ReportContext) -> None:
+def _build_slide_10_economics(
+    prs: Presentation, ctx: ReportContext, _brand_dir: Path | None
+) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
         slide,
         "Borrower and Bank Unit Economics",
-        "Bounded green APR discounts (up to 450 bps) funded by verified energy efficiency",
+        "Continuous Z3 linear discount (10 bps per green point above 55, bounded 450 bps and 1300 bps floor)",
         10,
         ctx.author,
     )
@@ -449,10 +481,10 @@ def _build_slide_10_economics(prs: Presentation, ctx: ReportContext) -> None:
         4.9,
         "Conservative (P25)",
         [
-            "150 bps APR discount",
-            "Score band 55-64",
-            "DSR <= 40% cap",
-            "Bank spread floor preserved",
+            "Score 68 -> 130 bps discount",
+            "16.70% effective APR (vs 18% base)",
+            "Principal DSR <= 40% cap",
+            "Bank floor 13.00% preserved",
         ],
     )
     _add_card(
@@ -463,9 +495,9 @@ def _build_slide_10_economics(prs: Presentation, ctx: ReportContext) -> None:
         4.9,
         "Base Case (P50)",
         [
-            "300 bps APR discount",
-            "Score band 65-79",
-            "Solar + clean logistics shift",
+            "Score 75 -> 200 bps discount",
+            "16.00% effective APR",
+            "Modelled $36K portfolio saves $67.83/mo ($813.96/yr)",
             "Verified receipt + 3m cashflow",
         ],
         fill_token="amber_100",
@@ -478,15 +510,15 @@ def _build_slide_10_economics(prs: Presentation, ctx: ReportContext) -> None:
         4.9,
         "Stretch (P75)",
         [
-            "450 bps max green discount",
-            "Score >= 80",
+            "Score >= 84 -> 290 to 450 bps cap",
+            "13.50% to 15.10% effective APR",
             "2.68 kgCO2e/L diesel displacement",
             "Full hash-chain REA seal",
         ],
     )
 
 
-def _build_slide_11_roadmap(prs: Presentation, ctx: ReportContext) -> None:
+def _build_slide_11_roadmap(prs: Presentation, ctx: ReportContext, _brand_dir: Path | None) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
         slide,
@@ -508,7 +540,9 @@ def _build_slide_11_roadmap(prs: Presentation, ctx: ReportContext) -> None:
         )
 
 
-def _build_slide_12_live_platform(prs: Presentation, ctx: ReportContext) -> None:
+def _build_slide_12_live_platform(
+    prs: Presentation, ctx: ReportContext, brand_dir: Path | None
+) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _add_banner(
         slide,
@@ -520,33 +554,40 @@ def _build_slide_12_live_platform(prs: Presentation, ctx: ReportContext) -> None
     _add_card(
         slide,
         0.55,
-        1.65,
+        1.45,
         5.9,
-        4.8,
+        2.5,
         "Citizen / MSME Edge Scanner (35%)",
         [
             "Hands-free Web Speech voice query + audio upload fallback.",
             "One-tap sample receipts and Z3 discount simulation.",
-            "HITL borrower approval card and downloadable SDG 12 impact receipt.",
+            "HITL consent card and downloadable SDG 12 impact receipt.",
         ],
     )
     _add_card(
         slide,
         6.85,
-        1.65,
+        1.45,
         5.9,
-        4.8,
+        2.5,
         "Bank / Regulator Command Center (65%)",
         [
             "Interactive 4-Quadrant triage and live Z3 What-If Slider.",
-            "4 Zero-Key signed Judge Replay traces (200 USD - 12,000 USD).",
+            "4 Zero-Key signed Judge Replays (lagos-coldchain-approved etc.).",
             "Certified Ontology drawer backed by read-only KPI views.",
         ],
         fill_token="amber_100",
     )
+    if brand_dir is not None and (brand_dir / "verigreen-hero-banner.jpg").exists():
+        slide.shapes.add_picture(
+            str(brand_dir / "verigreen-hero-banner.jpg"),
+            Inches(3.2),
+            Inches(4.15),
+            width=Inches(6.9),
+        )
 
 
-SLIDE_BUILDERS: tuple[Callable[[Presentation, ReportContext], None], ...] = (
+SLIDE_BUILDERS: tuple[Callable[[Presentation, ReportContext, Path | None], None], ...] = (
     _build_slide_01_cover,
     _build_slide_02_problem,
     _build_slide_03_architecture,
@@ -562,7 +603,12 @@ SLIDE_BUILDERS: tuple[Callable[[Presentation, ReportContext], None], ...] = (
 )
 
 
-def build_pitch_deck_pptx(ctx: ReportContext, out_path: Path) -> Path:
+def build_pitch_deck_pptx(
+    ctx: ReportContext,
+    out_path: Path,
+    *,
+    brand_dir: Path | None = None,
+) -> Path:
     """Compile the strictly 12-slide VeriGreen Pitch Deck PowerPoint."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     prs = Presentation()
@@ -576,7 +622,7 @@ def build_pitch_deck_pptx(ctx: ReportContext, out_path: Path) -> Path:
     prs.core_properties.title = "VeriGreen Pitch Deck (10Alytics Global Hackathon 2026)"
 
     for builder in SLIDE_BUILDERS:
-        builder(prs, ctx)
+        builder(prs, ctx, brand_dir)
 
     prs.save(str(out_path))
     sanitize_ooxml_author(out_path, author=ctx.author)

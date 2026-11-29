@@ -80,12 +80,132 @@ def build_financial_workbook(ctx: ReportContext, out_path: Path) -> Path:
     wb.properties.lastModifiedBy = ctx.author
     wb.properties.created = now_utc
     wb.properties.modified = now_utc
-    wb.properties.title = "VeriGreen Financial Impact & Sovereign Quarantine Model"
+    wb.properties.title = "VeriGreen Financial Impact and Sovereign Quarantine Model"
 
-    # Sheet 1: Executive Summary
     ws_exec = wb.active
     assert ws_exec is not None
     ws_exec.title = "Executive_Summary"
+    ws_mece = wb.create_sheet("MECE_Quarantine")
+    ws_unit = wb.create_sheet("Unit_Economics")
+    ws_ml = wb.create_sheet("ML_and_Ontology")
+
+    # Sheet 2 first so Executive_Summary links via exact dynamic row coordinates
+    ws_mece.cell(
+        row=1, column=1, value="MECE Sovereign Quarantine and 4-Quadrant Reconciliation"
+    ).font = _font(bold=True, size=14, token="forest_950")
+    mece_rows: dict[str, int] = {}
+    row = 4
+    _style_header(ws_mece, row, ("Pool Segment", "Count", "Share of Total"))
+
+    row += 1
+    mece_rows["total"] = row
+    ws_mece.cell(row=row, column=1, value="Total Sovereign Pool")
+    ws_mece.cell(row=row, column=2, value=ctx.total_sovereigns)
+    ws_mece.cell(row=row, column=3, value=f"=IFERROR(B{row}/B{mece_rows['total']},0)")
+
+    row += 1
+    mece_rows["verified"] = row
+    ws_mece.cell(row=row, column=1, value="Verified Sovereigns")
+    ws_mece.cell(row=row, column=2, value=ctx.verified_sovereigns_count)
+    ws_mece.cell(row=row, column=3, value=f"=IFERROR(B{row}/B{mece_rows['total']},0)")
+
+    row += 1
+    mece_rows["quarantined"] = row
+    ws_mece.cell(row=row, column=1, value="Quarantined Sovereigns")
+    ws_mece.cell(row=row, column=2, value=ctx.quarantined_sovereigns_count)
+    ws_mece.cell(row=row, column=3, value=f"=IFERROR(B{row}/B{mece_rows['total']},0)")
+
+    row += 2
+    q_header_row = row
+    _style_header(
+        ws_mece, q_header_row, ("Quadrant ID", "Display Name", "Global Verified", "Africa Verified")
+    )
+    q_start = q_header_row + 1
+    for q in QUADRANTS:
+        row += 1
+        ws_mece.cell(row=row, column=1, value=q.quadrant_id)
+        ws_mece.cell(row=row, column=2, value=q.display_label)
+        ws_mece.cell(row=row, column=3, value=ctx.quadrant_counts_global.get(q.quadrant_id, 0))
+        ws_mece.cell(row=row, column=4, value=ctx.quadrant_counts_africa.get(q.quadrant_id, 0))
+    q_end = row
+    row += 1
+    ws_mece.cell(row=row, column=1, value="Total Verified Sum").font = _font(bold=True)
+    ws_mece.cell(row=row, column=2, value="MECE Check").font = _font(bold=True)
+    ws_mece.cell(row=row, column=3, value=f"=SUM(C{q_start}:C{q_end})").font = _font(bold=True)
+    ws_mece.cell(row=row, column=4, value=f"=SUM(D{q_start}:D{q_end})").font = _font(bold=True)
+
+    # Sheet 3: Unit_Economics aligned 1:1 with z3_gate.py continuous discount & DSR rules
+    ws_unit.cell(
+        row=1, column=1, value="VeriGreen MSME Underwriting and Carbon Unit Economics"
+    ).font = _font(bold=True, size=14, token="forest_950")
+    row = 4
+    _style_header(
+        ws_unit,
+        row,
+        (
+            "Case ID",
+            "Loan Principal (USD)",
+            "Verified Monthly Rev (USD)",
+            "Green Score (/100)",
+            "Z3 Discount (bps)",
+            "Monthly Savings (USD)",
+            "Monthly CO2 Avoided (kg)",
+        ),
+    )
+    sample_cases = [
+        ("MSME-LAGOS-SOLAR", 8500, 5200, 84, 180),
+        ("MSME-NAIROBI-COLDCHAIN", 12000, 7400, 81, 240),
+        ("MSME-ACCRA-TEXTILE", 6500, 4100, 68, 110),
+        ("MSME-KAMPALA-MILL", 9000, 5600, 74, 150),
+    ]
+    diesel_factor = 2.68
+    u_start = row + 1
+    for case_id, principal, rev, score, liters in sample_cases:
+        row += 1
+        ws_unit.cell(row=row, column=1, value=case_id)
+        ws_unit.cell(row=row, column=2, value=principal)
+        ws_unit.cell(row=row, column=3, value=rev)
+        ws_unit.cell(row=row, column=4, value=score)
+        ws_unit.cell(
+            row=row,
+            column=5,
+            value=f"=IF(D{row}<55,0,MIN(450,INT((D{row}-55)*10)))",
+        )
+        ws_unit.cell(row=row, column=6, value=f"=ROUND(B{row}*(E{row}/10000)/12,2)")
+        ws_unit.cell(row=row, column=7, value=round(liters * diesel_factor, 2))
+    u_end = row
+
+    row += 2
+    ws_unit.cell(row=row, column=1, value="Portfolio Summary Metric").font = _font(
+        bold=True, token="forest_950"
+    )
+    ws_unit.cell(row=row, column=2, value="Formula Output").font = _font(
+        bold=True, token="forest_950"
+    )
+
+    row += 1
+    port_principal_row = row
+    ws_unit.cell(row=port_principal_row, column=1, value="Total Simulated Principal (USD)")
+    ws_unit.cell(row=port_principal_row, column=2, value=f"=SUM(B{u_start}:B{u_end})")
+
+    row += 1
+    weighted_disc_row = row
+    ws_unit.cell(row=weighted_disc_row, column=1, value="Principal-Weighted Green Discount (bps)")
+    ws_unit.cell(
+        row=weighted_disc_row,
+        column=2,
+        value=f"=IFERROR(SUMPRODUCT(B{u_start}:B{u_end},E{u_start}:E{u_end})/SUM(B{u_start}:B{u_end}),0)",
+    )
+
+    row += 1
+    ws_unit.cell(row=row, column=1, value="Total Monthly Interest Savings (USD)")
+    ws_unit.cell(row=row, column=2, value=f"=SUM(F{u_start}:F{u_end})")
+
+    row += 1
+    ws_unit.cell(row=row, column=1, value="Total Monthly Carbon Avoided (kgCO2e)")
+    ws_unit.cell(row=row, column=2, value=f"=SUM(G{u_start}:G{u_end})")
+
+    # Sheet 1: Executive Summary linked strictly via dynamic row map
     ws_exec.cell(
         row=1, column=1, value="VeriGreen Proof-Verified Green Credit Financial Model"
     ).font = _font(bold=True, size=14, token="forest_950")
@@ -95,12 +215,24 @@ def build_financial_workbook(ctx: ReportContext, out_path: Path) -> Path:
     row = 4
     _style_header(ws_exec, row, ("Metric", "Value", "Source / Formula Basis"))
     exec_rows: list[tuple[str, object, str]] = [
-        ("Total Sovereign Records", "=MECE_Quarantine!B5", "Linked to MECE Sovereign Pool"),
-        ("Verified Sovereigns", "=MECE_Quarantine!B6", "Post-quarantine eligible + review pool"),
-        ("Quarantined Sovereigns", "=MECE_Quarantine!B7", "Explicit anomaly & outlier bucket"),
+        (
+            "Total Sovereign Records",
+            f"=MECE_Quarantine!B{mece_rows['total']}",
+            "Linked to MECE Sovereign Pool",
+        ),
+        (
+            "Verified Sovereigns",
+            f"=MECE_Quarantine!B{mece_rows['verified']}",
+            "Post-quarantine eligible + review pool",
+        ),
+        (
+            "Quarantined Sovereigns",
+            f"=MECE_Quarantine!B{mece_rows['quarantined']}",
+            "Explicit anomaly and outlier bucket",
+        ),
         (
             "MECE Conservation Error",
-            "=IFERROR(ABS(MECE_Quarantine!B6+MECE_Quarantine!B7-MECE_Quarantine!B5),0)",
+            f"=IFERROR(ABS(MECE_Quarantine!B{mece_rows['verified']}+MECE_Quarantine!B{mece_rows['quarantined']}-MECE_Quarantine!B{mece_rows['total']}),0)",
             "Exact zero expected",
         ),
         (
@@ -125,12 +257,12 @@ def build_financial_workbook(ctx: ReportContext, out_path: Path) -> Path:
         ),
         (
             "Simulated Portfolio Principal (USD)",
-            "=Unit_Economics!B15",
+            f"=Unit_Economics!B{port_principal_row}",
             "Live sum from borrower facility table",
         ),
         (
             "Weighted Avg Green Discount (bps)",
-            "=Unit_Economics!B16",
+            f"=Unit_Economics!B{weighted_disc_row}",
             "Live SUMPRODUCT discount yield",
         ),
     ]
@@ -141,130 +273,7 @@ def build_financial_workbook(ctx: ReportContext, out_path: Path) -> Path:
         c_val.font = _font(bold=True, token="forest_900")
         ws_exec.cell(row=row, column=3, value=note)
 
-    # Sheet 2: MECE_Quarantine
-    ws_mece = wb.create_sheet("MECE_Quarantine")
-    ws_mece.cell(
-        row=1, column=1, value="MECE Sovereign Quarantine & 4-Quadrant Reconciliation"
-    ).font = _font(bold=True, size=14, token="forest_950")
-    row = 4
-    _style_header(ws_mece, row, ("Pool Segment", "Count", "Share of Total"))
-    row += 1
-    total_row = row
-    ws_mece.cell(row=row, column=1, value="Total Sovereign Pool")
-    ws_mece.cell(row=row, column=2, value=ctx.total_sovereigns)
-    ws_mece.cell(row=row, column=3, value=f"=IFERROR(B{row}/B{total_row},0)")
-    row += 1
-    ws_mece.cell(row=row, column=1, value="Verified Sovereigns")
-    ws_mece.cell(row=row, column=2, value=ctx.verified_sovereigns_count)
-    ws_mece.cell(row=row, column=3, value=f"=IFERROR(B{row}/B{total_row},0)")
-    row += 1
-    ws_mece.cell(row=row, column=1, value="Quarantined Sovereigns")
-    ws_mece.cell(row=row, column=2, value=ctx.quarantined_sovereigns_count)
-    ws_mece.cell(row=row, column=3, value=f"=IFERROR(B{row}/B{total_row},0)")
-
-    row += 2
-    q_header_row = row
-    _style_header(
-        ws_mece, q_header_row, ("Quadrant ID", "Display Name", "Global Verified", "Africa Verified")
-    )
-    q_start = q_header_row + 1
-    for q in QUADRANTS:
-        row += 1
-        ws_mece.cell(row=row, column=1, value=q.quadrant_id)
-        ws_mece.cell(row=row, column=2, value=q.display_label)
-        ws_mece.cell(row=row, column=3, value=ctx.quadrant_counts_global.get(q.quadrant_id, 0))
-        ws_mece.cell(row=row, column=4, value=ctx.quadrant_counts_africa.get(q.quadrant_id, 0))
-    q_end = row
-    row += 1
-    ws_mece.cell(row=row, column=1, value="Total Verified Sum").font = _font(bold=True)
-    ws_mece.cell(row=row, column=2, value="MECE Check").font = _font(bold=True)
-    ws_mece.cell(row=row, column=3, value=f"=SUM(C{q_start}:C{q_end})").font = _font(bold=True)
-    ws_mece.cell(row=row, column=4, value=f"=SUM(D{q_start}:D{q_end})").font = _font(bold=True)
-
-    # Sheet 3: Unit_Economics
-    ws_unit = wb.create_sheet("Unit_Economics")
-    ws_unit.cell(
-        row=1, column=1, value="VeriGreen MSME Underwriting & Carbon Unit Economics"
-    ).font = _font(bold=True, size=14, token="forest_950")
-    row = 4
-    _style_header(
-        ws_unit,
-        row,
-        (
-            "Case ID",
-            "Loan Principal (USD)",
-            "Verified Monthly Rev (USD)",
-            "Green Score (/100)",
-            "Discount (bps)",
-            "Monthly Savings (USD)",
-            "Monthly CO2 Avoided (kg)",
-        ),
-    )
-    sample_cases = [
-        ("MSME-LAGOS-SOLAR", 8500, 5200, 84, 450, 2.68),
-        ("MSME-NAIROBI-COLDCHAIN", 12000, 7400, 81, 450, 2.68),
-        ("MSME-ACCRA-TEXTILE", 6500, 4100, 68, 300, 2.68),
-        ("MSME-KAMPALA-MILL", 9000, 5600, 74, 300, 2.68),
-    ]
-    diesel_liters = (180, 240, 110, 150)
-    u_start = row + 1
-    for (case_id, principal, rev, score, _disc, factor), liters in zip(
-        sample_cases, diesel_liters, strict=True
-    ):
-        row += 1
-        ws_unit.cell(row=row, column=1, value=case_id)
-        ws_unit.cell(row=row, column=2, value=principal)
-        ws_unit.cell(row=row, column=3, value=rev)
-        ws_unit.cell(row=row, column=4, value=score)
-        ws_unit.cell(
-            row=row, column=5, value=f"=IF(D{row}>=80,450,IF(D{row}>=65,300,IF(D{row}>=55,150,0)))"
-        )
-        ws_unit.cell(row=row, column=6, value=f"=ROUND(B{row}*(E{row}/10000)/12,2)")
-        ws_unit.cell(row=row, column=7, value=round(liters * factor, 2))
-    u_end = row
-
-    row += 2
-    ws_unit.cell(row=row, column=1, value="Portfolio Summary Metric").font = _font(
-        bold=True, token="forest_950"
-    )
-    ws_unit.cell(row=row, column=2, value="Formula Output").font = _font(
-        bold=True, token="forest_950"
-    )
-    summary_start = row + 1
-    # Ensure exact row 15 & 16 match Executive_Summary references even if sample list changes? Wait: dynamic!
-    # Update Executive_Summary cells B13 & B14 to exact dynamic coordinates!
-    row += 1
-    port_principal_row = row
-    ws_unit.cell(row=port_principal_row, column=1, value="Total Simulated Principal (USD)")
-    ws_unit.cell(row=port_principal_row, column=2, value=f"=SUM(B{u_start}:B{u_end})")
-
-    row += 1
-    weighted_disc_row = row
-    ws_unit.cell(row=weighted_disc_row, column=1, value="Principal-Weighted Green Discount (bps)")
-    ws_unit.cell(
-        row=weighted_disc_row,
-        column=2,
-        value=f"=IFERROR(SUMPRODUCT(B{u_start}:B{u_end},E{u_start}:E{u_end})/SUM(B{u_start}:B{u_end}),0)",
-    )
-
-    row += 1
-    ws_unit.cell(row=row, column=1, value="Total Monthly Interest Savings (USD)")
-    ws_unit.cell(row=row, column=2, value=f"=SUM(F{u_start}:F{u_end})")
-
-    row += 1
-    ws_unit.cell(row=row, column=1, value="Total Monthly Carbon Avoided (kgCO2e)")
-    ws_unit.cell(row=row, column=2, value=f"=SUM(G{u_start}:G{u_end})")
-
-    # Patch dynamic references in Executive_Summary so rows are never hardcoded!
-    for r_idx in range(5, ws_exec.max_row + 1):
-        label = str(ws_exec.cell(row=r_idx, column=1).value or "")
-        if label == "Simulated Portfolio Principal (USD)":
-            ws_exec.cell(row=r_idx, column=2, value=f"=Unit_Economics!B{port_principal_row}")
-        elif label == "Weighted Avg Green Discount (bps)":
-            ws_exec.cell(row=r_idx, column=2, value=f"=Unit_Economics!B{weighted_disc_row}")
-
-    # Sheet 4: ML_and_Ontology_Audit
-    ws_ml = wb.create_sheet("ML_and_Ontology")
+    # Sheet 4: ML_and_Ontology
     ws_ml.cell(
         row=1, column=1, value="Dual-Axis ML Ablation, SHAP Additivity, and Ontology Lift"
     ).font = _font(bold=True, size=14, token="forest_950")
@@ -303,14 +312,12 @@ def build_financial_workbook(ctx: ReportContext, out_path: Path) -> Path:
         ws_ml.cell(row=row, column=3, value=enr_v)
         ws_ml.cell(row=row, column=4, value=f"=C{row}-B{row}")
 
-    # Clean column widths across all sheets
     for sheet in wb.worksheets:
         for col in sheet.columns:
             col_idx = col[0].column
             max_len = max([len(str(cell.value or "")) for cell in col] + [12])
             sheet.column_dimensions[get_column_letter(col_idx)].width = min(46, max_len + 4)
 
-    _ = summary_start
     wb.save(str(out_path))
     sanitize_ooxml_author(out_path, author=ctx.author)
     return out_path

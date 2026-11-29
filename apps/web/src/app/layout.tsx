@@ -4,10 +4,10 @@ import type { ReactNode } from "react";
 import "../styles/globals.css";
 
 export const metadata: Metadata = {
-  title: "VeriGreen | Verified Inclusive Green Credit & SDG 12 OS",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
+  title: "VeriGreen | Proof-Verified Green Working Capital",
   description:
-    "Formally verified financial inclusion and UN SDG 12 green underwriting platform with Z3 covenant proofs and SHA-256 REA audit trails.",
-  authors: [{ name: "Gabriel Okundaye" }],
+    "Verified Resource Efficiency. Unlocked Inclusive Capital. Built by Gabriel Okundaye for 10Alytics Global Hackathon 2026.",
   icons: {
     icon: "/brand/verigreen-mark-hex.jpg",
   },

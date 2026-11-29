@@ -1,7 +1,8 @@
-"""Interactive offline HTML/JS simulator using zero .innerHTML DOM updates."""
+"""Interactive offline HTML/JS simulator aligned 1:1 with z3_gate.py and zero .innerHTML."""
 
 from __future__ import annotations
 
+import html
 import json
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from verigreen_pipeline.reporting.context import ReportContext
 def build_offline_simulator_html(ctx: ReportContext, out_path: Path) -> Path:
     """Compile dashboard/index.html strictly bound to ReportContext and CSS theme tokens."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    safe_author = html.escape(ctx.author, quote=True)
     payload = {
         "author": ctx.author,
         "generated_utc": ctx.generated_utc,
@@ -42,7 +44,7 @@ def build_offline_simulator_html(ctx: ReportContext, out_path: Path) -> Path:
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="author" content="{ctx.author}" />
+  <meta name="author" content="{safe_author}" />
   <title>VeriGreen Offline Decision Simulator</title>
   <style>
 {root_vars}
@@ -74,7 +76,7 @@ def build_offline_simulator_html(ctx: ReportContext, out_path: Path) -> Path:
     .kpi-value {{ font-size: 26px; font-weight: 700; color: var(--vg-forest-900); margin-top: 4px; }}
     .sim-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }}
     @media (max-width: 820px) {{ .sim-grid {{ grid-template-columns: 1fr; }} }}
-    label {{ display: block; font-size: 13px; font-weight: 600; margin-bottom: 12px; }}
+    label {{ display: block; font-size: 13px; font-weight: 600; margin-bottom: 10px; }}
     input[type="range"] {{ width: 100%; accent-color: var(--vg-emerald-700); }}
     .status-pill {{
       display: inline-block;
@@ -93,7 +95,7 @@ def build_offline_simulator_html(ctx: ReportContext, out_path: Path) -> Path:
 <body>
   <header>
     <h1>VeriGreen Offline Green Capital Simulator</h1>
-    <p>Proof-Verified Climate Working Capital | 10Alytics Global Hackathon 2026 | Author: {ctx.author}</p>
+    <p>Proof-Verified Climate Working Capital | 10Alytics Global Hackathon 2026 | Author: {safe_author}</p>
   </header>
   <main>
     <section class="grid-kpi" id="kpi-grid"></section>
@@ -109,8 +111,16 @@ def build_offline_simulator_html(ctx: ReportContext, out_path: Path) -> Path:
           <input id="inp-revenue" type="range" min="1500" max="15000" step="250" value="5200" />
         </label>
         <label>
-          SDG 12 Green Efficiency Score (/100): <span id="val-green">82</span>
-          <input id="inp-green" type="range" min="35" max="98" step="1" value="82" />
+          Existing Monthly Debt Service (USD): <span id="val-debt">100</span>
+          <input id="inp-debt" type="range" min="0" max="2500" step="50" value="100" />
+        </label>
+        <label>
+          Monthly Energy Spend (USD): <span id="val-energy">320</span>
+          <input id="inp-energy" type="range" min="50" max="2500" step="25" value="320" />
+        </label>
+        <label>
+          SDG 12 Green Efficiency Score (/100): <span id="val-green">84</span>
+          <input id="inp-green" type="range" min="35" max="100" step="1" value="84" />
         </label>
         <label>
           Monthly Diesel Replaced (Liters): <span id="val-diesel">180</span>
@@ -118,12 +128,14 @@ def build_offline_simulator_html(ctx: ReportContext, out_path: Path) -> Path:
         </label>
       </div>
       <div class="card">
-        <h2>Deterministic Z3 Policy Gate Result</h2>
+        <h2>Deterministic Z3 Covenant Parity Result</h2>
         <p><span class="status-pill" id="out-status">SAT (APPROVED)</span></p>
-        <p><strong>Green APR Discount:</strong> <span id="out-discount">450 bps</span></p>
-        <p><strong>Effective Loan APR:</strong> <span id="out-apr">13.50%</span></p>
-        <p><strong>Debt Service Ratio (Max 40%):</strong> <span id="out-dsr">14.6%</span></p>
-        <p><strong>Monthly CO2e Avoided:</strong> <span id="out-co2">482.4 kg</span></p>
+        <p><strong>Green APR Discount (10 bps/pt above 55):</strong> <span id="out-discount">290 bps</span></p>
+        <p><strong>Effective Loan APR (13.00% Bank Floor):</strong> <span id="out-apr">15.10%</span></p>
+        <p><strong>Debt Service Ratio (Max 40%):</strong> <span id="out-dsr">15.5%</span></p>
+        <p><strong>Energy Intensity (Max 25%):</strong> <span id="out-energy-pct">6.2%</span></p>
+        <p><strong>Monthly CO2e Avoided (2.68 kg/L):</strong> <span id="out-co2">482.4 kg</span></p>
+        <p><strong>Violated Covenants:</strong> <span id="out-violated">None</span></p>
       </div>
     </section>
     <section class="card">
@@ -182,38 +194,50 @@ def build_offline_simulator_html(ctx: ReportContext, out_path: Path) -> Path:
       function recompute() {{
         const principal = Number(document.getElementById("inp-principal").value);
         const revenue = Number(document.getElementById("inp-revenue").value);
+        const existingDebt = Number(document.getElementById("inp-debt").value);
+        const energySpend = Number(document.getElementById("inp-energy").value);
         const green = Number(document.getElementById("inp-green").value);
         const diesel = Number(document.getElementById("inp-diesel").value);
 
         document.getElementById("val-principal").textContent = String(principal);
         document.getElementById("val-revenue").textContent = String(revenue);
+        document.getElementById("val-debt").textContent = String(existingDebt);
+        document.getElementById("val-energy").textContent = String(energySpend);
         document.getElementById("val-green").textContent = String(green);
         document.getElementById("val-diesel").textContent = String(diesel);
 
-        let discountBps = 0;
-        if (green >= 80) discountBps = 450;
-        else if (green >= 65) discountBps = 300;
-        else if (green >= 55) discountBps = 150;
-
         const baseBps = 1800;
-        const floorBps = 1200;
-        const effectiveBps = Math.max(floorBps, baseBps - discountBps);
-        const monthlyPayment = principal * ((effectiveBps / 10000) / 12) + principal / 12;
-        const dsrPct = revenue > 0 ? (monthlyPayment / revenue) * 100 : 100;
-        const loanCapOk = principal <= 3.0 * revenue;
-        const greenOk = green >= 55;
-        const dsrOk = dsrPct <= 40.0;
-        const approved = loanCapOk && greenOk && dsrOk;
+        const floorBps = 1300;
+        const maxAffordable = Math.max(0, baseBps - floorBps);
+        const rawDiscount = Math.max(0, Math.floor((green - 55.0) * 10));
+        const candidateDiscount = Math.min(450, rawDiscount, maxAffordable);
 
-        const statusEl = document.getElementById("out-status");
-        statusEl.textContent = approved ? "SAT (APPROVED)" : "UNSAT (COVENANT BREACH)";
-        document.getElementById("out-discount").textContent = discountBps + " bps";
+        const monthlyInstallment = principal / 12.0;
+        const dsrRatio = revenue > 0 ? (existingDebt + monthlyInstallment) / revenue : 1.0;
+        const energyRatio = revenue > 0 ? energySpend / revenue : 1.0;
+
+        const violated = [];
+        if (revenue <= 0 || principal <= 0 || dsrRatio > 0.40) violated.push("RULE_MAX_DSR_40_PCT");
+        if (green < 55.0) violated.push("RULE_SDG12_MIN_GREEN_SCORE_55");
+        if (energyRatio > 0.25) violated.push("RULE_MAX_ENERGY_INTENSITY_25_PCT");
+        if (principal > 3.0 * revenue) violated.push("RULE_MAX_LOAN_3X_MONTHLY_REV");
+
+        const approved = violated.length === 0;
+        const appliedDiscount = approved ? candidateDiscount : 0;
+        const effectiveBps = baseBps - appliedDiscount;
+
+        document.getElementById("out-status").textContent = approved
+          ? "SAT (APPROVED)"
+          : "UNSAT (COVENANT BREACH)";
+        document.getElementById("out-discount").textContent = appliedDiscount + " bps";
         document.getElementById("out-apr").textContent = (effectiveBps / 100).toFixed(2) + "%";
-        document.getElementById("out-dsr").textContent = dsrPct.toFixed(1) + "%";
+        document.getElementById("out-dsr").textContent = (dsrRatio * 100).toFixed(1) + "%";
+        document.getElementById("out-energy-pct").textContent = (energyRatio * 100).toFixed(1) + "%";
         document.getElementById("out-co2").textContent = (diesel * 2.68).toFixed(1) + " kg";
+        document.getElementById("out-violated").textContent = approved ? "None" : violated.join(", ");
       }}
 
-      ["inp-principal", "inp-revenue", "inp-green", "inp-diesel"].forEach(function (id) {{
+      ["inp-principal", "inp-revenue", "inp-debt", "inp-energy", "inp-green", "inp-diesel"].forEach(function (id) {{
         document.getElementById(id).addEventListener("input", recompute);
       }});
       recompute();

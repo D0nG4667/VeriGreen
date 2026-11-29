@@ -1,6 +1,6 @@
 "use client";
 
-import { submitConsentDecision, submitUnderwriting } from "@/lib/api";
+import { ApiHttpError, submitConsentDecision, submitUnderwriting } from "@/lib/api";
 import type { OpenApiUnderwriteRequest, UnderwriteResponse } from "@/lib/schemas";
 import { CheckCircle2, Download, FileWarning, Mic, ShieldAlert, Upload } from "lucide-react";
 import { type ChangeEvent, useState } from "react";
@@ -51,7 +51,7 @@ const SAMPLE_BILLS: readonly SampleBill[] = [
       claimed_solar_share_pct: 75,
       diesel_receipts_usd: 20,
       submitted_artifacts: ["utility_bill", "cashflow_3m"],
-      proof_phash: `lagos_demo_${Date.now()}`,
+      proof_phash: "lagos_demo_initial",
       ocr_text: "IKEDP Solar Microgrid Statement 1000 kWh verified.",
     },
   },
@@ -70,16 +70,16 @@ const SAMPLE_BILLS: readonly SampleBill[] = [
       claimed_solar_share_pct: 90,
       diesel_receipts_usd: 10,
       submitted_artifacts: ["utility_bill", "cashflow_3m"],
-      proof_phash: `nairobi_demo_${Date.now()}`,
+      proof_phash: "nairobi_demo_initial",
       ocr_text: "Kenya Power Clean Solar Inverter Receipt 720 kWh.",
     },
   },
   {
     id: "forged_diesel",
     label: "Forged Diesel Spoof",
-    subtitle: "GHA | Traps SK_REPLAY + SK_PHYSICAL",
+    subtitle: "ZAF | Traps SK_REPLAY + SK_PHYSICAL",
     payload: {
-      country_iso3: "GHA",
+      country_iso3: "ZAF",
       industry_isic: "G47_RETAIL",
       loan_tier: "micro",
       requested_loan_usd: 1800,
@@ -109,15 +109,21 @@ export function EdgeScanner({ onResult }: EdgeScannerProps) {
   const [listening, setListening] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [outcome, setOutcome] = useState<UnderwriteResponse | null>(null);
-  const [offlineMode, setOfflineMode] = useState<boolean>(false);
+  const [connectionMode, setConnectionMode] = useState<"auto" | "live" | "offline">("auto");
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+
+  const selectedSample = SAMPLE_BILLS.find((b) => b.id === selectedId);
+  const activeCountry = selectedSample?.payload.country_iso3 ?? "NGA";
+  const activeIndustry = selectedSample?.payload.industry_isic ?? "C10_AGRO_COLDCHAIN";
 
   async function runScan(overridePayload?: OpenApiUnderwriteRequest) {
     setSubmitting(true);
+    setErrorBanner(null);
     try {
-      const base = SAMPLE_BILLS.find((b) => b.id === selectedId)?.payload;
+      const base = selectedSample?.payload;
       const reqPayload: OpenApiUnderwriteRequest = overridePayload ?? {
-        country_iso3: base?.country_iso3 ?? "NGA",
-        industry_isic: base?.industry_isic ?? "C10_AGRO_COLDCHAIN",
+        country_iso3: activeCountry,
+        industry_isic: activeIndustry,
         loan_tier: "micro",
         requested_loan_usd: loanUsd,
         monthly_verified_revenue_usd: revenueUsd,
@@ -136,8 +142,15 @@ export function EdgeScanner({ onResult }: EdgeScannerProps) {
       };
       const res = await submitUnderwriting(reqPayload);
       setOutcome(res.data);
-      setOfflineMode(res.offline);
+      setConnectionMode(res.offline ? "offline" : "live");
       onResult(res.data);
+    } catch (err) {
+      setConnectionMode("live");
+      setErrorBanner(
+        err instanceof ApiHttpError
+          ? err.message
+          : "Request validation rejected by FastAPI inference edge.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -197,15 +210,18 @@ export function EdgeScanner({ onResult }: EdgeScannerProps) {
       if (transcript) {
         setVoiceNote(transcript);
         void runScan({
-          country_iso3: "NGA",
+          country_iso3: activeCountry,
+          industry_isic: activeIndustry,
           loan_tier: "micro",
           requested_loan_usd: loanUsd,
           monthly_verified_revenue_usd: revenueUsd,
+          existing_monthly_debt_usd: selectedSample?.payload.existing_monthly_debt_usd ?? 120,
           energy_spend_usd: energyUsd,
           claimed_solar_share_pct: solarPct,
+          diesel_receipts_usd: selectedSample?.payload.diesel_receipts_usd ?? 20,
           submitted_artifacts: ["utility_bill", "cashflow_3m"],
           proof_phash: `voice_live_${Date.now()}`,
-          ocr_text: `Spoken trader query: ${transcript}`,
+          ocr_text: `Spoken trader query (${activeCountry}): ${transcript}`,
         });
       }
       setListening(false);
@@ -221,25 +237,34 @@ export function EdgeScanner({ onResult }: EdgeScannerProps) {
     const label = `Audio voice note uploaded (${file.name}, ${(file.size / 1024).toFixed(1)} KB)`;
     setVoiceNote(label);
     void runScan({
-      country_iso3: "NGA",
+      country_iso3: activeCountry,
+      industry_isic: activeIndustry,
       loan_tier: "micro",
       requested_loan_usd: loanUsd,
       monthly_verified_revenue_usd: revenueUsd,
+      existing_monthly_debt_usd: selectedSample?.payload.existing_monthly_debt_usd ?? 120,
       energy_spend_usd: energyUsd,
       claimed_solar_share_pct: solarPct,
+      diesel_receipts_usd: selectedSample?.payload.diesel_receipts_usd ?? 20,
       submitted_artifacts: ["utility_bill", "cashflow_3m"],
       proof_phash: `audio_upload_${Date.now()}`,
-      ocr_text: label,
+      ocr_text: `${label} [${activeCountry}]`,
     });
   }
 
   async function handleConsent(approved: boolean) {
     if (!outcome) return;
     setSubmitting(true);
+    setErrorBanner(null);
     try {
-      const updated = await submitConsentDecision(outcome.application_id, approved);
-      setOutcome(updated);
-      onResult(updated);
+      const res = await submitConsentDecision(outcome.application_id, approved, outcome);
+      setOutcome(res.data);
+      setConnectionMode(res.offline ? "offline" : "live");
+      onResult(res.data);
+    } catch (err) {
+      setErrorBanner(
+        err instanceof ApiHttpError ? err.message : "Failed to submit consent decision.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -247,18 +272,16 @@ export function EdgeScanner({ onResult }: EdgeScannerProps) {
 
   function downloadImpactCard() {
     if (!outcome) return;
-    const z3 = outcome.z3_result as { green_rate_discount_bps?: number; z3_status?: string };
-    const ml = outcome.ml_scoring as { green_score?: number; access_prob?: number };
     const card = {
       platform: "VeriGreen SDG 12 Impact Certificate",
       author: "Gabriel Okundaye",
       application_id: outcome.application_id,
       country_iso3: outcome.country_iso3,
       final_decision: outcome.final_decision,
-      green_score: ml.green_score ?? 0,
-      access_probability: ml.access_prob ?? 0,
-      z3_status: z3.z3_status ?? "SKIPPED",
-      green_rate_discount_bps: z3.green_rate_discount_bps ?? 0,
+      green_score: outcome.ml_scoring.green_score,
+      access_probability: outcome.ml_scoring.access_prob,
+      z3_status: outcome.z3_result.z3_status,
+      green_rate_discount_bps: outcome.z3_result.green_rate_discount_bps,
       record_hash: outcome.record_hash ?? null,
       evidence_call_ids: outcome.evidence_call_ids,
     };
@@ -271,30 +294,36 @@ export function EdgeScanner({ onResult }: EdgeScannerProps) {
     URL.revokeObjectURL(url);
   }
 
-  const z3 = (outcome?.z3_result ?? {}) as {
-    z3_status?: string;
-    green_rate_discount_bps?: number;
-    violated_covenants?: string[];
-  };
-  const ml = (outcome?.ml_scoring ?? {}) as { green_score?: number; access_prob?: number };
-  const greenScore = Number(ml.green_score ?? 0);
-  const discountBps = Number(z3.green_rate_discount_bps ?? 0);
+  const greenScore = outcome?.ml_scoring.green_score ?? 0;
+  const discountBps = outcome?.z3_result.green_rate_discount_bps ?? 0;
+  const violatedCovenants = outcome?.z3_result.violated_covenants ?? [];
+  const z3Status = outcome?.z3_result.z3_status ?? "SKIPPED";
 
   return (
     <section className="rounded-lg border border-vg-border-200 bg-white p-5">
       <div className="flex items-center justify-between gap-2">
         <div>
           <p className="font-mono text-[11px] font-semibold tracking-wider text-vg-emerald-700 uppercase">
-            Citizen &amp; MSME Edge Scanner
+            Citizen &amp; MSME Edge Scanner ({activeCountry})
           </p>
           <h2 className="font-display text-lg font-bold text-vg-forest-950">
             Zero-Login Proof &amp; Voice Check
           </h2>
         </div>
         <span className="rounded border border-vg-border-200 bg-vg-surface-50 px-2 py-0.5 font-mono text-[11px] text-vg-ink-600">
-          {offlineMode ? "Offline Replay Mode" : "Live FastAPI Edge"}
+          {connectionMode === "live"
+            ? "Live FastAPI Edge"
+            : connectionMode === "offline"
+              ? "Offline Deterministic Mode"
+              : "Ready (Auto-Detect)"}
         </span>
       </div>
+
+      {errorBanner ? (
+        <div className="mt-3 rounded border border-vg-danger-600/40 bg-vg-amber-100 px-3 py-2 text-xs text-vg-danger-600">
+          {errorBanner}
+        </div>
+      ) : null}
 
       <div className="mt-4">
         <p className="text-xs font-semibold text-vg-ink-600 uppercase">
@@ -427,7 +456,7 @@ export function EdgeScanner({ onResult }: EdgeScannerProps) {
                   ? `Approved & Disbursed | Green Score ${greenScore.toFixed(1)}/100 | -$${((loanUsd * discountBps) / 10000).toFixed(0)}/yr (-${discountBps} bps APR)`
                   : outcome.final_decision === "AWAITING_CONSENT"
                     ? `Verified Offer Ready | Green Score ${greenScore.toFixed(1)}/100 | $${loanUsd.toLocaleString()} at -${discountBps} bps APR`
-                    : `Blocked (${outcome.final_decision}) | Skeptic: ${outcome.skeptic_verdict} | Z3: ${z3.z3_status ?? "SKIPPED"}`}
+                    : `Blocked (${outcome.final_decision}) | Skeptic: ${outcome.skeptic_verdict} | Z3: ${z3Status}`}
               </p>
               <p className="mt-1 text-[11px] text-vg-ink-600">{outcome.analysis_memo}</p>
               {outcome.skeptic_rule_hits.length > 0 ? (
@@ -435,9 +464,9 @@ export function EdgeScanner({ onResult }: EdgeScannerProps) {
                   Skeptic hits: {outcome.skeptic_rule_hits.join(", ")}
                 </p>
               ) : null}
-              {(z3.violated_covenants ?? []).length > 0 ? (
+              {violatedCovenants.length > 0 ? (
                 <p className="mt-1 font-mono text-[11px] text-vg-danger-600">
-                  Z3 UNSAT core: {(z3.violated_covenants ?? []).join(", ")}
+                  Z3 UNSAT core: {violatedCovenants.join(", ")}
                 </p>
               ) : null}
             </div>

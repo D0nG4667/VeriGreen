@@ -1,6 +1,8 @@
 "use client";
 
 import type { ShapDriver } from "@/lib/schemas";
+import Link from "next/link";
+import { useState } from "react";
 import {
   Bar,
   BarChart,
@@ -19,7 +21,7 @@ interface ShapWaterfallProps {
   discountBps: number;
   violatedCovenants: string[];
   evidenceCallIds: string[];
-  phaseTrace: Array<Record<string, unknown>>;
+  phaseTrace: Array<{ phase: string; status: string; summary?: string }>;
 }
 
 export function ShapWaterfall({
@@ -30,6 +32,8 @@ export function ShapWaterfall({
   evidenceCallIds,
   phaseTrace,
 }: ShapWaterfallProps) {
+  const [selectedHandle, setSelectedHandle] = useState<string | null>(null);
+
   const chartData = drivers.map((d) => ({
     label: (d.display_name ?? d.feature).slice(0, 26),
     shap_impact: Number(d.shap_impact.toFixed(4)),
@@ -93,36 +97,64 @@ export function ShapWaterfall({
 
       <div className="mt-3 border-t border-vg-border-200 pt-3">
         <p className="text-[11px] font-semibold text-vg-ink-600 uppercase">
-          5-Phase Execution Trace &amp; Cryptographic Evidence Handles
+          5-Phase Execution Trace &amp; Clickable Evidence Handles
         </p>
         <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
           {phaseTrace.map((step, idx) => (
             <div
-              key={`${String(step.phase ?? idx)}-${idx}`}
+              key={`${step.phase}-${idx}`}
               className="rounded border border-vg-border-200 bg-vg-surface-50 px-2.5 py-1.5 text-[11px]"
             >
-              <span className="font-mono font-bold text-vg-forest-950">
-                {String(step.phase ?? "PHASE")}
-              </span>
-              <span className="ml-2 font-mono text-vg-emerald-700">
-                [{String(step.status ?? "ok")}]
-              </span>
-              {step.summary ? (
-                <p className="mt-0.5 text-vg-ink-600">{String(step.summary)}</p>
-              ) : null}
+              <span className="font-mono font-bold text-vg-forest-950">{step.phase}</span>
+              <span className="ml-2 font-mono text-vg-emerald-700">[{step.status}]</span>
+              {step.summary ? <p className="mt-0.5 text-vg-ink-600">{step.summary}</p> : null}
             </div>
           ))}
         </div>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {evidenceCallIds.map((cid) => (
-            <span
-              key={cid}
-              className="rounded border border-vg-border-200 bg-white px-2 py-0.5 font-mono text-[11px] text-vg-ink-600"
-            >
-              {cid}
-            </span>
-          ))}
+          {evidenceCallIds.map((cid) => {
+            const active = selectedHandle === cid;
+            return (
+              <button
+                key={cid}
+                type="button"
+                onClick={() => setSelectedHandle(active ? null : cid)}
+                className={`rounded border px-2 py-0.5 font-mono text-[11px] transition ${
+                  active
+                    ? "border-vg-emerald-700 bg-vg-emerald-700 text-white"
+                    : "border-vg-border-200 bg-white text-vg-ink-600 hover:border-vg-emerald-700"
+                }`}
+              >
+                {cid}
+              </button>
+            );
+          })}
         </div>
+
+        {selectedHandle ? (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded border border-vg-emerald-700/40 bg-vg-surface-50 px-3 py-2 text-xs">
+            <div>
+              <span className="font-mono font-bold text-vg-forest-950">{selectedHandle}</span>
+              <span className="ml-2 text-vg-ink-600">
+                Bound to canonical SHA-256 REA event chain &amp; Z3 verification trace.
+              </span>
+            </div>
+            <div className="flex gap-2">
+              <Link
+                href="/trace"
+                className="font-semibold text-vg-emerald-700 underline hover:text-vg-forest-950"
+              >
+                Inspect Hash Chain
+              </Link>
+              <Link
+                href="/ontology"
+                className="font-semibold text-vg-forest-900 underline hover:text-vg-emerald-700"
+              >
+                Ask Ontology
+              </Link>
+            </div>
+          </div>
+        ) : null}
       </div>
     </section>
   );

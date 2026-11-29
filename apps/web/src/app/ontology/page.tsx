@@ -24,7 +24,7 @@ export default function OntologyPage() {
   const [loading, setLoading] = useState<boolean>(false);
 
   useEffect(() => {
-    void listOntologyKPIs().then(setKpis);
+    void listOntologyKPIs().then((res) => setKpis(res.data));
   }, []);
 
   async function handleAsk(queryText: string) {

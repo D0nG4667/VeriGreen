@@ -1,4 +1,4 @@
-"""PDF compilers with ISO 32000-1 ASCII Gabriel Okundaye author stamping."""
+"""Visual PDF compilers embedding SVGs, brand lockups, and ISO 32000-1 author stamping."""
 
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ from verigreen_pipeline.reporting.context import ReportContext, build_roadmap_ph
 
 
 class _VeriGreenPDF(FPDF):
-    def __init__(self, doc_title: str, author: str) -> None:
-        super().__init__(orientation="P", unit="mm", format="A4")
+    def __init__(self, doc_title: str, author: str, *, orientation: str = "P") -> None:
+        super().__init__(orientation=orientation, unit="mm", format="A4")
         self.doc_title = doc_title
         self.author_name = author
         self.set_auto_page_break(auto=True, margin=16)
@@ -115,6 +115,15 @@ def _para(pdf: FPDF, text: str) -> None:
     pdf.ln(1.8)
 
 
+def _embed_chart(
+    pdf: FPDF, chart_paths: dict[str, Path], key: str, width_mm: float = 180.0
+) -> None:
+    path = chart_paths.get(key)
+    if path is not None and path.exists():
+        pdf.image(str(path), w=width_mm)
+        pdf.ln(3)
+
+
 def _kpi_row(pdf: FPDF, items: list[tuple[str, str]]) -> None:
     sr, sg, sb = hex_to_rgb("surface_50")
     br, bg, bb = hex_to_rgb("border_200")
@@ -140,8 +149,8 @@ def _kpi_row(pdf: FPDF, items: list[tuple[str, str]]) -> None:
     pdf.set_text_color(ir, ig, ib)
 
 
-def _new_pdf(title: str, ctx: ReportContext) -> _VeriGreenPDF:
-    pdf = _VeriGreenPDF(doc_title=title, author=ctx.author)
+def _new_pdf(title: str, ctx: ReportContext, *, orientation: str = "P") -> _VeriGreenPDF:
+    pdf = _VeriGreenPDF(doc_title=title, author=ctx.author, orientation=orientation)
     pdf.set_margins(12, 16, 12)
     pdf.set_title(title)
     pdf.set_author(ctx.author)
@@ -149,9 +158,18 @@ def _new_pdf(title: str, ctx: ReportContext) -> _VeriGreenPDF:
     return pdf
 
 
-def _render_audit_report(ctx: ReportContext, out_path: Path) -> Path:
+def _render_audit_report(
+    ctx: ReportContext,
+    out_path: Path,
+    chart_paths: dict[str, Path],
+    brand_dir: Path | None,
+) -> Path:
     title = "VeriGreen Executive Audit and Quarantine Report"
     pdf = _new_pdf(title, ctx)
+    if brand_dir is not None and (brand_dir / "verigreen-logo-light.jpg").exists():
+        pdf.image(str(brand_dir / "verigreen-logo-light.jpg"), w=48)
+        pdf.ln(3)
+
     _heading(pdf, "1. Executive Decision Summary")
     _para(
         pdf,
@@ -170,13 +188,19 @@ def _render_audit_report(ctx: ReportContext, out_path: Path) -> Path:
             ("Africa Grid", f"{ctx.mean_africa_ember_gco2_per_kwh:.1f} gCO2/kWh"),
         ],
     )
-    _heading(pdf, "2. 4-Quadrant Capital Allocation")
+    _embed_chart(pdf, chart_paths, "mece_waterfall", width_mm=184)
+
+    pdf.add_page()
+    _heading(pdf, "2. 4-Quadrant Capital Allocation (Global vs. Africa)")
     for q in QUADRANTS:
         g = ctx.quadrant_counts_global.get(q.quadrant_id, 0)
         a = ctx.quadrant_counts_africa.get(q.quadrant_id, 0)
         _para(pdf, f"{q.display_label}: Global {g}, Africa {a}. {q.strategy_summary}")
+    _embed_chart(pdf, chart_paths, "quadrant_comparison", width_mm=184)
+    _embed_chart(pdf, chart_paths, "africa_leaderboard", width_mm=184)
 
-    _heading(pdf, "3. Verification Integrity and ML Ablation")
+    pdf.add_page()
+    _heading(pdf, "3. Dual-Axis ML Ablation, SHAP Drivers, and Ontology Lift")
     _para(
         pdf,
         f"LightGBM Axis 1 StratifiedGroupKFold ROC-AUC rises from {ctx.axis1_core_roc_auc:.4f} (Core) to "
@@ -184,20 +208,36 @@ def _render_audit_report(ctx: ReportContext, out_path: Path) -> Path:
         f"{ctx.ontology_total_questions} questions raises exact match from {ctx.ontology_control_exact * 100:.1f}% "
         f"to {ctx.ontology_treatment_exact * 100:.1f}%.",
     )
+    _embed_chart(pdf, chart_paths, "shap_drivers", width_mm=184)
+    _embed_chart(pdf, chart_paths, "ablation_ontology", width_mm=184)
+
+    pdf.add_page()
+    _heading(pdf, "4. Formal Z3 Covenants and 90-Day Commercial Rollout")
+    _embed_chart(pdf, chart_paths, "covenant_discount", width_mm=180)
+    for ph in build_roadmap_phases(ctx):
+        _para(
+            pdf, f"{ph.horizon} ({ph.owner}): {ph.title}. {ph.deliverable} Target: {ph.target_kpi}"
+        )
+
     pdf.output(str(out_path))
     stamp_pdf_metadata(out_path, title=title, author=ctx.author)
     return out_path
 
 
-def _render_decision_brief(ctx: ReportContext, out_path: Path) -> Path:
+def _render_decision_brief(
+    ctx: ReportContext,
+    out_path: Path,
+    chart_paths: dict[str, Path],
+) -> Path:
     title = "VeriGreen 2-Page CFO and Credit Committee Decision Brief"
     pdf = _new_pdf(title, ctx)
-    _heading(pdf, "Page 1: Capital Opportunity and Proof Gate")
+    _heading(pdf, "Page 1: Capital Opportunity, Quarantine Gate, and Top African Alpha")
     _para(
         pdf,
         f"Across {ctx.africa_verified_count} verified African sovereigns, average formal financial account ownership "
         f"is {ctx.mean_africa_findex_account_pct:.2f}%, yet {ctx.underserved_green_alpha_africa_count} markets sit in "
-        f"Underserved Green Alpha. VeriGreen bridges this gap using proof-verified underwriting.",
+        f"Underserved Green Alpha. Modelled across four MSMEs ($36,000), continuous Z3 pricing delivers "
+        f"$67.83 monthly ($813.96 annual) borrower interest savings.",
     )
     _kpi_row(
         pdf,
@@ -208,12 +248,14 @@ def _render_decision_brief(ctx: ReportContext, out_path: Path) -> Path:
             ("DSR Cap", "<= 40%"),
         ],
     )
-    _heading(pdf, "Formal Z3 Covenant Rules")
-    for c in COVENANT_RULES:
-        _para(pdf, f"- {c.plain_title} ({c.rule_id}): {c.remediation_hint}")
+    _embed_chart(pdf, chart_paths, "mece_waterfall", width_mm=182)
+    _embed_chart(pdf, chart_paths, "africa_leaderboard", width_mm=182)
 
     pdf.add_page()
-    _heading(pdf, "Page 2: 90-Day Commercial Deployment Plan")
+    _heading(pdf, "Page 2: Formal Z3 Covenant Rules and 90-Day Rollout")
+    for c in COVENANT_RULES:
+        _para(pdf, f"- {c.plain_title} ({c.rule_id}): {c.remediation_hint}")
+    _heading(pdf, "Commercial Execution Roadmap")
     for ph in build_roadmap_phases(ctx):
         _para(
             pdf,
@@ -225,7 +267,11 @@ def _render_decision_brief(ctx: ReportContext, out_path: Path) -> Path:
     return out_path
 
 
-def _render_technical_monograph(ctx: ReportContext, out_path: Path) -> Path:
+def _render_technical_monograph(
+    ctx: ReportContext,
+    out_path: Path,
+    chart_paths: dict[str, Path],
+) -> Path:
     title = "VeriGreen Technical Appendix and Verification Monograph"
     pdf = _new_pdf(title, ctx)
     _heading(pdf, "1. Medallion SSOT and Dual-Axis Modeling")
@@ -248,80 +294,112 @@ def _render_technical_monograph(ctx: ReportContext, out_path: Path) -> Path:
             pdf,
             f"Axis 2: {row.get('label', row.get('feature'))} = {float(row.get('mean_abs_shap', 0.0)):.4f}",
         )
-    _heading(pdf, "3. Ontology and Ledger Cryptography")
+    _embed_chart(pdf, chart_paths, "shap_drivers", width_mm=184)
+
+    pdf.add_page()
+    _heading(pdf, "3. Ontology Lift, Z3 Pricing, and Hash-Chain Cryptography")
     _para(
         pdf,
         f"Certified semantic views lift SQL exact match from {ctx.ontology_control_exact * 100:.1f}% to "
         f"{ctx.ontology_treatment_exact * 100:.1f}% with {ctx.ontology_treatment_refusal * 100:.1f}% refusal on "
         f"unanswerable prompts. Every underwriting decision appends an ASCII canonical SHA-256 chain link.",
     )
+    _embed_chart(pdf, chart_paths, "ablation_ontology", width_mm=184)
+    _embed_chart(pdf, chart_paths, "covenant_discount", width_mm=184)
+
     pdf.output(str(out_path))
     stamp_pdf_metadata(out_path, title=title, author=ctx.author)
     return out_path
 
 
-def _render_pitch_deck_pdf(ctx: ReportContext, out_path: Path) -> Path:
+def _render_pitch_deck_pdf(
+    ctx: ReportContext,
+    out_path: Path,
+    chart_paths: dict[str, Path],
+    brand_dir: Path | None,
+) -> Path:
     title = "VeriGreen 12-Slide Executive Pitch Deck"
-    pdf = _VeriGreenPDF(doc_title=title, author=ctx.author)
+    pdf = _VeriGreenPDF(doc_title=title, author=ctx.author, orientation="L")
     pdf.set_auto_page_break(auto=False)
     pdf.set_margins(14, 18, 14)
     pdf.set_title(title)
     pdf.set_author(ctx.author)
 
-    slides = [
+    slides: list[tuple[str, str, str | None]] = [
         (
             "1. VeriGreen",
             f"Proof-verified green working capital across {ctx.verified_sovereigns_count} verified sovereigns and {ctx.underserved_green_alpha_africa_count} African Green Alpha markets.",
+            None,
         ),
         (
             "2. Capital Blind Spot",
-            f"Africa mean formal account access is {ctx.mean_africa_findex_account_pct:.2f}%, leaving efficient MSMEs excluded.",
+            f"Africa mean formal account access is {ctx.mean_africa_findex_account_pct:.2f}%, leaving resource-efficient MSMEs excluded.",
+            None,
         ),
         (
-            "3. 5-Phase Guarded Loop",
-            "OCR Input Guard -> Vision Receipt Extract -> ML + SHAP -> Deterministic Skeptic + Z3 -> HITL + REA Ledger.",
+            "3. Five-Phase Guarded Loop",
+            "OCR Input Guard -> Vision Receipt Extract -> Dual-Axis ML + SHAP -> Deterministic Skeptic + Z3 -> HITL + REA Ledger.",
+            None,
         ),
         (
             "4. MECE Quarantine",
             f"{ctx.quarantined_sovereigns_count} anomalies quarantined out of {ctx.total_sovereigns} total sovereigns; conservation error {ctx.mece_conservation_error:.2e}.",
+            "mece_waterfall",
         ),
         (
             "5. 4-Quadrant Allocation",
             f"Global Alpha {ctx.underserved_green_alpha_global_count}, Leaders {ctx.quadrant_counts_global.get('green_leaders', 0)}, Brown {ctx.quadrant_counts_global.get('brown_incumbents', 0)}, Structural {ctx.quadrant_counts_global.get('structural_priority', 0)}.",
+            "quadrant_comparison",
         ),
         (
             "6. Africa Alpha Focus",
-            f"Post-quarantine verified leaders in Africa plus {ctx.mean_africa_ember_gco2_per_kwh:.2f} gCO2e/kWh Ember grid factor.",
+            f"Post-quarantine African leaders paired with {ctx.mean_africa_ember_gco2_per_kwh:.2f} gCO2e/kWh Ember grid baseline.",
+            "africa_leaderboard",
         ),
         (
             "7. ML Ablation + SHAP",
             f"Axis 1 ROC-AUC {ctx.axis1_core_roc_auc:.4f} -> {ctx.axis1_enriched_roc_auc:.4f}; Axis 2 RMSE {ctx.axis2_core_rmse:.4f} -> {ctx.axis2_enriched_rmse:.4f}.",
+            "shap_drivers",
         ),
         (
             "8. Skeptic + Z3 Proofs",
             "Six deterministic forensic rules paired with Z3 SMT unsat-core remediation hints.",
+            "covenant_discount",
         ),
         (
             "9. Certified Ontology + REA",
             f"Ontology exact match {ctx.ontology_treatment_exact * 100:.1f}% vs {ctx.ontology_control_exact * 100:.1f}% raw DDL; SHA-256 ledger chaining.",
+            "ablation_ontology",
         ),
         (
-            "10. Unit Economics",
-            "Conservative (P25) 150 bps, Base Case (P50) 300 bps, Stretch (P75) 450 bps capped green discount.",
+            "10. Borrower Unit Economics",
+            "Continuous Z3 discount: int((green_score - 55) * 10) capped at 450 bps, 1300 bps bank floor, $813.96/yr savings on $36K portfolio.",
+            None,
         ),
         (
-            "11. 90-Day Rollout",
+            "11. 90-Day Commercial Rollout",
             "Pilot receipt capture (Days 1-30), core banking webhook (Days 31-60), DFI liquidity scale (Days 61-90).",
+            None,
         ),
         (
-            "12. Live Platform + Replays",
+            "12. Live Platform and Zero-Key Replay",
             "Split-screen Next.js 16 Edge Scanner and Bank Command Center with 4 zero-key judge replays.",
+            None,
         ),
     ]
-    for heading_text, body_text in slides:
+    for idx, (heading_text, body_text, chart_key) in enumerate(slides, start=1):
         pdf.add_page()
         _heading(pdf, heading_text)
         _para(pdf, body_text)
+        if chart_key is not None:
+            _embed_chart(pdf, chart_paths, chart_key, width_mm=210)
+        elif (
+            idx == 12
+            and brand_dir is not None
+            and (brand_dir / "verigreen-hero-banner.jpg").exists()
+        ):
+            pdf.image(str(brand_dir / "verigreen-hero-banner.jpg"), w=200)
+
     assert pdf.page_no() == 12
     pdf.output(str(out_path))
     stamp_pdf_metadata(out_path, title=title, author=ctx.author)
@@ -334,19 +412,23 @@ def render_all_pdfs(
     chart_paths: dict[str, Path] | None = None,
     *,
     use_browser: bool = True,
+    brand_dir: Path | None = None,
 ) -> dict[str, Path]:
-    """Render all 4 executive PDFs with strict Gabriel Okundaye author stamping."""
-    _ = chart_paths, use_browser
+    """Render all 4 executive PDFs with embedded SVGs and strict Gabriel Okundaye stamping."""
+    _ = use_browser
+    charts = chart_paths or {}
     reports_dir.mkdir(parents=True, exist_ok=True)
     return {
         "audit_report_pdf": _render_audit_report(
-            ctx, reports_dir / "VeriGreen_Executive_Audit_Report.pdf"
+            ctx, reports_dir / "VeriGreen_Executive_Audit_Report.pdf", charts, brand_dir
         ),
         "decision_brief_pdf": _render_decision_brief(
-            ctx, reports_dir / "VeriGreen_Decision_Brief.pdf"
+            ctx, reports_dir / "VeriGreen_Decision_Brief.pdf", charts
         ),
         "technical_monograph_pdf": _render_technical_monograph(
-            ctx, reports_dir / "VeriGreen_Technical_Monograph.pdf"
+            ctx, reports_dir / "VeriGreen_Technical_Monograph.pdf", charts
         ),
-        "pitch_deck_pdf": _render_pitch_deck_pdf(ctx, reports_dir / "VeriGreen_Pitch_Deck.pdf"),
+        "pitch_deck_pdf": _render_pitch_deck_pdf(
+            ctx, reports_dir / "VeriGreen_Pitch_Deck.pdf", charts, brand_dir
+        ),
     }

@@ -71,8 +71,8 @@ export function QuadrantChart({ sovereigns }: QuadrantChartProps) {
             Dual-Axis Capital Allocation Quadrants ({scope})
           </h3>
           <p className="text-xs text-vg-ink-600">
-            Verified sovereigns after MECE quarantine: Financial Access vs. SDG 12 Resource
-            Efficiency
+            Verified sovereigns after MECE quarantine: Financial Access (median 53.53) vs. SDG 12
+            Efficiency (median 60.02)
           </p>
         </div>
         <div className="inline-flex rounded border border-vg-border-200 bg-vg-surface-50 p-0.5 text-xs">
@@ -123,8 +123,8 @@ export function QuadrantChart({ sovereigns }: QuadrantChartProps) {
                 fill: "#4A6157",
               }}
             />
-            <ReferenceLine x={55} stroke="#4A6157" strokeDasharray="4 4" />
-            <ReferenceLine y={60} stroke="#4A6157" strokeDasharray="4 4" />
+            <ReferenceLine x={53.53} stroke="#4A6157" strokeDasharray="4 4" />
+            <ReferenceLine y={60.02} stroke="#4A6157" strokeDasharray="4 4" />
             <Tooltip cursor={{ strokeDasharray: "3 3" }} content={<CustomTooltip />} />
             <Scatter name="Verified Sovereigns" data={verified}>
               {verified.map((entry) => (

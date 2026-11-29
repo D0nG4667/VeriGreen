@@ -188,17 +188,19 @@ def _render_shap_drivers(ctx: ReportContext, out_path: Path) -> Path:
     max2 = max([float(r.get("mean_abs_shap", 0.0)) for r in ax2] + [0.001])
 
     lines.append(
-        f'<text x="28" y="96" font-size="13" font-weight="700" font-family="Inter, Arial, sans-serif" fill="{forest}">Axis 1: Financial Access (LightGBM)</text>'
+        f'<text x="28" y="96" font-size="13" font-weight="700" font-family="Inter, Arial, sans-serif" fill="{forest}">'
+        "Axis 1: Financial Access (LightGBM)</text>"
     )
     lines.append(
-        f'<text x="398" y="96" font-size="13" font-weight="700" font-family="Inter, Arial, sans-serif" fill="{emerald}">Axis 2: Resource Efficiency (XGBoost)</text>'
+        f'<text x="398" y="96" font-size="13" font-weight="700" font-family="Inter, Arial, sans-serif" fill="{emerald}">'
+        "Axis 2: Resource Efficiency (XGBoost)</text>"
     )
     lines.append(f'<line x1="380" y1="84" x2="380" y2="352" stroke="{border}" stroke-width="1"/>')
 
     for i, row in enumerate(ax1):
         y = 116 + i * 48
         val = float(row.get("mean_abs_shap", 0.0))
-        bw = max(4, round(290 * val / max1)) if val > 0 else 4
+        bw = max(4, round(280 * val / max1)) if val > 0 else 4
         lines.append(
             f'<text x="28" y="{y + 11}" font-size="11" font-family="Inter, Arial, sans-serif" fill="{ink}">'
             f"{_esc(_truncate_words(str(row.get('label', '')), 38))}</text>"
@@ -211,7 +213,7 @@ def _render_shap_drivers(ctx: ReportContext, out_path: Path) -> Path:
     for i, row in enumerate(ax2):
         y = 116 + i * 48
         val = float(row.get("mean_abs_shap", 0.0))
-        bw = max(4, round(280 * val / max2)) if val > 0 else 4
+        bw = max(4, round(270 * val / max2)) if val > 0 else 4
         lines.append(
             f'<text x="398" y="{y + 11}" font-size="11" font-family="Inter, Arial, sans-serif" fill="{ink}">'
             f"{_esc(_truncate_words(str(row.get('label', '')), 38))}</text>"
@@ -234,7 +236,7 @@ def _render_ablation_and_ontology(ctx: ReportContext, out_path: Path) -> Path:
         w,
         h,
         "Core vs. Enriched ML Ablation and Certified Ontology SQL Lift",
-        "Independent out-of-fold validation plus 12-question Control vs. Treatment accuracy",
+        "Out-of-fold StratifiedGroupKFold ROC-AUC plus 12-question Control vs. Treatment accuracy",
     )
     items = [
         ("Axis 1 Core ROC-AUC", ctx.axis1_core_roc_auc * 100.0, VERIGREEN_PALETTE["slate_500"]),
@@ -286,13 +288,15 @@ def _render_africa_alpha_leaderboard(ctx: ReportContext, out_path: Path) -> Path
     amber = VERIGREEN_PALETTE["amber_500"]
     surface = VERIGREEN_PALETTE["surface_50"]
 
-    rows = list(ctx.top3_africa_post_quarantine[:5]) or [
-        {"iso3": "N/A", "green_efficiency_score": 0.0}
+    rows = list(ctx.top3_africa_post_quarantine[:3]) or [
+        {"iso3": "N/A", "axis2_resource_efficiency_score": 0.0}
     ]
     y = 104
     for idx, row in enumerate(rows):
         iso3 = str(row.get("iso3", "N/A"))
-        score = float(row.get("green_efficiency_score", 0.0))
+        score = float(
+            row.get("axis2_resource_efficiency_score", row.get("green_efficiency_score", 0.0))
+        )
         color = emerald if idx == 0 else amber
         bw = max(6, round(460 * min(score, 100.0) / 100.0)) if score > 0 else 4
         lines.append(
@@ -314,29 +318,30 @@ def _render_covenant_discount_curve(ctx: ReportContext, out_path: Path) -> Path:
     lines = _svg_header(
         w,
         h,
-        "Z3 Formal Covenant Green Discount Schedule (Bounded 450 bps)",
-        "Deterministic discount steps preserve bank cost of funds plus minimum spread floor",
+        "Z3 Formal Covenant Linear Green Discount Schedule (Max 450 bps)",
+        "Deterministic discount: int((green_score - 55) * 10), capped at 450 bps and 1300 bps floor",
     )
     points = [
-        ("Score < 55", 0, VERIGREEN_PALETTE["danger_600"]),
-        ("Score 55-64", 150, VERIGREEN_PALETTE["amber_500"]),
-        ("Score 65-79", 300, VERIGREEN_PALETTE["emerald_500"]),
-        ("Score >= 80", 450, VERIGREEN_PALETTE["emerald_700"]),
+        ("Score < 55 (Ineligible)", 0, VERIGREEN_PALETTE["danger_600"]),
+        ("Score 68 (Conservative P25)", 130, VERIGREEN_PALETTE["amber_500"]),
+        ("Score 75 (Base Case P50)", 200, VERIGREEN_PALETTE["emerald_500"]),
+        ("Score 84 (High Alpha)", 290, VERIGREEN_PALETTE["emerald_700"]),
+        ("Score 100 (Cap 450 bps)", 450, VERIGREEN_PALETTE["forest_900"]),
     ]
     ink = VERIGREEN_PALETTE["ink_900"]
     surface = VERIGREEN_PALETTE["surface_50"]
-    y = 100
+    y = 92
     for label, bps, color in points:
-        bw = max(6, round(400 * bps / 450.0)) if bps > 0 else 6
+        bw = max(6, round(380 * bps / 450.0)) if bps > 0 else 6
         lines.append(
-            f'<text x="28" y="{y + 17}" font-size="12" font-weight="600" font-family="Inter, Arial, sans-serif" fill="{ink}">{_esc(label)}</text>'
+            f'<text x="28" y="{y + 16}" font-size="11.5" font-weight="600" font-family="Inter, Arial, sans-serif" fill="{ink}">{_esc(label)}</text>'
         )
-        lines.append(f'<rect x="200" y="{y}" width="400" height="24" rx="5" fill="{surface}"/>')
-        lines.append(f'<rect x="200" y="{y}" width="{bw}" height="24" rx="5" fill="{color}"/>')
+        lines.append(f'<rect x="240" y="{y}" width="380" height="22" rx="5" fill="{surface}"/>')
+        lines.append(f'<rect x="240" y="{y}" width="{bw}" height="22" rx="5" fill="{color}"/>')
         lines.append(
-            f'<text x="618" y="{y + 17}" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" fill="{ink}">{bps} bps</text>'
+            f'<text x="638" y="{y + 16}" font-size="11.5" font-weight="700" font-family="JetBrains Mono, monospace" fill="{ink}">{bps} bps</text>'
         )
-        y += 52
+        y += 44
     lines.extend(_svg_footer(ctx.author, w, h))
     out_path.write_text("\n".join(lines), encoding="utf-8")
     return out_path
