@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="350" viewBox="0 0 760 350" role="img" aria-label="Z3 Formal Covenant Green Discount Schedule (Bounded 450 bps)">
+<rect width="760" height="350" rx="12" fill="#FFFFFF" stroke="#D3E3DB" stroke-width="1.5"/>
+<rect x="0" y="0" width="760" height="8" rx="4" fill="#071A12"/>
+<text x="28" y="38" font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#11221B">Z3 Formal Covenant Green Discount Schedule (Bounded 450 bps)</text>
+<text x="28" y="59" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" fill="#4A6157">Deterministic discount steps preserve bank cost of funds plus minimum spread floor</text>
+<text x="28" y="117" font-size="12" font-weight="600" font-family="Inter, Arial, sans-serif" fill="#11221B">Score &lt; 55</text>
+<rect x="200" y="100" width="400" height="24" rx="5" fill="#F4F9F6"/>
+<rect x="200" y="100" width="6" height="24" rx="5" fill="#C83E37"/>
+<text x="618" y="117" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" fill="#11221B">0 bps</text>
+<text x="28" y="169" font-size="12" font-weight="600" font-family="Inter, Arial, sans-serif" fill="#11221B">Score 55-64</text>
+<rect x="200" y="152" width="400" height="24" rx="5" fill="#F4F9F6"/>
+<rect x="200" y="152" width="133" height="24" rx="5" fill="#E29E1C"/>
+<text x="618" y="169" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" fill="#11221B">150 bps</text>
+<text x="28" y="221" font-size="12" font-weight="600" font-family="Inter, Arial, sans-serif" fill="#11221B">Score 65-79</text>
+<rect x="200" y="204" width="400" height="24" rx="5" fill="#F4F9F6"/>
+<rect x="200" y="204" width="267" height="24" rx="5" fill="#19B875"/>
+<text x="618" y="221" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" fill="#11221B">300 bps</text>
+<text x="28" y="273" font-size="12" font-weight="600" font-family="Inter, Arial, sans-serif" fill="#11221B">Score &gt;= 80</text>
+<rect x="200" y="256" width="400" height="24" rx="5" fill="#F4F9F6"/>
+<rect x="200" y="256" width="400" height="24" rx="5" fill="#0D7A4E"/>
+<text x="618" y="273" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" fill="#11221B">450 bps</text>
+<text x="28" y="336" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" fill="#4A6157">VeriGreen SSOT Telemetry | Author: Gabriel Okundaye</text>
+</svg>

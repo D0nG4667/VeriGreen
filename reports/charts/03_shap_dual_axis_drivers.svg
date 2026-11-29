@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="410" viewBox="0 0 760 410" role="img" aria-label="Dual-Axis Anti-Leakage SHAP Drivers (Mean Absolute Impact)">
+<rect width="760" height="410" rx="12" fill="#FFFFFF" stroke="#D3E3DB" stroke-width="1.5"/>
+<rect x="0" y="0" width="760" height="8" rx="4" fill="#071A12"/>
+<text x="28" y="38" font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#11221B">Dual-Axis Anti-Leakage SHAP Drivers (Mean Absolute Impact)</text>
+<text x="28" y="59" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" fill="#4A6157">Out-of-fold LightGBM (Axis 1 Financial Access) and XGBoost (Axis 2 Resource Efficiency)</text>
+<text x="28" y="96" font-size="13" font-weight="700" font-family="Inter, Arial, sans-serif" fill="#0C291D">Axis 1: Financial Access (LightGBM)</text>
+<text x="398" y="96" font-size="13" font-weight="700" font-family="Inter, Arial, sans-serif" fill="#0D7A4E">Axis 2: Resource Efficiency (XGBoost)</text>
+<line x1="380" y1="84" x2="380" y2="352" stroke="#D3E3DB" stroke-width="1"/>
+<text x="28" y="127" font-size="11" font-family="Inter, Arial, sans-serif" fill="#11221B">No Axis 1 SHAP rows</text>
+<rect x="28" y="133" width="4" height="14" rx="4" fill="#0C291D"/>
+<text x="38" y="144" font-size="10" font-family="JetBrains Mono, monospace" fill="#11221B">0.000</text>
+<text x="398" y="127" font-size="11" font-family="Inter, Arial, sans-serif" fill="#11221B">No Axis 2 SHAP rows</text>
+<rect x="398" y="133" width="4" height="14" rx="4" fill="#0D7A4E"/>
+<text x="408" y="144" font-size="10" font-family="JetBrains Mono, monospace" fill="#11221B">0.000</text>
+<text x="28" y="396" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" fill="#4A6157">VeriGreen SSOT Telemetry | Author: Gabriel Okundaye</text>
+</svg>

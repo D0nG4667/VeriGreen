@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="380" viewBox="0 0 760 380" role="img" aria-label="MECE Sovereign Quarantine and Eligible Capital Funnel">
+<rect width="760" height="380" rx="12" fill="#FFFFFF" stroke="#D3E3DB" stroke-width="1.5"/>
+<rect x="0" y="0" width="760" height="8" rx="4" fill="#071A12"/>
+<text x="28" y="38" font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#11221B">MECE Sovereign Quarantine and Eligible Capital Funnel</text>
+<text x="28" y="59" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" fill="#4A6157">All pools reconcile strictly to total sovereign pool before underwriting allocation</text>
+<line x1="40" y1="295" x2="728" y2="295" stroke="#D3E3DB" stroke-width="1.5"/>
+<rect x="58" y="291" width="96" height="4" rx="6" fill="#071A12"/>
+<text x="106" y="283" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" font-weight="700" fill="#11221B">0</text>
+<text x="106" y="315" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="12" fill="#4A6157">Total Pool</text>
+<rect x="196" y="291" width="96" height="4" rx="6" fill="#C83E37"/>
+<text x="244" y="283" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" font-weight="700" fill="#11221B">0</text>
+<text x="244" y="315" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="12" fill="#4A6157">Quarantined</text>
+<rect x="334" y="291" width="96" height="4" rx="6" fill="#0D7A4E"/>
+<text x="382" y="283" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" font-weight="700" fill="#11221B">0</text>
+<text x="382" y="315" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="12" fill="#4A6157">Verified</text>
+<rect x="472" y="291" width="96" height="4" rx="6" fill="#E29E1C"/>
+<text x="520" y="283" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" font-weight="700" fill="#11221B">0</text>
+<text x="520" y="315" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="12" fill="#4A6157">Global Alpha</text>
+<rect x="610" y="291" width="96" height="4" rx="6" fill="#19B875"/>
+<text x="658" y="283" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" font-weight="700" fill="#11221B">0</text>
+<text x="658" y="315" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="12" fill="#4A6157">Africa Alpha</text>
+<text x="28" y="366" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" fill="#4A6157">VeriGreen SSOT Telemetry | Author: Gabriel Okundaye</text>
+</svg>
