@@ -15,6 +15,8 @@ from verigreen_domain.audit import (
 from verigreen_domain.policy import (
     MAX_GREEN_DISCOUNT_BPS,
     PolicyInput,
+    SimulatorParams,
+    compute_policy_simulation,
     evaluate_green_covenants,
 )
 from verigreen_domain.rea import Agent, REAEvent, Resource
@@ -239,3 +241,66 @@ def test_sha256_hash_chain_and_tamper_detection() -> None:
     res_prev = verify_chain([e1, bad_prev])
     assert res_prev.valid is False
     assert res_prev.corrupted_event_id == 2
+
+
+def test_skeptic_invalid_iso_dates_and_policy_simulator() -> None:
+    bad_dates = evaluate_bill_forensics(
+        BillForensicInput(
+            kwh=100.0,
+            unit_tariff_usd=0.20,
+            fixed_charges_usd=0.0,
+            taxes_usd=0.0,
+            declared_total_usd=20.0,
+            monthly_verified_revenue_usd=1000.0,
+            claimed_solar_share_pct=40.0,
+            diesel_receipts_usd=10.0,
+            energy_spend_usd=20.0,
+            bill_end_iso="not-a-date",
+        )
+    )
+    assert "SK_TEMPORAL" in bad_dates.triggered_rules
+
+    sovereigns = [
+        {
+            "iso3": "NGA",
+            "is_africa": True,
+            "has_complete_dual_axis_evidence": True,
+            "axis2_resource_efficiency_score": 68.0,
+            "quadrant_id": "underserved_green_alpha",
+            "ext_ember_gco2_per_kwh": 380.0,
+            "ext_unep_dmc_per_gdp": 1.6,
+        },
+        {
+            "iso3": "BRA",
+            "is_africa": False,
+            "has_complete_dual_axis_evidence": True,
+            "axis2_resource_efficiency_score": 76.0,
+            "quadrant_id": "green_leaders",
+            "ext_ember_gco2_per_kwh": 120.0,
+            "ext_unep_dmc_per_gdp": 2.0,
+        },
+    ]
+    africa = compute_policy_simulation(
+        SimulatorParams("Africa", None, 10.0, 250, 55.0, 2000.0), sovereigns
+    )
+    assert africa["eligible_markets_count"] == 1
+    assert africa["msmes_banked_projected"] == 5000
+
+    global_sim = compute_policy_simulation(
+        SimulatorParams("Global", None, 10.0, 250, 55.0, 2000.0), sovereigns
+    )
+    assert global_sim["eligible_markets_count"] == 2
+
+    country_sim = compute_policy_simulation(
+        SimulatorParams("Country", "nga", 10.0, 250, 55.0, 2000.0), sovereigns
+    )
+    assert country_sim["country_iso3"] == "NGA"
+
+    with pytest.raises(ValueError, match="required"):
+        compute_policy_simulation(
+            SimulatorParams("Country", None, 10.0, 250, 55.0, 2000.0), sovereigns
+        )
+    with pytest.raises(LookupError, match="Unknown"):
+        compute_policy_simulation(
+            SimulatorParams("Country", "XYZ", 10.0, 250, 55.0, 2000.0), sovereigns
+        )

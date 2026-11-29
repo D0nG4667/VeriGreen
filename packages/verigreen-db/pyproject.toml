@@ -5,7 +5,7 @@ description = "PostgreSQL 16 + pgvector REA schema, readonly ontology role, and 
 requires-python = ">=3.12"
 dependencies = [
     "verigreen-domain",
-    "sqlalchemy>=2.0",
+    "sqlalchemy[asyncio]>=2.0",
     "psycopg[binary]>=3.2",
     "pgvector>=0.3",
 ]

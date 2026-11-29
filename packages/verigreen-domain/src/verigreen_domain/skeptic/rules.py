@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from typing import Literal
 
 SkepticVerdictId = Literal["PASS", "REVIEW", "REJECT_GREENWASH"]
@@ -98,7 +99,13 @@ def evaluate_bill_forensics(inp: BillForensicInput) -> SkepticVerdict:
             "Physical energy intensity or solar-vs-diesel ratio violates thermodynamic bounds."
         )
 
-    bad_dates = not (inp.bill_end_iso <= inp.issue_date_iso <= inp.today_iso)
+    try:
+        d_end = date.fromisoformat(inp.bill_end_iso)
+        d_issue = date.fromisoformat(inp.issue_date_iso)
+        d_today = date.fromisoformat(inp.today_iso)
+        bad_dates = not (d_end <= d_issue <= d_today)
+    except ValueError:
+        bad_dates = True
     if bad_dates or inp.has_editing_software_exif:
         triggered.append("SK_TEMPORAL")
         flags.append("TIMESTAMP_OR_EXIF_TAMPER")

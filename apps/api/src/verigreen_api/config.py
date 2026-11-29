@@ -15,11 +15,13 @@ class Settings(BaseSettings):
     database_url: str = (
         "postgresql+psycopg://verigreen_app:verigreen_dev_pw@localhost:5432/verigreen"
     )
+    use_postgres: bool = False
+    repo_root: str | None = None
     investigator_model: str = "google_genai:gemini-2.5-flash"
     skeptic_model: str = "anthropic:claude-sonnet-4-5"
     cors_origins: list[str] = ["http://localhost:3000"]
 
 
 def get_settings() -> Settings:
-    """Return cached runtime settings instance."""
+    """Return runtime settings instance."""
     return Settings()
