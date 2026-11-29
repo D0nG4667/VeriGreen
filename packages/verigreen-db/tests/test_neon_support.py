@@ -20,26 +20,26 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_normalize_postgres_url_variants() -> None:
-    neon_pg = "postgresql://neondb_owner:secret@ep-demo-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+    neon_pg = "postgresql://neondb_owner:example@ep-demo-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
     assert normalize_postgres_url(neon_pg) == (
-        "postgresql+psycopg://neondb_owner:secret@ep-demo-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+        "postgresql+psycopg://neondb_owner:example@ep-demo-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
     )
 
-    legacy_scheme = "postgres://user:pass@ep-demo.aws.neon.tech/neondb?sslmode=require"
+    legacy_scheme = "postgres://user:password@ep-demo.aws.neon.tech/neondb?sslmode=require"
     assert normalize_postgres_url(legacy_scheme) == (
-        "postgresql+psycopg://user:pass@ep-demo.aws.neon.tech/neondb?sslmode=require"
+        "postgresql+psycopg://user:password@ep-demo.aws.neon.tech/neondb?sslmode=require"
     )
 
-    postgres_plus = "postgres+asyncpg://user:pass@ep-demo.aws.neon.tech/neondb?sslmode=require"
+    postgres_plus = "postgres+asyncpg://user:password@ep-demo.aws.neon.tech/neondb?sslmode=require"
     assert normalize_postgres_url(postgres_plus) == (
-        "postgresql+psycopg://user:pass@ep-demo.aws.neon.tech/neondb?sslmode=require"
+        "postgresql+psycopg://user:password@ep-demo.aws.neon.tech/neondb?sslmode=require"
     )
 
-    already_psycopg = "postgresql+psycopg://u:p@localhost:5432/verigreen?sslmode=disable"
+    already_psycopg = "postgresql+psycopg://user:test@localhost:5432/verigreen?sslmode=disable"
     assert normalize_postgres_url(already_psycopg) == already_psycopg
 
     libpq_form = normalize_postgres_url(already_psycopg, driver=None)
-    assert libpq_form == "postgresql://u:p@localhost:5432/verigreen?sslmode=disable"
+    assert libpq_form == "postgresql://user:test@localhost:5432/verigreen?sslmode=disable"
 
     assert normalize_postgres_url("sqlite+aiosqlite:///tmp.db") == "sqlite+aiosqlite:///tmp.db"
 
@@ -90,10 +90,10 @@ def test_apply_schema_and_cli_seeder(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("verigreen_db.seed_ontology.psycopg.connect", _fake_connect)
 
     applied = apply_postgres_schema(
-        "postgresql+psycopg://u:p@ep-demo.aws.neon.tech/neondb?sslmode=require"
+        "postgresql+psycopg://user:test@ep-demo.aws.neon.tech/neondb?sslmode=require"
     )
     assert applied == ("schema.sql", "ontology_readonly_role.sql")
-    assert connected_urls == ["postgresql://u:p@ep-demo.aws.neon.tech/neondb?sslmode=require"]
+    assert connected_urls == ["postgresql://user:test@ep-demo.aws.neon.tech/neondb?sslmode=require"]
     assert len(executed_sql) == 2
     assert "CREATE EXTENSION IF NOT EXISTS vector" in executed_sql[0]
     assert "current_database()" in executed_sql[1]
@@ -107,7 +107,7 @@ def test_apply_schema_and_cli_seeder(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("verigreen_db.seed_ontology.seed_postgres_ontology_tables", _fake_seed)
 
     summary = init_and_seed_postgres(
-        "postgres://u:p@ep-demo.aws.neon.tech/neondb?sslmode=require",
+        "postgres://user:test@ep-demo.aws.neon.tech/neondb?sslmode=require",
         REPO_ROOT,
     )
     assert summary["applied_scripts"] == ["schema.sql", "ontology_readonly_role.sql"]
@@ -115,10 +115,13 @@ def test_apply_schema_and_cli_seeder(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setenv(
         "DATABASE_URL_UNPOOLED",
-        "postgresql://u:p@ep-direct.aws.neon.tech/neondb?sslmode=require",
+        "postgresql://user:test@ep-direct.aws.neon.tech/neondb?sslmode=require",
     )
     assert seed_main(["--schema-only", "--repo-root", str(REPO_ROOT)]) == 0
-    assert connected_urls[-1] == "postgresql://u:p@ep-direct.aws.neon.tech/neondb?sslmode=require"
+    assert (
+        connected_urls[-1]
+        == "postgresql://user:test@ep-direct.aws.neon.tech/neondb?sslmode=require"
+    )
 
     monkeypatch.delenv("DATABASE_URL_UNPOOLED", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
