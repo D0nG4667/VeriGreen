@@ -39,9 +39,15 @@ export default function ApplyPage() {
   return (
     <div className="mx-auto max-w-lg space-y-4">
       <div className="flex items-center justify-between text-xs text-vg-ink-600">
-        <span className="font-mono font-semibold text-vg-emerald-700 uppercase">
-          Mobile Borrower Flow
-        </span>
+        {showOnboarding ? (
+          <span className="font-mono font-semibold text-vg-emerald-700 uppercase">
+            Mobile Borrower Flow
+          </span>
+        ) : (
+          <h1 className="font-mono text-xs font-semibold text-vg-emerald-700 uppercase">
+            Mobile Borrower Flow
+          </h1>
+        )}
         <Link href="/" className="font-semibold text-vg-forest-950 hover:text-vg-emerald-700">
           Bank Command Center &rarr;
         </Link>

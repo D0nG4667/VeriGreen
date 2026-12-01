@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Literal
 
@@ -29,6 +30,18 @@ class Sdg12ImpactEstimate:
     method_note: str
 
 
+def _annual_grid_kwh(
+    monthly_energy_spend_usd: float,
+    unit_tariff_usd: float,
+    monthly_grid_kwh: float | None,
+) -> float:
+    if monthly_grid_kwh is not None and monthly_grid_kwh > 0:
+        return monthly_grid_kwh * 12.0
+    if unit_tariff_usd > 0 and monthly_energy_spend_usd > 0:
+        return monthly_energy_spend_usd * 12.0 / unit_tariff_usd
+    return 0.0
+
+
 def estimate_sdg12_impact(
     *,
     country_iso3: str,
@@ -37,24 +50,48 @@ def estimate_sdg12_impact(
     ember_gco2_per_kwh: float | None,
     unit_tariff_usd: float = DEFAULT_UNIT_TARIFF_USD,
     monthly_grid_kwh: float | None = None,
+    baseline_energy_spend_usd: float | None = None,
+    baseline_solar_share_pct: float | None = None,
+    baseline_monthly_grid_kwh: float | None = None,
 ) -> Sdg12ImpactEstimate:
     """Estimate solar kWh displacing grid power and the CO2e avoided with the country Ember factor.
 
     Remaining grid kWh G (metered or spend / tariff) plus solar share s implies solar kWh
-    G * s / (1 - s); s is capped at 90% so off-grid claims cannot inflate the estimate.
+    G * s / (1 - s); s is capped at 90% so off-grid claims cannot inflate the estimate. When
+    baseline fields are supplied after Green Switches, total annual electricity demand is
+    conserved so switching cannot inflate implied demand.
     """
     iso3 = country_iso3.strip().upper()[:3]
-    if monthly_grid_kwh is not None and monthly_grid_kwh > 0:
-        annual_grid_kwh = monthly_grid_kwh * 12.0
-    elif unit_tariff_usd > 0 and monthly_energy_spend_usd > 0:
-        annual_grid_kwh = monthly_energy_spend_usd * 12.0 / unit_tariff_usd
-    else:
-        annual_grid_kwh = 0.0
-
+    annual_grid_kwh = _annual_grid_kwh(monthly_energy_spend_usd, unit_tariff_usd, monthly_grid_kwh)
     share = min(max(claimed_solar_share_pct, 0.0) / 100.0, MAX_SOLAR_SHARE_FOR_DISPLACEMENT)
-    kwh_displaced = annual_grid_kwh * share / (1.0 - share)
 
-    has_factor = ember_gco2_per_kwh is not None and ember_gco2_per_kwh >= 0.0
+    if baseline_energy_spend_usd is not None and baseline_solar_share_pct is not None:
+        base_grid = _annual_grid_kwh(
+            baseline_energy_spend_usd, unit_tariff_usd, baseline_monthly_grid_kwh
+        )
+        base_share = min(
+            max(baseline_solar_share_pct, 0.0) / 100.0, MAX_SOLAR_SHARE_FOR_DISPLACEMENT
+        )
+        conserved_total = base_grid / (1.0 - base_share) if base_grid > 0 else 0.0
+        scaled_grid = (
+            base_grid * (monthly_energy_spend_usd / baseline_energy_spend_usd)
+            if baseline_energy_spend_usd > 0
+            else annual_grid_kwh
+        )
+        annual_grid_kwh = min(annual_grid_kwh, scaled_grid) if base_grid > 0 else annual_grid_kwh
+        efficiency_saved = max(0.0, base_grid - annual_grid_kwh)
+        kwh_displaced = min(
+            conserved_total,
+            max(conserved_total * share, conserved_total * base_share + efficiency_saved),
+        )
+    else:
+        kwh_displaced = annual_grid_kwh * share / (1.0 - share)
+
+    has_factor = (
+        ember_gco2_per_kwh is not None
+        and math.isfinite(ember_gco2_per_kwh)
+        and ember_gco2_per_kwh >= 0.0
+    )
     factor = float(ember_gco2_per_kwh) if has_factor and ember_gco2_per_kwh is not None else None
     tco2e = kwh_displaced * factor / 1_000_000.0 if factor is not None else 0.0
     source_id: GridFactorSourceId = "ember_country" if factor is not None else "unavailable"

@@ -16,6 +16,7 @@ from verigreen_api.schemas import (
     BillExtractResponse,
     ConsentRequest,
     OfferTermsDTO,
+    ReapplySwitchesRequest,
     Sdg12ImpactDTO,
     SimulateSwitchesRequest,
     SimulateSwitchesResponse,
@@ -113,6 +114,23 @@ def submit_human_consent(
     return _to_response(raw, container)
 
 
+@router.post("/{application_id}/reapply-switches", response_model=UnderwriteResponse)
+def reapply_application_with_switches(
+    application_id: str,
+    body: ReapplySwitchesRequest,
+    container: Annotated[AppContainer, Depends(get_container)],
+) -> UnderwriteResponse:
+    """Re-verify a Skeptic-approved UNSAT application using committed Green Switches."""
+    try:
+        raw = container.runner.reapply_with_switches(
+            application_id,
+            selected_switch_ids=body.selected_switch_ids,
+        )
+    except (KeyError, ValueError, PermissionError) as exc:
+        raise _map_domain_error(exc) from exc
+    return _to_response(raw, container)
+
+
 @router.post("/simulate-switches", response_model=SimulateSwitchesResponse)
 def simulate_green_switches(
     req: SimulateSwitchesRequest,
@@ -140,6 +158,7 @@ def simulate_green_switches(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     iso3 = str(switched["country_iso3"])
+    has_switches = bool(switched["selected_switch_ids"])
     impact = asdict(
         estimate_sdg12_impact(
             country_iso3=iso3,
@@ -148,6 +167,9 @@ def simulate_green_switches(
             ember_gco2_per_kwh=container.simulator_service.get_ember_factor(iso3),
             unit_tariff_usd=req.unit_tariff_usd or DEFAULT_UNIT_TARIFF_USD,
             monthly_grid_kwh=req.kwh,
+            baseline_energy_spend_usd=req.energy_spend_usd if has_switches else None,
+            baseline_solar_share_pct=req.claimed_solar_share_pct if has_switches else None,
+            baseline_monthly_grid_kwh=req.kwh if has_switches else None,
         )
     )
     offer = switched["offer_terms"]
@@ -207,8 +229,14 @@ async def stream_underwriting(
                 else:
                     frame = {"event": event_name, "detail": str(evt.get("detail", ""))}
                 yield f"event: {event_name}\ndata: {json.dumps(frame, default=str)}\n\n"
-        except Exception as exc:
+        except (ValueError, PermissionError, KeyError) as exc:
             err_payload = json.dumps({"event": "error", "detail": str(exc)}, default=str)
+            yield f"event: error\ndata: {err_payload}\n\n"
+        except Exception:
+            err_payload = json.dumps(
+                {"event": "error", "detail": "Underwriting check encountered an internal error."},
+                default=str,
+            )
             yield f"event: error\ndata: {err_payload}\n\n"
 
     return StreamingResponse(

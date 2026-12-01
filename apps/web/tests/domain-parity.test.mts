@@ -5,6 +5,7 @@ import {
   buildCovenantRemediation,
   computeOfferTerms,
   estimateSdg12Impact,
+  hasEditingSoftwareSignature,
   resolveSwitchIndustry,
   roundHalfUp,
   switchesForIndustry,
@@ -91,4 +92,29 @@ test("green switch catalog and deltas match verigreen-domain policy/switches.py"
 
   const hints = buildCovenantRemediation(["RULE_MAX_DSR_40_PCT"]);
   assert.ok(hints[0]?.includes("40%"));
+
+  assert.equal(Object.is(roundHalfUp(-0.001), 0), true);
+  assert.throws(() => computeOfferTerms(-100, 0));
+  assert.throws(() => computeOfferTerms(1000, -1));
+  assert.throws(() => computeOfferTerms(1000, 2000));
+
+  const switchedImpact = estimateSdg12Impact({
+    countryIso3: "NGA",
+    monthlyEnergySpendUsd: 134.64,
+    claimedSolarSharePct: 98,
+    emberGco2PerKwh: 455.71,
+    baselineEnergySpendUsd: 180,
+    baselineSolarSharePct: 75,
+  });
+  assert.equal(switchedImpact.kwh_displaced_annual, 64800);
+  assert.equal(switchedImpact.tco2e_avoided_annual, 29.53);
+
+  assert.equal(
+    hasEditingSoftwareSignature(new TextEncoder().encode("tEXtSoftwareAdobe Photoshop CC")),
+    true,
+  );
+  assert.equal(
+    hasEditingSoftwareSignature(new TextEncoder().encode("IKEDP clean solar meter receipt")),
+    false,
+  );
 });

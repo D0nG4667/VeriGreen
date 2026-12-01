@@ -346,10 +346,11 @@ def build_underwriting_graph(
         phash = state.get("document_phash") or raw_app.get("proof_phash")
         embedding = raw_app.get("proof_embedding")
 
+        phash_owner_id = state.get("parent_verified_application_id") or state["application_id"]
         is_dup, phash_sim = repo.check_and_register_proof_phash(
             str(phash) if phash is not None else None,
             embedding=embedding,
-            current_application_id=state["application_id"],
+            current_application_id=phash_owner_id,
         )
 
         fallback_today = datetime.now(UTC).date()
@@ -607,14 +608,24 @@ def build_underwriting_graph(
             raise PermissionError("finalize_disbursement blocked by server-side safety invariant.")
 
         raw_app = dict(state.get("raw_application") or {})
-        switch_ids = [str(s) for s in list(state.get("selected_switch_ids") or [])]
+        raw_switch_ids = [str(s) for s in list(state.get("selected_switch_ids") or [])]
+        normalized = apply_green_switches(
+            industry_isic=state["industry_isic"],
+            switch_ids=raw_switch_ids,
+            claimed_solar_share_pct=_finite(raw_app.get("claimed_solar_share_pct"), 0.0),
+            energy_spend_usd=_finite(raw_app.get("energy_spend_usd"), 150.0),
+            diesel_receipts_usd=_finite(raw_app.get("diesel_receipts_usd"), 0.0),
+        )
+        switch_ids = list(normalized.selected_switch_ids)
+        proven_switches = [str(s) for s in list(proof.get("selected_switch_ids") or [])]
         disbursed_payload: dict[str, Any] = {
             "requested_loan_usd": _finite(raw_app.get("requested_loan_usd"), 1200.0),
             "approved_rate_bps": z3_res["approved_rate_bps"],
             "green_rate_discount_bps": z3_res["green_rate_discount_bps"],
             "selected_switch_ids": switch_ids,
         }
-        if switch_ids:
+        new_evidence_calls: list[str] = []
+        if switch_ids != proven_switches:
             switched_eval = evaluate_green_switch_scenario(
                 country_iso3=state["country_iso3"],
                 industry_isic=state["industry_isic"],
@@ -629,13 +640,25 @@ def build_underwriting_graph(
                 diesel_receipts_usd=_finite(raw_app.get("diesel_receipts_usd"), 0.0),
                 skeptic_survived=True,
                 repo_root=root,
-                include_shap=False,
+                include_shap=True,
             )
             z3_res = dict(switched_eval["z3_result"])
             if z3_res.get("z3_status") != "SAT" or z3_res.get("approved_eligible") is not True:
                 raise PermissionError("Switched covenant check failed Z3 formal gate.")
             ml_scoring = dict(switched_eval["ml_scoring"])
             switch_ids = list(switched_eval["selected_switch_ids"])
+            ml_call_id = str(ml_scoring.get("execution_id") or f"ml_sw_{uuid4().hex[:8]}")
+            z3_sw_call_id = f"z3_sw_{uuid4().hex[:8]}"
+            repo.append_event(
+                application_id=state["application_id"],
+                event_type="Z3_PROVED",
+                agent_id=state["agent_id"],
+                execution_id=z3_sw_call_id,
+                evidence_call_ids=[ml_call_id, z3_sw_call_id],
+                payload={**z3_res, "selected_switch_ids": switch_ids},
+            )
+            new_evidence_calls.extend([ml_call_id, z3_sw_call_id])
+            calls.extend([ml_call_id, z3_sw_call_id])
             proof["adjusted_solar_share_pct"] = switched_eval["adjusted_solar_share_pct"]
             proof["adjusted_energy_spend_usd"] = switched_eval["adjusted_energy_spend_usd"]
             proof["selected_switch_ids"] = switch_ids
@@ -648,8 +671,20 @@ def build_underwriting_graph(
                     "adjusted_energy_spend_usd": switched_eval["adjusted_energy_spend_usd"],
                 }
             )
+        elif switch_ids:
+            disbursed_payload.update(
+                {
+                    "adjusted_solar_share_pct": proof.get(
+                        "adjusted_solar_share_pct", normalized.claimed_solar_share_pct
+                    ),
+                    "adjusted_energy_spend_usd": proof.get(
+                        "adjusted_energy_spend_usd", normalized.energy_spend_usd
+                    ),
+                }
+            )
 
         call_id = f"rea_disb_{uuid4().hex[:8]}"
+        new_evidence_calls.append(call_id)
         ev = repo.append_event(
             application_id=state["application_id"],
             event_type="DISBURSED",
@@ -670,7 +705,7 @@ def build_underwriting_graph(
             "extracted_proof": proof,
             "selected_switch_ids": switch_ids,
             "record_hash": ev.record_hash,
-            "evidence_call_ids": [call_id],
+            "evidence_call_ids": new_evidence_calls,
             "phase_trace": [{"phase": "DISBURSED", "status": "APPROVED", "call_id": call_id}],
         }
 
@@ -760,7 +795,12 @@ class UnderwritingRunner:
                 raise ValueError(f"Duplicate application_id: {application_id}")
             self._known_apps.add(application_id)
 
-    def _initial_state(self, payload: dict[str, Any]) -> UnderwritingState:
+    def _initial_state(
+        self,
+        payload: dict[str, Any],
+        *,
+        parent_verified_application_id: str | None = None,
+    ) -> UnderwritingState:
         app_id = str(payload.get("application_id") or f"app_{uuid4().hex[:12]}")
         self._register_application_id(app_id)
         cfg = ModelRoutingConfig.from_env()
@@ -783,6 +823,7 @@ class UnderwritingRunner:
             "document_phash": payload.get("document_phash") or payload.get("proof_phash"),
             "ocr_text": str(payload.get("ocr_text") or ""),
             "selected_switch_ids": [str(s) for s in list(payload.get("selected_switch_ids") or [])],
+            "parent_verified_application_id": parent_verified_application_id,
             "raw_application": dict(payload),
             "evidence_call_ids": [],
             "phase_trace": [],
@@ -819,13 +860,78 @@ class UnderwritingRunner:
                 raise KeyError(f"Unknown underwriting application_id: {application_id}")
             if application_id in self._completed_consent or not snapshot.interrupts:
                 raise ValueError(f"Application {application_id} is not awaiting human consent.")
+
             resume_payload: dict[str, Any] = {"approved": approved}
             if selected_switch_ids is not None:
-                resume_payload["selected_switch_ids"] = [str(s) for s in selected_switch_ids]
+                # Validate switches BEFORE resuming interrupt() so invalid 400s never brick consent.
+                industry = str(snapshot.values.get("industry_isic") or "C10_AGRO_COLDCHAIN")
+                raw_app = dict(snapshot.values.get("raw_application") or {})
+                validated = apply_green_switches(
+                    industry_isic=industry,
+                    switch_ids=[str(s) for s in selected_switch_ids],
+                    claimed_solar_share_pct=_finite(raw_app.get("claimed_solar_share_pct"), 0.0),
+                    energy_spend_usd=_finite(raw_app.get("energy_spend_usd"), 150.0),
+                    diesel_receipts_usd=_finite(raw_app.get("diesel_receipts_usd"), 0.0),
+                )
+                resume_payload["selected_switch_ids"] = list(validated.selected_switch_ids)
+
             result = dict(self.graph.invoke(Command(resume=resume_payload), config=config))
             self._completed_consent.add(application_id)
             result["interrupt_payload"] = []
             return result
+
+    @trace_underwriting_step(name="verigreen_underwrite_reapply_switches", run_type="chain")
+    def reapply_with_switches(
+        self,
+        parent_application_id: str,
+        *,
+        selected_switch_ids: Sequence[str],
+    ) -> dict[str, Any]:
+        """Re-verify a Skeptic-approved UNSAT application using committed Green Switches."""
+        with self._get_app_lock(parent_application_id):
+            parent_config = {"configurable": {"thread_id": parent_application_id}}
+            snapshot = self.graph.get_state(parent_config)
+            if not snapshot.values:
+                raise KeyError(f"Unknown underwriting application_id: {parent_application_id}")
+            if snapshot.values.get("skeptic_verdict") != "SURVIVED" or bool(
+                snapshot.values.get("missing_artifacts")
+            ):
+                raise PermissionError(
+                    "Green Switches cannot override a refuted or incomplete document proof."
+                )
+            if (
+                parent_application_id in self._completed_consent
+                or snapshot.values.get("final_decision") != "REJECTED"
+            ):
+                raise ValueError(
+                    f"Application {parent_application_id} is not eligible for switch re-verification."
+                )
+            industry = str(snapshot.values.get("industry_isic") or "C10_AGRO_COLDCHAIN")
+            parent_raw = dict(snapshot.values.get("raw_application") or {})
+            validated = apply_green_switches(
+                industry_isic=industry,
+                switch_ids=[str(s) for s in selected_switch_ids],
+                claimed_solar_share_pct=_finite(parent_raw.get("claimed_solar_share_pct"), 0.0),
+                energy_spend_usd=_finite(parent_raw.get("energy_spend_usd"), 150.0),
+                diesel_receipts_usd=_finite(parent_raw.get("diesel_receipts_usd"), 0.0),
+            )
+            child_payload = dict(parent_raw)
+            child_payload.pop("application_id", None)
+            child_payload["selected_switch_ids"] = list(validated.selected_switch_ids)
+
+        child_state = self._initial_state(
+            child_payload, parent_verified_application_id=parent_application_id
+        )
+        child_app_id = child_state["application_id"]
+        child_config = {"configurable": {"thread_id": child_app_id}}
+        with self._get_app_lock(child_app_id):
+            result = dict(self.graph.invoke(child_state, config=child_config))
+        if "__interrupt__" in result:
+            result["interrupt_payload"] = [item.value for item in result["__interrupt__"]]
+            result["final_decision"] = "AWAITING_CONSENT"
+        else:
+            result["interrupt_payload"] = []
+        return result
 
     async def astream_phases(self, payload: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
         """Stream node-by-node LangGraph updates without blocking the asyncio event loop."""

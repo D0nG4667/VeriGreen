@@ -4,7 +4,7 @@ import { LocaleCurrencySwitcher, useLocaleCurrency } from "@/components/LocaleCu
 import { useRuntimeStatus } from "@/components/RuntimeStatusProvider";
 import { UnderwritingResultPanel } from "@/components/UnderwritingResultPanel";
 import { useUnderwritingFlow } from "@/hooks/useUnderwritingFlow";
-import { extractBillUpload } from "@/lib/api";
+import { ApiHttpError, extractBillUpload } from "@/lib/api";
 import { FALLBACK_QUADRANTS } from "@/lib/fixtures";
 import { formatDisplayMoney, fxDisclosureText } from "@/lib/i18n";
 import type { OpenApiUnderwriteRequest, SovereignPoint, UnderwriteResponse } from "@/lib/schemas";
@@ -30,6 +30,7 @@ interface SpeechRecognitionInstanceLike {
   onerror: (() => void) | null;
   onend: (() => void) | null;
   start: () => void;
+  stop?: () => void;
 }
 
 type SpeechCtor = new () => SpeechRecognitionInstanceLike;
@@ -48,7 +49,11 @@ interface UploadedBillInfo {
   proofPhash: string;
   sha256: string;
   extractedSnippet: string;
+  energySpendUsd: number | null;
+  kwh: number | null;
+  unitTariffUsd: number | null;
   hasEditingSoftwareExif: boolean;
+  promptInjectionHits: string[];
   ephemeralPhotoDeleted: boolean;
 }
 
@@ -97,7 +102,7 @@ const SAMPLE_BILLS: readonly SampleBill[] = [
   {
     id: "forged_diesel",
     label: "Forged Diesel Spoof",
-    subtitle: "ZAF | Traps SK_REPLAY + SK_PHYSICAL",
+    subtitle: "ZAF | Duplicate bill + diesel mismatch",
     payload: {
       country_iso3: "ZAF",
       industry_isic: "G47_RETAIL",
@@ -193,6 +198,8 @@ export function EdgeScanner({ onResult, sovereigns, onReplayIntro }: EdgeScanner
   const billInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionInstanceLike | null>(null);
+  const mountedRef = useRef<boolean>(true);
 
   function stopCameraStream() {
     if (streamRef.current) {
@@ -205,12 +212,17 @@ export function EdgeScanner({ onResult, sovereigns, onReplayIntro }: EdgeScanner
   }
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (streamRef.current) {
         for (const track of streamRef.current.getTracks()) {
           track.stop();
         }
+        streamRef.current = null;
       }
+      recognitionRef.current?.stop?.();
+      recognitionRef.current = null;
     };
   }, []);
 
@@ -268,6 +280,16 @@ export function EdgeScanner({ onResult, sovereigns, onReplayIntro }: EdgeScanner
     return parts.join(" | ") || `Utility statement verified (${countryIso3}).`;
   }
 
+  function billForensicFields(): Partial<OpenApiUnderwriteRequest> {
+    if (!uploadedBill) return {};
+    return {
+      kwh: uploadedBill.kwh ?? undefined,
+      unit_tariff_usd: uploadedBill.unitTariffUsd ?? undefined,
+      declared_total_usd: uploadedBill.energySpendUsd ?? undefined,
+      has_editing_software_exif: uploadedBill.hasEditingSoftwareExif,
+    };
+  }
+
   async function processBillFile(file: File) {
     setErrorBanner(null);
     if (file.size > MAX_BILL_UPLOAD_BYTES) {
@@ -284,15 +306,21 @@ export function EdgeScanner({ onResult, sovereigns, onReplayIntro }: EdgeScanner
         proofPhash: data.proof_phash,
         sha256: data.sha256_hex,
         extractedSnippet: data.extracted_text,
+        energySpendUsd: data.energy_spend_usd ?? null,
+        kwh: data.kwh ?? null,
+        unitTariffUsd: data.unit_tariff_usd ?? null,
         hasEditingSoftwareExif: data.has_editing_software_exif,
+        promptInjectionHits: data.prompt_injection_hits,
         ephemeralPhotoDeleted: data.ephemeral_photo_deleted,
       });
       switchToCustomIfForged();
       if (data.extracted_text) setOcrNotes(data.extracted_text);
       if (data.energy_spend_usd != null) setEnergyUsd(data.energy_spend_usd);
       if (data.claimed_solar_share_pct != null) setSolarPct(data.claimed_solar_share_pct);
-    } catch {
-      setErrorBanner("Could not read uploaded utility bill file.");
+    } catch (err) {
+      setErrorBanner(
+        err instanceof ApiHttpError ? err.message : "Could not read uploaded utility bill file.",
+      );
     } finally {
       setExtractingBill(false);
     }
@@ -304,11 +332,16 @@ export function EdgeScanner({ onResult, sovereigns, onReplayIntro }: EdgeScanner
       billInputRef.current?.click();
       return;
     }
+    stopCameraStream();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "environment" },
         audio: false,
       });
+      if (!mountedRef.current) {
+        for (const track of stream.getTracks()) track.stop();
+        return;
+      }
       streamRef.current = stream;
       setCameraOpen(true);
     } catch {
@@ -361,7 +394,7 @@ export function EdgeScanner({ onResult, sovereigns, onReplayIntro }: EdgeScanner
       energy_spend_usd: energyUsd,
       claimed_solar_share_pct: solarPct,
       diesel_receipts_usd: safeDiesel,
-      has_editing_software_exif: uploadedBill?.hasEditingSoftwareExif ?? false,
+      ...billForensicFields(),
       submitted_artifacts: ["utility_bill", "cashflow_3m"],
       proof_phash:
         selectedId === "forged_diesel"
@@ -412,6 +445,13 @@ export function EdgeScanner({ onResult, sovereigns, onReplayIntro }: EdgeScanner
   }
 
   function handleVoiceQuery() {
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop?.();
+      recognitionRef.current = null;
+      setListening(false);
+      return;
+    }
+
     const win = window as unknown as {
       SpeechRecognition?: SpeechCtor;
       webkitSpeechRecognition?: SpeechCtor;
@@ -439,14 +479,16 @@ export function EdgeScanner({ onResult, sovereigns, onReplayIntro }: EdgeScanner
         energy_spend_usd: 130,
         claimed_solar_share_pct: 85,
         diesel_receipts_usd: 10,
+        ...billForensicFields(),
         submitted_artifacts: ["utility_bill", "cashflow_3m"],
-        proof_phash: `voice_fallback_${Date.now()}`,
+        proof_phash: uploadedBill ? uploadedBill.proofPhash : `voice_fallback_${Date.now()}`,
         ocr_text: sampleTranscript,
       });
       return;
     }
 
     const rec = new Recognition();
+    recognitionRef.current = rec;
     rec.lang = speechLang;
     rec.interimResults = false;
     setListening(true);
@@ -480,15 +522,23 @@ export function EdgeScanner({ onResult, sovereigns, onReplayIntro }: EdgeScanner
           energy_spend_usd: energyUsd,
           claimed_solar_share_pct: nextSolar,
           diesel_receipts_usd: nextDiesel,
+          ...billForensicFields(),
           submitted_artifacts: ["utility_bill", "cashflow_3m"],
           proof_phash: uploadedBill ? uploadedBill.proofPhash : `voice_live_${Date.now()}`,
           ocr_text: composeOcrText(`Spoken trader query (${nextCountry}): ${transcript}`),
         });
       }
+      recognitionRef.current = null;
       setListening(false);
     };
-    rec.onerror = () => setListening(false);
-    rec.onend = () => setListening(false);
+    rec.onerror = () => {
+      recognitionRef.current = null;
+      setListening(false);
+    };
+    rec.onend = () => {
+      recognitionRef.current = null;
+      setListening(false);
+    };
     rec.start();
   }
 
@@ -516,6 +566,7 @@ export function EdgeScanner({ onResult, sovereigns, onReplayIntro }: EdgeScanner
       energy_spend_usd: energyUsd,
       claimed_solar_share_pct: solarPct,
       diesel_receipts_usd: nextDiesel,
+      ...billForensicFields(),
       submitted_artifacts: ["utility_bill", "cashflow_3m"],
       proof_phash: uploadedBill ? uploadedBill.proofPhash : `audio_upload_${Date.now()}`,
       ocr_text: composeOcrText(`${label} [${countryIso3}]`),
@@ -638,7 +689,6 @@ export function EdgeScanner({ onResult, sovereigns, onReplayIntro }: EdgeScanner
                     ref={billInputRef}
                     type="file"
                     accept="image/*,.pdf,.txt"
-                    capture="environment"
                     aria-label={t.uploadFileCta}
                     onChange={(e) => void handleBillUpload(e)}
                     className="sr-only"
@@ -663,7 +713,10 @@ export function EdgeScanner({ onResult, sovereigns, onReplayIntro }: EdgeScanner
                 {uploadedBill.ephemeralPhotoDeleted ? `${t.photoDeletedNote} | ` : ""}
                 {(uploadedBill.sizeBytes / 1024).toFixed(1)} KB |{" "}
                 {uploadedBill.proofPhash.slice(0, 18)}
-                {uploadedBill.hasEditingSoftwareExif ? " | Editor EXIF detected" : ""}
+                {uploadedBill.hasEditingSoftwareExif ? " | Edited image metadata found" : ""}
+                {uploadedBill.promptInjectionHits.length > 0
+                  ? " | Suspicious instruction text flagged"
+                  : ""}
               </p>
             </div>
             <button
@@ -681,7 +734,7 @@ export function EdgeScanner({ onResult, sovereigns, onReplayIntro }: EdgeScanner
       <div className="space-y-2.5 rounded-xl border border-vg-border-200 p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label htmlFor="edge-loan-amount" className="text-xs font-bold text-vg-ink-900">
-            {t.requestAmountLabel}
+            {t.requestAmountLabel} (USD)
           </label>
           <span className="font-mono text-[11px] font-semibold text-vg-emerald-700">
             {formatDisplayMoney(loanUsd, currency)}
@@ -709,18 +762,23 @@ export function EdgeScanner({ onResult, sovereigns, onReplayIntro }: EdgeScanner
         </div>
 
         <div className="flex gap-2">
-          <input
-            id="edge-loan-amount"
-            type="number"
-            min={100}
-            max={500000}
-            value={loanUsd}
-            onChange={(e) => {
-              setLoanUsd(Number(e.target.value) || 0);
-              switchToCustomIfForged();
-            }}
-            className="min-w-0 flex-1 rounded-xl border border-vg-border-200 px-3 py-2 font-mono text-sm font-semibold text-vg-ink-900 tabular-nums-strict"
-          />
+          <div className="flex min-w-0 flex-1 items-center rounded-xl border border-vg-border-200 bg-white px-3">
+            <span className="pr-1.5 font-mono text-xs font-bold text-vg-ink-600" aria-hidden="true">
+              USD $
+            </span>
+            <input
+              id="edge-loan-amount"
+              type="number"
+              min={100}
+              max={500000}
+              value={loanUsd}
+              onChange={(e) => {
+                setLoanUsd(Number(e.target.value) || 0);
+                switchToCustomIfForged();
+              }}
+              className="min-w-0 flex-1 py-2 font-mono text-sm font-semibold text-vg-ink-900 outline-none tabular-nums-strict"
+            />
+          </div>
           <button
             type="button"
             onClick={() => void runScan()}
@@ -852,7 +910,7 @@ export function EdgeScanner({ onResult, sovereigns, onReplayIntro }: EdgeScanner
 
           <label className="block text-[11px]">
             <span className="font-medium text-vg-ink-600">
-              Extracted Bill Text / OCR Notes (Scanned for Prompt Injection)
+              Extracted Bill Text / Notes (Checked for tampering and hidden commands)
             </span>
             <textarea
               rows={2}

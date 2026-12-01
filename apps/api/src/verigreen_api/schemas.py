@@ -52,6 +52,12 @@ class ConsentRequest(BaseModel):
     selected_switch_ids: list[str] | None = None
 
 
+class ReapplySwitchesRequest(BaseModel):
+    """Re-verify a Skeptic-approved UNSAT application with selected Green Switches."""
+
+    selected_switch_ids: list[str] = Field(min_length=1)
+
+
 class GreenSwitchSpecDTO(BaseModel):
     """Single actionable efficiency upgrade available for a borrower sector."""
 

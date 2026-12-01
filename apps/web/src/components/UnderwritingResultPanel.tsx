@@ -19,11 +19,14 @@ const COVENANT_COPY: Readonly<Record<string, string>> = {
   RULE_MAX_ENERGY_INTENSITY_25_PCT: "Energy costs are more than 25% of your monthly income.",
   RULE_MAX_LOAN_3X_MONTHLY_REV: "The loan is more than 3 times your monthly income.",
   RULE_SKEPTIC_PROOF_SURVIVED: "Your bill did not pass the fake-document check.",
+  RULE_MIN_BANK_SPREAD_FLOOR:
+    "The discounted interest rate would fall below the lender's minimum cost of funds.",
 };
 
 const ARTIFACT_COPY: Readonly<Record<string, string>> = {
   utility_bill: "A recent utility bill",
   cashflow_3m: "Three months of sales or cash records",
+  esg_disclosure: "An annual sustainability or ESG disclosure",
 };
 
 interface UnderwritingResultPanelProps {
@@ -82,20 +85,27 @@ export function UnderwritingResultPanel({
 
   if (phase === "idle" || (phase === "capturing" && !state.error)) return null;
 
+  const declined = Boolean(
+    effectiveOutcome?.phase_trace.some(
+      (step) => step.phase === "CONSENT" && step.status === "DECLINED",
+    ),
+  );
   const canShowSwitches =
+    !declined &&
     (phase === "result" || phase === "rejected") &&
     effectiveOutcome?.skeptic_verdict === "SURVIVED" &&
     state.availableSwitches.length > 0 &&
     Boolean(onToggleSwitch);
   const canShowOffer =
+    !declined &&
     (phase === "result" ||
-      (phase === "rejected" && effectiveOutcome?.z3_result.z3_status === "SAT") ||
-      phase === "consent") &&
+      phase === "consent" ||
+      (phase === "rejected" && preview != null && preview.z3_result.z3_status === "SAT")) &&
     effectiveOutcome?.offer_terms != null;
   const showRejection =
     phase === "rejected" &&
     effectiveOutcome != null &&
-    effectiveOutcome.z3_result.z3_status !== "SAT";
+    (declined || effectiveOutcome.z3_result.z3_status !== "SAT");
 
   return (
     <div className="mt-4 space-y-4 rounded-xl border border-vg-border-200 bg-vg-surface-50 p-4">
@@ -150,7 +160,7 @@ export function UnderwritingResultPanel({
       {canShowOffer && effectiveOutcome?.offer_terms ? (
         <OfferCard
           terms={effectiveOutcome.offer_terms}
-          busy={phase === "consent"}
+          busy={phase === "consent" || state.simulatingSwitches}
           onAccept={() => onDecide(true)}
           onDecline={() => onDecide(false)}
         />

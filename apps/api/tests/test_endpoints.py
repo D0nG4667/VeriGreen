@@ -102,9 +102,13 @@ def test_openapi_schema_generated() -> None:
     paths = resp.json()["paths"]
     for required_path in (
         "/health",
+        "/api/v1/status",
         "/api/v1/underwrite",
         "/api/v1/underwrite/stream",
+        "/api/v1/underwrite/simulate-switches",
+        "/api/v1/underwrite/extract-bill",
         "/api/v1/underwrite/{application_id}/consent",
+        "/api/v1/underwrite/{application_id}/reapply-switches",
         "/api/v1/replay",
         "/api/v1/replay/{replay_id}",
         "/api/v1/quadrants",

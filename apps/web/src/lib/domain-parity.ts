@@ -38,6 +38,7 @@ export interface Sdg12ImpactParity {
 export function roundHalfUp(value: number, digits = 2): number {
   const factor = 10 ** digits;
   const rounded = Math.floor(Math.abs(value) * factor + 0.5 + 1e-9) / factor;
+  if (rounded === 0) return 0;
   return value >= 0 ? rounded : -rounded;
 }
 
@@ -60,6 +61,9 @@ export function computeOfferTerms(
   termMonths = DEFAULT_TERM_MONTHS,
   baseRateBps = DEFAULT_BASE_RATE_BPS,
 ): OfferTermsParity {
+  if (principalUsd < 0) throw new Error("principalUsd must be non-negative.");
+  if (discountBps < 0) throw new Error("discountBps must be non-negative.");
+  if (discountBps > baseRateBps) throw new Error("discountBps cannot exceed baseRateBps.");
   const approvedRateBps = baseRateBps - discountBps;
   const basePayment = amortizedMonthlyPayment(principalUsd, baseRateBps, termMonths);
   const approvedPayment = amortizedMonthlyPayment(principalUsd, approvedRateBps, termMonths);
@@ -79,6 +83,16 @@ export function computeOfferTerms(
   };
 }
 
+function annualGridKwh(
+  monthlyEnergySpendUsd: number,
+  tariff: number,
+  monthlyGridKwh?: number | null,
+): number {
+  if (monthlyGridKwh != null && monthlyGridKwh > 0) return monthlyGridKwh * 12;
+  if (tariff > 0 && monthlyEnergySpendUsd > 0) return (monthlyEnergySpendUsd * 12) / tariff;
+  return 0;
+}
+
 export function estimateSdg12Impact(args: {
   countryIso3: string;
   monthlyEnergySpendUsd: number;
@@ -86,22 +100,48 @@ export function estimateSdg12Impact(args: {
   emberGco2PerKwh: number | null | undefined;
   unitTariffUsd?: number;
   monthlyGridKwh?: number | null;
+  baselineEnergySpendUsd?: number | null;
+  baselineSolarSharePct?: number | null;
+  baselineMonthlyGridKwh?: number | null;
 }): Sdg12ImpactParity {
   const iso3 = args.countryIso3.trim().toUpperCase().slice(0, 3);
   const tariff = args.unitTariffUsd ?? DEFAULT_UNIT_TARIFF_USD;
-  let annualGridKwh = 0;
-  if (args.monthlyGridKwh != null && args.monthlyGridKwh > 0) {
-    annualGridKwh = args.monthlyGridKwh * 12;
-  } else if (tariff > 0 && args.monthlyEnergySpendUsd > 0) {
-    annualGridKwh = (args.monthlyEnergySpendUsd * 12) / tariff;
-  }
+  let annualGrid = annualGridKwh(args.monthlyEnergySpendUsd, tariff, args.monthlyGridKwh);
   const share = Math.min(
     Math.max(args.claimedSolarSharePct, 0) / 100,
     MAX_SOLAR_SHARE_FOR_DISPLACEMENT,
   );
-  const kwhDisplaced = (annualGridKwh * share) / (1 - share);
+  let kwhDisplaced: number;
+  if (args.baselineEnergySpendUsd != null && args.baselineSolarSharePct != null) {
+    const baseGrid = annualGridKwh(
+      args.baselineEnergySpendUsd,
+      tariff,
+      args.baselineMonthlyGridKwh,
+    );
+    const baseShare = Math.min(
+      Math.max(args.baselineSolarSharePct, 0) / 100,
+      MAX_SOLAR_SHARE_FOR_DISPLACEMENT,
+    );
+    const conservedTotal = baseGrid > 0 ? baseGrid / (1 - baseShare) : 0;
+    const scaledGrid =
+      args.baselineEnergySpendUsd > 0
+        ? baseGrid * (args.monthlyEnergySpendUsd / args.baselineEnergySpendUsd)
+        : annualGrid;
+    annualGrid = baseGrid > 0 ? Math.min(annualGrid, scaledGrid) : annualGrid;
+    const efficiencySaved = Math.max(0, baseGrid - annualGrid);
+    kwhDisplaced = Math.min(
+      conservedTotal,
+      Math.max(conservedTotal * share, conservedTotal * baseShare + efficiencySaved),
+    );
+  } else {
+    kwhDisplaced = (annualGrid * share) / (1 - share);
+  }
   const factor =
-    args.emberGco2PerKwh != null && args.emberGco2PerKwh >= 0 ? args.emberGco2PerKwh : null;
+    args.emberGco2PerKwh != null &&
+    Number.isFinite(args.emberGco2PerKwh) &&
+    args.emberGco2PerKwh >= 0
+      ? args.emberGco2PerKwh
+      : null;
   const tco2e = factor != null ? (kwhDisplaced * factor) / 1_000_000 : 0;
   const note =
     factor == null
@@ -111,7 +151,7 @@ export function estimateSdg12Impact(args: {
     country_iso3: iso3,
     method_id: IMPACT_METHOD_ID,
     is_estimate: true,
-    annual_grid_kwh: roundHalfUp(annualGridKwh),
+    annual_grid_kwh: roundHalfUp(annualGrid),
     kwh_displaced_annual: roundHalfUp(kwhDisplaced),
     tco2e_avoided_annual: roundHalfUp(tco2e, 3),
     grid_factor_gco2_per_kwh: factor != null ? roundHalfUp(factor) : null,
@@ -295,5 +335,30 @@ const COVENANT_REMEDIATION_MAP: Readonly<Record<string, string>> = {
 export function buildCovenantRemediation(violatedCovenants: readonly string[]): string[] {
   return violatedCovenants.map(
     (ruleId) => COVENANT_REMEDIATION_MAP[ruleId] ?? `Resolve rule check: ${ruleId}.`,
+  );
+}
+
+const EDITING_SOFTWARE_MARKERS: readonly string[] = [
+  "adobe photoshop",
+  "photoshop",
+  "gimp",
+  "canva",
+  "lightroom",
+  "picsart",
+  "snapseed",
+  "pixelmator",
+];
+
+/** Browser mirror of bill_extractor.has_editing_software_signature for offline SK_TEMPORAL parity. */
+export function hasEditingSoftwareSignature(bytes: Uint8Array): boolean {
+  const sliceLen = 262_144;
+  const head = bytes.subarray(0, Math.min(bytes.length, sliceLen));
+  const tail =
+    bytes.length > sliceLen ? bytes.subarray(bytes.length - sliceLen) : new Uint8Array(0);
+  const decoder = new TextDecoder("latin1");
+  const sample = `${decoder.decode(head)} ${decoder.decode(tail)}`.toLowerCase();
+  const compact = sample.replace(/\0/g, "");
+  return EDITING_SOFTWARE_MARKERS.some(
+    (marker) => sample.includes(marker) || compact.includes(marker),
   );
 }

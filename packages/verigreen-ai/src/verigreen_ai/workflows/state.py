@@ -35,6 +35,7 @@ class UnderwritingState(TypedDict, total=False):
         "PENDING", "AWAITING_CONSENT", "APPROVED", "REJECTED", "MISSING_EVIDENCE"
     ]
     selected_switch_ids: list[str]
+    parent_verified_application_id: str | None
     human_consented: bool
     record_hash: str | None
     cost_summary: dict[str, Any] | None
