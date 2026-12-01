@@ -4,6 +4,7 @@ import {
   buildCovenantRemediation,
   computeOfferTerms,
   estimateSdg12Impact,
+  hasEditingSoftwareSignature,
   roundHalfUp,
   switchesForIndustry,
 } from "./domain-parity";
@@ -201,23 +202,61 @@ async function evaluateOfflineUnderwrite(
   const loanUsd = payload.requested_loan_usd;
   const revenueUsd = payload.monthly_verified_revenue_usd;
   const existingDebt = payload.existing_monthly_debt_usd ?? 0;
-  const energySpend = payload.energy_spend_usd ?? 0;
-  const solarPct = payload.claimed_solar_share_pct ?? 50;
-  const dieselUsd = payload.diesel_receipts_usd ?? 0;
+  const rawEnergySpend = payload.energy_spend_usd ?? 0;
+  const rawSolarPct = payload.claimed_solar_share_pct ?? 50;
+  const rawDieselUsd = payload.diesel_receipts_usd ?? 0;
   const submitted = payload.submitted_artifacts ?? [];
-  const required = ["utility_bill", "cashflow_3m"];
+  const loanTier = (payload.loan_tier ?? "msme").toLowerCase();
+  const required =
+    loanTier === "corporate"
+      ? ["utility_bill", "cashflow_3m", "esg_disclosure"]
+      : ["utility_bill", "cashflow_3m"];
   const missing = required.filter((req) => !submitted.includes(req));
 
+  const selectedSwitches = payload.selected_switch_ids ?? [];
+  const switched =
+    selectedSwitches.length > 0
+      ? applyGreenSwitches({
+          industryIsic: payload.industry_isic ?? "C10_AGRO_COLDCHAIN",
+          switchIds: selectedSwitches,
+          claimedSolarSharePct: rawSolarPct,
+          energySpendUsd: rawEnergySpend,
+          dieselReceiptsUsd: rawDieselUsd,
+        })
+      : null;
+
+  const energySpend = switched ? switched.energy_spend_usd : rawEnergySpend;
+  const solarPct = switched ? switched.claimed_solar_share_pct : rawSolarPct;
+  const switchBoost = switched ? switched.green_score_delta : 0;
+
   const sovMatch = FALLBACK_QUADRANTS.sovereigns.find((s) => s.iso3 === country);
-  const baseGreen = sovMatch?.axis2_resource_efficiency_score ?? 65.0;
+  const baseGreen = sovMatch?.axis2_resource_efficiency_score ?? 60.0;
+  const rawEnergyRatio = revenueUsd > 0 ? rawEnergySpend / revenueUsd : 1.0;
   const energyRatio = revenueUsd > 0 ? energySpend / revenueUsd : 1.0;
   const cleanBonus = Math.min(Math.max(solarPct, 0), 100) * 0.25;
   const efficiencyPenalty = Math.max(energyRatio - 0.12, 0) * 60;
   const borrowerGreen = Math.min(100, Math.max(0, 60 + cleanBonus - efficiencyPenalty));
-  const greenScore = Number((0.7 * baseGreen + 0.3 * borrowerGreen).toFixed(2));
+  const greenScore = roundHalfUp(
+    Math.min(100, Math.max(0, 0.7 * baseGreen + 0.3 * borrowerGreen + switchBoost)),
+    2,
+  );
 
   const skepticHits: string[] = [];
   const skepticFindings: string[] = [];
+  if (payload.kwh != null && payload.unit_tariff_usd != null) {
+    const expectedTotal =
+      payload.kwh * payload.unit_tariff_usd +
+      (payload.fixed_charges_usd ?? 0) +
+      (payload.taxes_usd ?? 0);
+    const declaredTotal = payload.declared_total_usd ?? rawEnergySpend;
+    if (Math.abs(expectedTotal - declaredTotal) > 1.5) {
+      skepticHits.push("SK_ARITH");
+      skepticFindings.push(
+        `Bill line items sum to $${expectedTotal.toFixed(2)}, differing from declared $${declaredTotal.toFixed(2)}.`,
+      );
+    }
+  }
+
   const phash = (payload.proof_phash ?? "").trim();
   const isKnownDup =
     phash.toUpperCase().startsWith("DUPLICATE_") ||
@@ -229,12 +268,18 @@ async function evaluateOfflineUnderwrite(
     OFFLINE_PHASH_REGISTRY.add(phash);
   }
 
-  const dieselContradiction = solarPct >= 80 && dieselUsd > Math.max(energySpend, 1.0) * 0.5;
-  if (energyRatio > 0.6 || solarPct < 0 || solarPct > 100 || dieselContradiction) {
+  const dieselContradiction =
+    rawSolarPct >= 80 && rawDieselUsd > Math.max(rawEnergySpend, 1.0) * 0.5;
+  if (rawEnergyRatio > 0.6 || rawSolarPct < 0 || rawSolarPct > 100 || dieselContradiction) {
     skepticHits.push("SK_PHYSICAL");
     skepticFindings.push(
       "Physical energy intensity or solar-vs-diesel ratio violates thermodynamic bounds.",
     );
+  }
+
+  if (payload.has_editing_software_exif) {
+    skepticHits.push("SK_TEMPORAL");
+    skepticFindings.push("Uploaded proof contains photo-editing software metadata.");
   }
 
   if (
@@ -255,7 +300,10 @@ async function evaluateOfflineUnderwrite(
     claimedSolarSharePct: solarPct,
     emberGco2PerKwh: sovMatch?.ext_ember_gco2_per_kwh ?? null,
     unitTariffUsd: payload.unit_tariff_usd ?? undefined,
-    monthlyGridKwh: payload.kwh ?? null,
+    monthlyGridKwh: switched ? null : (payload.kwh ?? null),
+    baselineEnergySpendUsd: switched ? rawEnergySpend : null,
+    baselineSolarSharePct: switched ? rawSolarPct : null,
+    baselineMonthlyGridKwh: switched ? (payload.kwh ?? null) : null,
   });
 
   if (missing.length > 0) {
@@ -337,7 +385,7 @@ async function evaluateOfflineUnderwrite(
           0.99,
           Math.max(
             0.01,
-            ((sovMatch?.axis1_financial_access_score ?? 45) / 100) * 0.85 +
+            ((sovMatch?.axis1_financial_access_score ?? 50) / 100) * 0.85 +
               (energyRatio <= 0.15 ? 0.08 : 0),
           ),
         ).toFixed(4),
@@ -849,16 +897,24 @@ const sseTransport: UnderwritingTransport = {
       }
     };
 
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-      for (const line of lines) handleLine(line);
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) handleLine(line);
+      }
+      buffer += decoder.decode();
+      for (const line of buffer.split("\n")) handleLine(line);
+    } catch (err) {
+      if (err instanceof ApiHttpError) throw err;
+      if (err instanceof DOMException && err.name === "AbortError") throw err;
+      throw new TransportUnavailableError("SSE stream interrupted");
+    } finally {
+      reader.releaseLock();
     }
-    buffer += decoder.decode();
-    for (const line of buffer.split("\n")) handleLine(line);
 
     if (streamError) throw new ApiHttpError(422, "/api/v1/underwrite/stream", streamError);
     if (!final) throw new TransportUnavailableError("SSE stream ended without result");
@@ -963,9 +1019,24 @@ async function buildOfflineConsentResponse(
     record_hash: digest,
     interrupt_payload: [],
     phase_trace: [...(priorOutcome?.phase_trace ?? []), nextPhase],
-    offer_terms: priorOutcome?.offer_terms ?? null,
+    offer_terms: approved ? (priorOutcome?.offer_terms ?? null) : null,
     sdg12_impact: priorOutcome?.sdg12_impact ?? null,
   };
+}
+
+export async function reapplyWithSwitches(
+  applicationId: string,
+  selectedSwitchIds: string[],
+): Promise<{ data: UnderwriteResponse; offline: boolean }> {
+  const data = await fetchValidated(
+    `/api/v1/underwrite/${encodeURIComponent(applicationId)}/reapply-switches`,
+    UnderwriteResponseSchema,
+    {
+      method: "POST",
+      body: JSON.stringify({ selected_switch_ids: selectedSwitchIds }),
+    },
+  );
+  return { data, offline: false };
 }
 
 export async function submitConsentDecision(
@@ -986,12 +1057,12 @@ export async function submitConsentDecision(
     };
   }
   const bodyPayload =
-    selectedSwitchIds && selectedSwitchIds.length > 0
+    selectedSwitchIds !== undefined
       ? { approved, selected_switch_ids: selectedSwitchIds }
       : { approved };
   try {
     const data = await fetchValidated(
-      `/api/v1/underwrite/${applicationId}/consent`,
+      `/api/v1/underwrite/${encodeURIComponent(applicationId)}/consent`,
       UnderwriteResponseSchema,
       {
         method: "POST",
@@ -1026,7 +1097,7 @@ function evaluateOfflineSwitchSimulation(
     dieselReceiptsUsd: req.diesel_receipts_usd ?? 0,
   });
   const sovMatch = FALLBACK_QUADRANTS.sovereigns.find((s) => s.iso3 === iso3);
-  const baseGreen = sovMatch?.axis2_resource_efficiency_score ?? 65.0;
+  const baseGreen = sovMatch?.axis2_resource_efficiency_score ?? 60.0;
   const rev = Math.max(req.monthly_verified_revenue_usd, 1);
   const energyRatio = switched.energy_spend_usd / rev;
   const cleanBonus = switched.claimed_solar_share_pct * 0.25;
@@ -1041,7 +1112,7 @@ function evaluateOfflineSwitchSimulation(
       0.99,
       Math.max(
         0.01,
-        ((sovMatch?.axis1_financial_access_score ?? 45) / 100) * 0.85 +
+        ((sovMatch?.axis1_financial_access_score ?? 50) / 100) * 0.85 +
           (energyRatio <= 0.15 ? 0.08 : 0),
       ),
     ),
@@ -1063,19 +1134,24 @@ function evaluateOfflineSwitchSimulation(
 
   const rawDiscount = Math.max(0, Math.floor((greenScore - 55.0) * 10));
   const candidateDiscount = Math.min(450, rawDiscount, Math.max(0, baseRate - floorRate));
+  if (baseRate - candidateDiscount < floorRate) violated.push("RULE_MIN_BANK_SPREAD_FLOOR");
   const approved = violated.length === 0;
   const appliedDiscount = approved ? candidateDiscount : 0;
   const approvedRate = baseRate - appliedDiscount;
   const offerTerms = approved
     ? computeOfferTerms(loanUsd, appliedDiscount, termMonths, baseRate)
     : null;
+  const hasSwitches = switched.selected_switch_ids.length > 0;
   const impact = estimateSdg12Impact({
     countryIso3: iso3,
     monthlyEnergySpendUsd: switched.energy_spend_usd,
     claimedSolarSharePct: switched.claimed_solar_share_pct,
     emberGco2PerKwh: sovMatch?.ext_ember_gco2_per_kwh ?? null,
     unitTariffUsd: req.unit_tariff_usd ?? undefined,
-    monthlyGridKwh: req.kwh ?? null,
+    monthlyGridKwh: hasSwitches ? null : (req.kwh ?? null),
+    baselineEnergySpendUsd: hasSwitches ? (req.energy_spend_usd ?? 120) : null,
+    baselineSolarSharePct: hasSwitches ? (req.claimed_solar_share_pct ?? 0) : null,
+    baselineMonthlyGridKwh: hasSwitches ? (req.kwh ?? null) : null,
   });
   const elapsed = typeof performance !== "undefined" ? performance.now() - t0 : 1.0;
 
@@ -1188,7 +1264,7 @@ export async function extractBillUpload(
         kwh: kwhMatch?.[1] ? Number(kwhMatch[1]) : null,
         unit_tariff_usd: tariffMatch?.[1] ? Number(tariffMatch[1]) : null,
         claimed_solar_share_pct: solarMatch?.[1] ? Number(solarMatch[1]) : null,
-        has_editing_software_exif: false,
+        has_editing_software_exif: hasEditingSoftwareSignature(new Uint8Array(buffer)),
         prompt_injection_hits: hits,
         extraction_mode: "deterministic_parser",
         ephemeral_photo_deleted: true,

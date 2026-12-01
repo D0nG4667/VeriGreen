@@ -363,6 +363,8 @@ def test_skeptic_rule_summaries_registry() -> None:
 def test_offer_terms_amortization_and_rounding() -> None:
     assert round_half_up(1.005) == 1.01
     assert round_half_up(-2.345) == -2.35
+    assert round_half_up(-0.001) == 0.0
+    assert str(round_half_up(-0.001)) == "0.0"
     assert round_half_up(0.12345, 3) == 0.123
 
     assert amortized_monthly_payment(0.0, 1800, 12) == 0.0
@@ -384,6 +386,8 @@ def test_offer_terms_amortization_and_rounding() -> None:
     assert zero.interest_saved_usd == 0.0
     assert zero.monthly_payment_usd == zero.base_monthly_payment_usd
 
+    with pytest.raises(ValueError, match="principal_usd"):
+        compute_offer_terms(-100.0, 0)
     with pytest.raises(ValueError, match="non-negative"):
         compute_offer_terms(1000.0, -1)
     with pytest.raises(ValueError, match="cannot exceed"):
@@ -437,6 +441,29 @@ def test_sdg12_impact_estimate_uses_country_ember_factor() -> None:
     assert offgrid.annual_grid_kwh == 0.0
     assert offgrid.kwh_displaced_annual == 0.0
     assert offgrid.tco2e_avoided_annual == 0.0
+
+    # Non-finite ember factor is rejected honestly
+    nan_factor = estimate_sdg12_impact(
+        country_iso3="NGA",
+        monthly_energy_spend_usd=180.0,
+        claimed_solar_share_pct=75.0,
+        ember_gco2_per_kwh=float("nan"),
+    )
+    assert nan_factor.grid_factor_source_id == "unavailable"
+    assert nan_factor.tco2e_avoided_annual == 0.0
+
+    # Post-switch estimation conserves total baseline electricity demand (no anti-inflation jump)
+    switched_impact = estimate_sdg12_impact(
+        country_iso3="NGA",
+        monthly_energy_spend_usd=134.64,
+        claimed_solar_share_pct=98.0,
+        ember_gco2_per_kwh=455.71,
+        baseline_energy_spend_usd=180.0,
+        baseline_solar_share_pct=75.0,
+    )
+    # Baseline total demand = 18000 / 0.25 = 72000 kWh/yr; 90% cap -> 64800 kWh displaced (never 121k+)
+    assert switched_impact.kwh_displaced_annual == 64800.0
+    assert switched_impact.tco2e_avoided_annual == 29.53
 
 
 def test_green_switches_catalog_application_and_remediation() -> None:

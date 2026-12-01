@@ -78,6 +78,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/underwrite/{application_id}/reapply-switches": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reapply Application With Switches
+     * @description Re-verify a Skeptic-approved UNSAT application using committed Green Switches.
+     */
+    post: operations["reapply_application_with_switches_api_v1_underwrite__application_id__reapply_switches_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/underwrite/simulate-switches": {
     parameters: {
       query?: never;
@@ -617,6 +637,14 @@ export interface components {
       sovereigns: {
         [key: string]: unknown;
       }[];
+    };
+    /**
+     * ReapplySwitchesRequest
+     * @description Re-verify a Skeptic-approved UNSAT application with selected Green Switches.
+     */
+    ReapplySwitchesRequest: {
+      /** Selected Switch Ids */
+      selected_switch_ids: string[];
     };
     /**
      * ReplayScenarioSummary
@@ -1212,6 +1240,41 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["ConsentRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UnderwriteResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  reapply_application_with_switches_api_v1_underwrite__application_id__reapply_switches_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        application_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReapplySwitchesRequest"];
       };
     };
     responses: {

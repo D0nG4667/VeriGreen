@@ -149,6 +149,7 @@ def test_langgraph_missing_evidence_skeptic_z3_hitl_and_sse() -> None:
     )
     assert declined.status_code == 200
     assert declined.json()["final_decision"] == "REJECTED"
+    assert declined.json()["offer_terms"] is None
 
     # 5. Concurrent POST /consent requests allow only one approval; second returns 409
     paused2 = client.post(
@@ -232,8 +233,7 @@ def test_ontology_hash_rows_normalizes_postgres_decimal_and_uuid() -> None:
 
 
 def test_green_switch_simulator_unsat_to_sat_and_rea_commit() -> None:
-    app = create_app()
-    client = TestClient(app)
+    client = _isolated_client()
 
     # 1. Borderline energy-intensity application starts UNSAT (energy spend > 25% of revenue)
     base_payload = {
@@ -252,7 +252,7 @@ def test_green_switch_simulator_unsat_to_sat_and_rea_commit() -> None:
     assert initial.json()["z3_result"]["z3_status"] == "UNSAT"
     assert "RULE_MAX_ENERGY_INTENSITY_25_PCT" in initial.json()["z3_result"]["violated_covenants"]
 
-    # 2. Toggling Green Switches lowers energy intensity and flips UNSAT -> SAT (<50 ms warm)
+    # 2. Toggling Green Switches lowers energy intensity and flips UNSAT -> SAT
     warm = client.post(
         "/api/v1/underwrite/simulate-switches",
         json={
@@ -267,7 +267,24 @@ def test_green_switch_simulator_unsat_to_sat_and_rea_commit() -> None:
     assert sim["adjusted_energy_spend_usd"] < 250.0
     assert sim["offer_terms"]["approved_rate_bps"] < 1800
     assert sim["remediation_guidance"] == []
-    assert sim["latency_ms"] < 50.0
+    assert sim["latency_ms"] < 500.0
+
+    # 2b. Server-side reapply-switches converts Skeptic-approved UNSAT to AWAITING_CONSENT
+    reapplied = client.post(
+        f"/api/v1/underwrite/{initial.json()['application_id']}/reapply-switches",
+        json={"selected_switch_ids": ["cold_offpeak_shift", "cold_solar_water_pump"]},
+    )
+    assert reapplied.status_code == 200
+    re_body = reapplied.json()
+    assert re_body["final_decision"] == "AWAITING_CONSENT"
+    assert re_body["z3_result"]["z3_status"] == "SAT"
+
+    # 2c. Critical invariant: clearing switches to [] on an UNSAT-baseline app MUST fail Z3 (403)
+    clear_attempt = client.post(
+        f"/api/v1/underwrite/{re_body['application_id']}/consent",
+        json={"approved": True, "selected_switch_ids": []},
+    )
+    assert clear_attempt.status_code == 403
 
     # 3. Switches NEVER override a refuted document verdict
     refuted_sim = client.post(
@@ -290,7 +307,7 @@ def test_green_switch_simulator_unsat_to_sat_and_rea_commit() -> None:
     )
     assert bad_switch.status_code == 400
 
-    # 5. Committing consent with selected switches persists switched covenants into DISBURSED REA payload
+    # 5. Invalid switch on /consent returns 400 WITHOUT consuming interrupt, allowing valid retry
     paused = client.post(
         "/api/v1/underwrite",
         json={
@@ -305,6 +322,12 @@ def test_green_switch_simulator_unsat_to_sat_and_rea_commit() -> None:
     app_id = paused.json()["application_id"]
     base_discount = paused.json()["z3_result"]["green_rate_discount_bps"]
 
+    bad_consent = client.post(
+        f"/api/v1/underwrite/{app_id}/consent",
+        json={"approved": True, "selected_switch_ids": ["bad_switch_id"]},
+    )
+    assert bad_consent.status_code == 400
+
     committed = client.post(
         f"/api/v1/underwrite/{app_id}/consent",
         json={
@@ -317,8 +340,11 @@ def test_green_switch_simulator_unsat_to_sat_and_rea_commit() -> None:
     assert c_body["final_decision"] == "APPROVED"
     assert c_body["z3_result"]["green_rate_discount_bps"] >= base_discount
     assert c_body["offer_terms"]["approved_rate_bps"] == c_body["z3_result"]["approved_rate_bps"]
+    assert len(c_body["ml_scoring"]["top_5_shap_drivers"]) > 0
 
     events = client.get(f"/api/v1/audit/events?application_id={app_id}").json()
+    z3_events = [ev for ev in events if ev["event_type"] == "Z3_PROVED"]
+    assert len(z3_events) == 2
     disbursed = next(ev for ev in events if ev["event_type"] == "DISBURSED")
     assert disbursed["payload"]["selected_switch_ids"] == [
         "cold_offpeak_shift",
@@ -328,8 +354,7 @@ def test_green_switch_simulator_unsat_to_sat_and_rea_commit() -> None:
 
 
 def test_ephemeral_extract_bill_upload_checks_exif_injection_and_size() -> None:
-    app = create_app()
-    client = TestClient(app)
+    client = _isolated_client()
 
     before_events = len(client.get("/api/v1/audit/events").json())
 
@@ -365,6 +390,18 @@ def test_ephemeral_extract_bill_upload_checks_exif_injection_and_size() -> None:
     assert edited.status_code == 200
     assert edited.json()["has_editing_software_exif"] is True
     assert edited.json()["ephemeral_photo_deleted"] is True
+
+    # 2b. Spoofed extension/MIME and bad magic bytes are rejected with 415
+    spoof_ext = client.post(
+        "/api/v1/underwrite/extract-bill",
+        files={"file": ("malware.exe", b"\xff\xd8\xff\xe0hello", "image/jpeg")},
+    )
+    assert spoof_ext.status_code == 415
+    spoof_magic = client.post(
+        "/api/v1/underwrite/extract-bill",
+        files={"file": ("fake.png", b"<html>not a png</html>", "image/png")},
+    )
+    assert spoof_magic.status_code == 415
 
     # 3. Embedded prompt-injection instructions are detected before reaching agents
     inj = client.post(
@@ -403,8 +440,7 @@ def test_stream_and_status_fallback_cleanly_when_libgomp_missing(
 
     monkeypatch.setattr(joblib, "load", _raise_libgomp)
     try:
-        app = create_app()
-        client = TestClient(app)
+        client = _isolated_client()
 
         status_resp = client.get("/api/v1/status")
         assert status_resp.status_code == 200

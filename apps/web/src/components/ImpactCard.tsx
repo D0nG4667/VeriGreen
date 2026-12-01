@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocaleCurrency } from "@/components/LocaleCurrencyProvider";
+import { formatDisplayMoney, fxDisclosureText } from "@/lib/i18n";
 import {
   type ImpactCardData,
   downloadBlob,
@@ -22,6 +24,11 @@ function usd(value: number): string {
 
 /** Locked-in proof and shareable impact card (Figma frame 1:1208) with a verification QR. */
 export function ImpactCard({ data }: ImpactCardProps) {
+  const { currency } = useLocaleCurrency();
+  const isLocal = currency !== "USD";
+  const fxNote = fxDisclosureText(currency);
+  const money = (amountUsd: number) =>
+    isLocal ? formatDisplayMoney(amountUsd, currency) : usd(amountUsd);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -61,6 +68,7 @@ export function ImpactCard({ data }: ImpactCardProps) {
 
   async function handlePng() {
     setBusy(true);
+    setNotice(null);
     try {
       downloadBlob(await renderImpactCardPng(data), `verigreen_impact_${data.applicationId}.png`);
     } catch {
@@ -92,13 +100,15 @@ export function ImpactCard({ data }: ImpactCardProps) {
         <div className="rounded-xl border border-vg-border-200 bg-white px-4 py-3">
           <p className="text-xs text-vg-ink-700">New offer</p>
           <p className="font-display text-3xl font-bold text-vg-forest-950 tabular-nums-strict">
-            {data.principalUsd != null ? usd(data.principalUsd) : "Pending"}
+            {data.principalUsd != null ? money(data.principalUsd) : "Pending"}
           </p>
           {data.interestSavedUsd != null ? (
             <p className="mt-1 text-[11px] text-vg-ink-600">
-              {usd(data.interestSavedUsd)} interest saved over the term
+              {money(data.interestSavedUsd)} interest saved over the term
+              {isLocal && data.principalUsd != null ? ` (${usd(data.principalUsd)} USD)` : ""}
             </p>
           ) : null}
+          {fxNote ? <p className="mt-0.5 text-[10px] text-vg-ink-600">{fxNote}</p> : null}
         </div>
       </div>
 

@@ -123,6 +123,7 @@ jobs:
           pnpm --dir apps/web install --frozen-lockfile
           pnpm --dir apps/web exec biome check .
           pnpm --dir apps/web exec tsc --noEmit
+          pnpm --dir apps/web run test:parity
           pnpm --dir apps/web build
       - name: Skip Notice (Pre-Scaffold)
         if: hashFiles('apps/web/package.json') == ''

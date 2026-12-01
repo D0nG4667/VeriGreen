@@ -71,6 +71,12 @@ export function LocaleCurrencyProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = locale;
+    }
+  }, [locale]);
+
   const speechLang = LOCALE_OPTIONS.find((item) => item.id === locale)?.speechLang ?? "en-NG";
 
   return (

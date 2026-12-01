@@ -93,14 +93,15 @@ def _load_live_models_cached(
     eff_str: str,
     eff_mtime_ns: int,
 ) -> tuple[tuple[dict[str, Any], Any], tuple[dict[str, Any], Any]] | None:
-    """Attempt loading LightGBM/XGBoost joblib models, caching unavailable OpenMP runtimes."""
+    """Attempt loading LightGBM/XGBoost joblib models, caching unavailable native runtimes."""
     try:
         inc_pair = _load_bundle_and_explainer(inc_str, inc_mtime_ns)
         eff_pair = _load_bundle_and_explainer(eff_str, eff_mtime_ns)
         return inc_pair, eff_pair
-    except (OSError, ImportError, RuntimeError, ValueError, EOFError) as exc:
+    except Exception as exc:
         _LOG.warning(
-            "Live joblib ML models unavailable (%s); using deterministic country_prior_fallback.",
+            "Live joblib ML models unavailable (%s: %s); using deterministic country_prior_fallback.",
+            type(exc).__name__,
             exc,
         )
         return None
@@ -249,24 +250,34 @@ def score_applicant_off_context(
     energy_ratio = energy_usd / rev
 
     live_models = _try_load_live_models(inc_path, eff_path)
+    live_succeeded = False
     if live_models is not None:
-        (inc_bundle, inc_explainer), (eff_bundle, eff_explainer) = live_models
-        row_dict = _feature_row_dict(features, prior)
-        macro_access_prob, access_drivers = _explain_single_row(
-            inc_bundle, inc_explainer, row_dict, is_classifier=True, include_shap=include_shap
-        )
-        macro_green_score, green_drivers = _explain_single_row(
-            eff_bundle, eff_explainer, row_dict, is_classifier=False, include_shap=include_shap
-        )
-        combined_drivers = sorted(
-            access_drivers + green_drivers,
-            key=lambda item: abs(float(item["shap_impact"])),
-            reverse=True,
-        )[:5]
-        model_version = str(inc_bundle.get("model_version", "verigreen-ml-v1.0"))
-        scoring_mode = "joblib_live"
-        driver_method = "tree_shap" if include_shap else "joblib_fast"
-    else:
+        try:
+            (inc_bundle, inc_explainer), (eff_bundle, eff_explainer) = live_models
+            row_dict = _feature_row_dict(features, prior)
+            macro_access_prob, access_drivers = _explain_single_row(
+                inc_bundle, inc_explainer, row_dict, is_classifier=True, include_shap=include_shap
+            )
+            macro_green_score, green_drivers = _explain_single_row(
+                eff_bundle, eff_explainer, row_dict, is_classifier=False, include_shap=include_shap
+            )
+            combined_drivers = sorted(
+                access_drivers + green_drivers,
+                key=lambda item: abs(float(item["shap_impact"])),
+                reverse=True,
+            )[:5]
+            model_version = str(inc_bundle.get("model_version", "verigreen-ml-v1.0"))
+            scoring_mode = "joblib_live"
+            driver_method = "tree_shap" if include_shap else "joblib_fast"
+            live_succeeded = True
+        except Exception as exc:
+            _LOG.warning(
+                "Live joblib inference failed (%s: %s); falling back to country_prior_fallback.",
+                type(exc).__name__,
+                exc,
+            )
+
+    if not live_succeeded:
         raw_prior_access = prior.get("axis1_financial_access_score")
         raw_prior_green = prior.get("axis2_resource_efficiency_score")
         prior_access = _coerce_finite(raw_prior_access, 50.0) / 100.0

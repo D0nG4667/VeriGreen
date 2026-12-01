@@ -23,7 +23,7 @@ test.describe("VeriGreen borrower and command center flows", () => {
       name: "ikedp_solar_bill.txt",
       mimeType: "text/plain",
       buffer: Buffer.from(
-        "IKEDP Solar Statement 1000 kWh at $0.14/kWh total $180.00 75% solar.",
+        "IKEDP Solar Statement 1000 kWh at $0.18/kWh total $180.00 75% solar.",
         "utf-8",
       ),
     });
@@ -34,17 +34,54 @@ test.describe("VeriGreen borrower and command center flows", () => {
     await expect(page.getByText("Checking your proof, step by step")).toBeVisible();
     await expect(page.getByRole("meter", { name: "Financial Readiness" })).toBeVisible();
     await expect(page.getByRole("meter", { name: "Resource Efficiency" })).toBeVisible();
+    await expect(page.getByText("NGN 2,370,000").first()).toBeVisible();
 
     const firstSwitch = page.getByRole("switch").first();
     await expect(firstSwitch).toHaveAttribute("aria-checked", "false");
     await firstSwitch.click();
     await expect(firstSwitch).toHaveAttribute("aria-checked", "true");
 
-    await page.getByRole("button", { name: "Accept offer and lock proof" }).click();
+    const acceptBtn = page.getByRole("button", { name: "Accept offer and lock proof" });
+    await expect(acceptBtn).toBeEnabled({ timeout: 5_000 });
+    await acceptBtn.click();
     await expect(page.getByText("Offer accepted. Your proof is locked in.")).toBeVisible({
       timeout: 15_000,
     });
     await expect(page.locator('img[alt*="QR code"]')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("/apply decline hides offer and catches mismatched bill arithmetic (SK_ARITH)", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+
+    await page.goto("/apply");
+    await page.getByRole("button", { name: "Skip" }).click();
+
+    await page.getByRole("button", { name: /Lagos Cold-Chain Solar/i }).click();
+    await expect(page.getByRole("button", { name: "Decline" })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Decline" }).click();
+    await expect(
+      page.getByText(
+        "You declined the offer. Nothing was disbursed and your decision is recorded.",
+      ),
+    ).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("button", { name: "Accept offer and lock proof" })).toBeHidden();
+
+    // Upload a bill with a $40 arithmetic mismatch (1000 * $0.14 = $140 != $180)
+    await page.getByLabel("Upload Photo / PDF").setInputFiles({
+      name: "mismatched_bill.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from(
+        "Mismatched Utility Statement 1000 kWh at $0.14/kWh total $180.00 75% solar.",
+        "utf-8",
+      ),
+    });
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await expect(page.getByText("Skeptic: REFUTED")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("Z3: UNSAT")).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -65,6 +102,13 @@ test.describe("VeriGreen borrower and command center flows", () => {
     await page.getByRole("button", { name: /Lagos Cold-Chain Solar/i }).click();
     await expect(page.getByText("Z3: SAT")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("Skeptic: SURVIVED")).toBeVisible();
+
+    // Verify interactive Judge Replay strip playback
+    await page
+      .getByRole("button", { name: /Nairobi Solar Micro-Kiosk/i })
+      .first()
+      .click();
+    await expect(page.getByText(/KEN/i).first()).toBeVisible();
     expect(errors).toEqual([]);
   });
 });

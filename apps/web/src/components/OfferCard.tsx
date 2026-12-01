@@ -1,3 +1,7 @@
+"use client";
+
+import { useLocaleCurrency } from "@/components/LocaleCurrencyProvider";
+import { formatDisplayMoney, fxDisclosureText } from "@/lib/i18n";
 import type { OfferTerms } from "@/lib/schemas";
 
 interface OfferCardProps {
@@ -22,6 +26,12 @@ function pct(bps: number): string {
 
 /** Z3-proven offer card (Figma frame 1:956) with explicit Accept / Decline before HITL consent. */
 export function OfferCard({ terms, busy, onAccept, onDecline }: OfferCardProps) {
+  const { currency } = useLocaleCurrency();
+  const isLocal = currency !== "USD";
+  const fxNote = fxDisclosureText(currency);
+  const money = (amountUsd: number) =>
+    isLocal ? formatDisplayMoney(amountUsd, currency) : usd(amountUsd);
+
   return (
     <section
       aria-labelledby="offer-card-heading"
@@ -35,11 +45,11 @@ export function OfferCard({ terms, busy, onAccept, onDecline }: OfferCardProps) 
           Your green offer
         </p>
         <p className="mt-1 font-display text-3xl font-bold tabular-nums-strict">
-          {usd(terms.principal_usd)}
+          {money(terms.principal_usd)}
         </p>
         <p className="text-xs text-white/80">
           Working capital for {terms.term_months} months, {pct(terms.green_rate_discount_bps)}{" "}
-          points off your APR
+          points off your APR{isLocal ? ` (${usd(terms.principal_usd)} USD)` : ""}
         </p>
       </div>
 
@@ -54,19 +64,19 @@ export function OfferCard({ terms, busy, onAccept, onDecline }: OfferCardProps) 
         <div className="bg-vg-forest-950 px-4 py-2.5">
           <dt className="text-white/70">Monthly payment</dt>
           <dd className="font-mono font-semibold tabular-nums-strict">
-            {usd(terms.monthly_payment_usd)}
+            {money(terms.monthly_payment_usd)}
           </dd>
         </div>
         <div className="bg-vg-forest-950 px-4 py-2.5">
           <dt className="text-white/70">Without green discount</dt>
           <dd className="font-mono tabular-nums-strict">
-            {usd(terms.base_monthly_payment_usd)}/mo
+            {money(terms.base_monthly_payment_usd)}/mo
           </dd>
         </div>
         <div className="bg-vg-forest-950 px-4 py-2.5">
           <dt className="text-white/70">Interest saved over {terms.term_months} months</dt>
           <dd className="font-mono font-semibold text-vg-emerald-500 tabular-nums-strict">
-            {usd(terms.interest_saved_usd)}
+            {money(terms.interest_saved_usd)}
           </dd>
         </div>
       </dl>
@@ -74,6 +84,7 @@ export function OfferCard({ terms, busy, onAccept, onDecline }: OfferCardProps) 
       <div className="space-y-2 px-4 py-3.5">
         <p className="text-[11px] text-white/75">
           Rate proven by a formal rules check. Nothing is final until you accept.
+          {fxNote ? ` ${fxNote}` : ""}
         </p>
         <div className="flex gap-2">
           <button
@@ -82,7 +93,7 @@ export function OfferCard({ terms, busy, onAccept, onDecline }: OfferCardProps) 
             disabled={busy}
             className="flex-1 rounded-xl bg-vg-emerald-700 px-3 py-2.5 text-sm font-bold text-white transition hover:bg-vg-emerald-500 hover:text-vg-forest-950 disabled:opacity-50"
           >
-            {busy ? "Recording..." : "Accept offer and lock proof"}
+            {busy ? "Updating..." : "Accept offer and lock proof"}
           </button>
           <button
             type="button"

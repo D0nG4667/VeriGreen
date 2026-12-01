@@ -3,6 +3,7 @@
 import {
   ApiHttpError,
   type UnderwritingTransportId,
+  reapplyWithSwitches,
   simulateGreenSwitches,
   submitConsentDecision,
   submitUnderwritingStream,
@@ -44,7 +45,6 @@ export interface UnderwritingFlowState {
 }
 
 type FlowAction =
-  | { type: "capture_started" }
   | { type: "stream_started"; payload: OpenApiUnderwriteRequest }
   | { type: "phase_received"; trace: PhaseTraceStep[] }
   | {
@@ -56,6 +56,7 @@ type FlowAction =
   | { type: "stream_failed"; message: string }
   | { type: "switch_toggled"; nextIds: string[] }
   | { type: "switches_settled"; preview: SimulateSwitchesResponse }
+  | { type: "switches_cleared" }
   | { type: "switches_failed"; message?: string }
   | { type: "consent_started" }
   | { type: "consent_settled"; data: UnderwriteResponse; offline: boolean }
@@ -83,15 +84,12 @@ function phaseAfterDecision(data: UnderwriteResponse): UnderwritingFlowPhase {
   return "rejected";
 }
 
-/** Pure reducer: idle -> capturing -> streaming -> result -> consent -> committed | rejected. */
+/** Pure reducer: idle -> streaming -> result -> consent -> committed | rejected. */
 export function underwritingFlowReducer(
   state: UnderwritingFlowState,
   action: FlowAction,
 ): UnderwritingFlowState {
   switch (action.type) {
-    case "capture_started":
-      if (state.phase === "streaming" || state.phase === "consent") return state;
-      return { ...INITIAL_FLOW_STATE, phase: "capturing" };
     case "stream_started":
       return {
         ...INITIAL_FLOW_STATE,
@@ -135,6 +133,14 @@ export function underwritingFlowReducer(
         switchedPreview: action.preview,
         simulatingSwitches: false,
       };
+    case "switches_cleared":
+      return {
+        ...state,
+        selectedSwitchIds: [],
+        switchedPreview: null,
+        simulatingSwitches: false,
+        error: null,
+      };
     case "switches_failed":
       return {
         ...state,
@@ -166,7 +172,6 @@ export interface UnderwritingFlowApi {
   run: (payload: OpenApiUnderwriteRequest) => Promise<void>;
   toggleSwitch: (switchId: string) => void;
   decide: (approved: boolean) => Promise<void>;
-  markCapturing: () => void;
   reset: () => void;
 }
 
@@ -246,9 +251,15 @@ export function useUnderwritingFlow(
   const toggleSwitch = useCallback(
     (switchId: string) => {
       const current = stateRef.current;
+      const declined = Boolean(
+        current.outcome?.phase_trace.some(
+          (step) => step.phase === "CONSENT" && step.status === "DECLINED",
+        ),
+      );
       if (
         !current.submittedPayload ||
         !current.outcome ||
+        declined ||
         current.outcome.skeptic_verdict !== "SURVIVED" ||
         current.phase === "streaming" ||
         current.phase === "consent" ||
@@ -313,7 +324,21 @@ export function useUnderwritingFlow(
     async (approved: boolean) => {
       const current = stateRef.current;
       const outcome = current.outcome;
-      if (!outcome || (current.phase !== "result" && current.phase !== "rejected")) return;
+      if (
+        !outcome ||
+        current.simulatingSwitches ||
+        (current.phase !== "result" && current.phase !== "rejected")
+      ) {
+        return;
+      }
+
+      // Declining a switched preview on an initially UNSAT application clears the preview locally.
+      if (!approved && outcome.final_decision !== "AWAITING_CONSENT") {
+        clearSwitchWork();
+        dispatch({ type: "switches_cleared" });
+        return;
+      }
+
       const fallbackPhase = current.phase;
       clearSwitchWork();
       const seq = ++sequenceRef.current;
@@ -332,29 +357,20 @@ export function useUnderwritingFlow(
       const activeSwitches = current.selectedSwitchIds;
 
       try {
-        const needsSwitchedReunderwrite =
+        const needsSwitchedReapply =
           approved &&
           outcome.final_decision !== "AWAITING_CONSENT" &&
           current.dataSource !== "offline_parity" &&
-          current.submittedPayload != null &&
+          activeSwitches.length > 0 &&
           preview?.z3_result.z3_status === "SAT";
 
         let targetAppId = outcome.application_id;
         let baselineOutcome = effectiveOutcome;
-        if (needsSwitchedReunderwrite && current.submittedPayload) {
-          const basePhash = current.submittedPayload.proof_phash;
-          const nextPhash =
-            basePhash && !basePhash.toUpperCase().startsWith("DUPLICATE_")
-              ? `${basePhash}_sw_${Date.now()}`
-              : basePhash;
-          const fresh = await submitUnderwritingStream({
-            ...current.submittedPayload,
-            selected_switch_ids: activeSwitches,
-            proof_phash: nextPhash,
-          });
+        if (needsSwitchedReapply) {
+          const reapplied = await reapplyWithSwitches(outcome.application_id, activeSwitches);
           if (seq !== sequenceRef.current) return;
-          targetAppId = fresh.data.application_id;
-          baselineOutcome = fresh.data;
+          targetAppId = reapplied.data.application_id;
+          baselineOutcome = reapplied.data;
         }
 
         const res = await submitConsentDecision(
@@ -381,7 +397,6 @@ export function useUnderwritingFlow(
     [clearSwitchWork],
   );
 
-  const markCapturing = useCallback(() => dispatch({ type: "capture_started" }), []);
   const reset = useCallback(() => {
     clearSwitchWork();
     controllerRef.current?.abort();
@@ -389,5 +404,5 @@ export function useUnderwritingFlow(
     dispatch({ type: "reset" });
   }, [clearSwitchWork]);
 
-  return { state, run, toggleSwitch, decide, markCapturing, reset };
+  return { state, run, toggleSwitch, decide, reset };
 }

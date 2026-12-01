@@ -243,7 +243,7 @@ export async function renderImpactCardPng(data: ImpactCardData): Promise<Blob> {
     wrapText(ctx, metric.label, x + 32, y + 62, cardW - 64, 34);
     ctx.fillStyle = metric.color;
     ctx.font = font(800, 64);
-    ctx.fillText(metric.value, x + 32, y + 175);
+    ctx.fillText(metric.value, x + 32, y + 175, cardW - 64);
   });
 
   const qrY = 960;
@@ -311,7 +311,7 @@ export function downloadBlob(blob: Blob, filename: string): void {
   link.href = url;
   link.download = filename;
   link.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export type ShareOutcome = "shared_file" | "shared_link" | "downloaded" | "cancelled";

@@ -14,6 +14,8 @@ def round_half_up(value: float, digits: int = 2) -> float:
     factor = 10.0**digits
     scaled = abs(value) * factor
     rounded = math.floor(scaled + 0.5 + 1e-9) / factor
+    if rounded == 0.0:
+        return 0.0
     return rounded if value >= 0 else -rounded
 
 
@@ -56,6 +58,8 @@ def compute_offer_terms(
     base_rate_bps: int = DEFAULT_BASE_RATE_BPS,
 ) -> OfferTerms:
     """Compute base vs discounted amortized instalments and interest saved over the term."""
+    if principal_usd < 0:
+        raise ValueError("principal_usd must be non-negative.")
     if green_rate_discount_bps < 0:
         raise ValueError("green_rate_discount_bps must be non-negative.")
     if green_rate_discount_bps > base_rate_bps:
