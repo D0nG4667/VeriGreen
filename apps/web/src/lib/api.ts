@@ -230,7 +230,10 @@ async function evaluateOfflineUnderwrite(
   const switchBoost = switched ? switched.green_score_delta : 0;
 
   const sovMatch = FALLBACK_QUADRANTS.sovereigns.find((s) => s.iso3 === country);
-  const baseGreen = sovMatch?.axis2_resource_efficiency_score ?? 60.0;
+  const baseGreen =
+    sovMatch?.ext_ember_gco2_per_kwh != null
+      ? Math.min(100, Math.max(0, 100 - sovMatch.ext_ember_gco2_per_kwh / 10))
+      : (sovMatch?.axis2_resource_efficiency_score ?? 60.0);
   const rawEnergyRatio = revenueUsd > 0 ? rawEnergySpend / revenueUsd : 1.0;
   const energyRatio = revenueUsd > 0 ? energySpend / revenueUsd : 1.0;
   const cleanBonus = Math.min(Math.max(solarPct, 0), 100) * 0.25;
@@ -1097,7 +1100,10 @@ function evaluateOfflineSwitchSimulation(
     dieselReceiptsUsd: req.diesel_receipts_usd ?? 0,
   });
   const sovMatch = FALLBACK_QUADRANTS.sovereigns.find((s) => s.iso3 === iso3);
-  const baseGreen = sovMatch?.axis2_resource_efficiency_score ?? 60.0;
+  const baseGreen =
+    sovMatch?.ext_ember_gco2_per_kwh != null
+      ? Math.min(100, Math.max(0, 100 - sovMatch.ext_ember_gco2_per_kwh / 10))
+      : (sovMatch?.axis2_resource_efficiency_score ?? 60.0);
   const rev = Math.max(req.monthly_verified_revenue_usd, 1);
   const energyRatio = switched.energy_spend_usd / rev;
   const cleanBonus = switched.claimed_solar_share_pct * 0.25;

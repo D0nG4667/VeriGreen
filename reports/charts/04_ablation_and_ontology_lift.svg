@@ -5,12 +5,12 @@
 <text x="28" y="59" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" fill="#4A6157">Out-of-fold StratifiedGroupKFold ROC-AUC plus 12-question Control vs. Treatment accuracy</text>
 <text x="28" y="120" font-size="12" font-family="Inter, Arial, sans-serif" fill="#11221B">Axis 1 Core ROC-AUC</text>
 <rect x="260" y="104" width="420" height="22" rx="4" fill="#F4F9F6"/>
-<rect x="260" y="104" width="365" height="22" rx="4" fill="#64748B"/>
-<text x="692" y="120" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" fill="#11221B">86.8%</text>
+<rect x="260" y="104" width="371" height="22" rx="4" fill="#64748B"/>
+<text x="692" y="120" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" fill="#11221B">88.3%</text>
 <text x="28" y="174" font-size="12" font-family="Inter, Arial, sans-serif" fill="#11221B">Axis 1 Enriched ROC-AUC</text>
 <rect x="260" y="158" width="420" height="22" rx="4" fill="#F4F9F6"/>
-<rect x="260" y="158" width="368" height="22" rx="4" fill="#0D7A4E"/>
-<text x="692" y="174" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" fill="#11221B">87.6%</text>
+<rect x="260" y="158" width="375" height="22" rx="4" fill="#0D7A4E"/>
+<text x="692" y="174" font-size="12" font-weight="700" font-family="JetBrains Mono, monospace" fill="#11221B">89.4%</text>
 <text x="28" y="228" font-size="12" font-family="Inter, Arial, sans-serif" fill="#11221B">Ontology Control (Raw DDL)</text>
 <rect x="260" y="212" width="420" height="22" rx="4" fill="#F4F9F6"/>
 <rect x="260" y="212" width="105" height="22" rx="4" fill="#C83E37"/>

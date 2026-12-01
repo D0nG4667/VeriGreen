@@ -116,6 +116,7 @@ PROSE_ROOT_FILES = (
     "docs/PROPOSAL.md",
     "docs/IMPACT_ASSESSMENT.md",
     "docs/ACCURACY_REPORT.md",
+    "docs/MODEL_EVALUATION_REPORT.md",
 )
 
 

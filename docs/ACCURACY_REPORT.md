@@ -1,7 +1,7 @@
 # VeriGreen Accuracy, Calibration & Adversarial Evaluation Report
 
 - **Authors:** Gabriel Okundaye, David Somenu, Nurudeen Akosile
-- **Generated (UTC):** 2026-11-29T09:08:57.900058+00:00
+- **Generated (UTC):** 2026-12-01T16:14:53.221356+00:00
 - **Evaluation Mode:** `local-deterministic-zero-key`
 - **Gold Dataset Cases Evaluated:** 30
 

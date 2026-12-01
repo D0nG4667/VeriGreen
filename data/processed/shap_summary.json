@@ -1,11 +1,11 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
   "author": "Gabriel Okundaye, David Somenu, Nurudeen Akosile",
-  "model_version": "verigreen-ml-v1.0",
-  "generated_utc": "2026-11-29T08:40:02.421450+00:00",
+  "model_version": "verigreen-ml-v2.0",
+  "generated_utc": "2026-12-01T16:12:22.727527+00:00",
   "additivity_tolerance": 0.0001,
   "axis1_max_additivity_error": 9.769962616701378e-15,
-  "axis2_max_additivity_error": 7.051974534988403e-05,
+  "axis2_max_additivity_error": 1.0887742973864079e-06,
   "axis1_global_importance": [
     {
       "feature": "wb_gdp_per_capita_usd",
@@ -80,72 +80,101 @@
   ],
   "axis2_global_importance": [
     {
+      "feature": "lag1_efficiency_delta_2y",
+      "display_name": "Prior-Year Grid Efficiency Trend (2Y Change)",
+      "mean_abs_shap": 0.176004
+    },
+    {
       "feature": "findex_account_pct",
       "display_name": "Formal Financial Account Ownership (% Adults)",
-      "mean_abs_shap": 3.641215
+      "mean_abs_shap": 0.170789
     },
     {
-      "feature": "population",
-      "display_name": "National Population",
-      "mean_abs_shap": 3.432818
+      "feature": "lag1_ember_renewables_share_pct",
+      "display_name": "Prior-Year Grid Renewables Share (%, Ember t-1)",
+      "mean_abs_shap": 0.113752
     },
     {
-      "feature": "ext_unep_dmc_per_gdp",
-      "display_name": "Material Consumption per GDP (UNEP SDG 12.2.2)",
-      "mean_abs_shap": 2.705201
+      "feature": "lag1_efficiency_delta_1y",
+      "display_name": "Prior-Year Grid Efficiency Momentum (1Y Change)",
+      "mean_abs_shap": 0.101393
     },
     {
-      "feature": "wb_gdp_per_capita_usd",
-      "display_name": "GDP per Capita (USD)",
-      "mean_abs_shap": 2.323017
-    },
-    {
-      "feature": "wb_clean_cooking_pct",
-      "display_name": "Clean Cooking Access (%)",
-      "mean_abs_shap": 2.312687
+      "feature": "lag1_efficiency_score",
+      "display_name": "Prior-Year Grid Efficiency Score (Ember t-1)",
+      "mean_abs_shap": 0.072431
     },
     {
       "feature": "imf_fas_atms_per_100k",
       "display_name": "ATMs per 100k Adults (IMF FAS)",
-      "mean_abs_shap": 2.299157
-    },
-    {
-      "feature": "imf_fas_branches_per_100k",
-      "display_name": "Bank Branches per 100k Adults (IMF FAS)",
-      "mean_abs_shap": 1.932712
-    },
-    {
-      "feature": "ext_unep_dmc_per_capita",
-      "display_name": "Material Consumption per Capita (Tonnes, UNEP)",
-      "mean_abs_shap": 1.195688
-    },
-    {
-      "feature": "year",
-      "display_name": "Observation Year",
-      "mean_abs_shap": 1.078846
+      "mean_abs_shap": 0.051884
     },
     {
       "feature": "wb_private_credit_pct_gdp",
       "display_name": "Domestic Private Credit (% of GDP)",
-      "mean_abs_shap": 1.033968
+      "mean_abs_shap": 0.04866
+    },
+    {
+      "feature": "wb_gdp_per_capita_usd",
+      "display_name": "GDP per Capita (USD)",
+      "mean_abs_shap": 0.03845
+    },
+    {
+      "feature": "year",
+      "display_name": "Observation Year",
+      "mean_abs_shap": 0.034976
+    },
+    {
+      "feature": "imf_fas_branches_per_100k",
+      "display_name": "Bank Branches per 100k Adults (IMF FAS)",
+      "mean_abs_shap": 0.032217
+    },
+    {
+      "feature": "population",
+      "display_name": "National Population",
+      "mean_abs_shap": 0.027912
+    },
+    {
+      "feature": "wb_clean_cooking_pct",
+      "display_name": "Clean Cooking Access (%)",
+      "mean_abs_shap": 0.026251
     },
     {
       "feature": "wb_electricity_access_pct",
       "display_name": "Population with Electricity Access (%)",
-      "mean_abs_shap": 0.942731
+      "mean_abs_shap": 0.02264
+    },
+    {
+      "feature": "ext_unep_dmc_per_gdp",
+      "display_name": "Material Consumption per GDP (UNEP SDG 12.2.2)",
+      "mean_abs_shap": 0.016127
+    },
+    {
+      "feature": "ext_unep_dmc_per_capita",
+      "display_name": "Material Consumption per Capita (Tonnes, UNEP)",
+      "mean_abs_shap": 0.010034
     },
     {
       "feature": "is_africa",
       "display_name": "Africa Sovereign Indicator",
-      "mean_abs_shap": 0.305722
+      "mean_abs_shap": 0.000404
+    },
+    {
+      "feature": "lag1_gap_years",
+      "display_name": "Years Since Prior Grid Observation",
+      "mean_abs_shap": 0.0
     }
   ],
   "africa_showcase_explanations": {
     "ETH": {
       "country_name": "Ethiopia",
       "latest_year": 2025,
-      "predicted_access_prob": 0.1733,
-      "predicted_green_score": 81.41,
+      "predicted_access_prob": 0.4498,
+      "predicted_green_score": 97.54,
+      "axis2_scoring_path": "anchored_causal_residual",
+      "axis2_anchor_year": 2024,
+      "axis2_anchor_score": 97.66,
+      "axis2_residual_delta": -0.12,
       "axis1_top_drivers": [
         {
           "feature": "wb_gdp_per_capita_usd",
@@ -185,47 +214,51 @@
       ],
       "axis2_top_drivers": [
         {
-          "feature": "wb_gdp_per_capita_usd",
-          "display_name": "GDP per Capita (USD)",
-          "feature_value": 945.3588,
-          "shap_impact": 7.740734,
-          "direction": "positive"
+          "feature": "lag1_ember_renewables_share_pct",
+          "display_name": "Prior-Year Grid Renewables Share (%, Ember t-1)",
+          "feature_value": 100.0,
+          "shap_impact": -0.202731,
+          "direction": "negative"
         },
         {
-          "feature": "population",
-          "display_name": "National Population",
-          "feature_value": 135472048.0,
-          "shap_impact": 5.82928,
-          "direction": "positive"
+          "feature": "findex_account_pct",
+          "display_name": "Formal Financial Account Ownership (% Adults)",
+          "feature_value": 48.8303,
+          "shap_impact": -0.088096,
+          "direction": "negative"
         },
         {
-          "feature": "ext_unep_dmc_per_gdp",
-          "display_name": "Material Consumption per GDP (UNEP SDG 12.2.2)",
-          "feature_value": 4.32,
-          "shap_impact": 5.398337,
-          "direction": "positive"
+          "feature": "lag1_efficiency_score",
+          "display_name": "Prior-Year Grid Efficiency Score (Ember t-1)",
+          "feature_value": 97.659,
+          "shap_impact": -0.083082,
+          "direction": "negative"
         },
         {
-          "feature": "year",
-          "display_name": "Observation Year",
-          "feature_value": 2025.0,
-          "shap_impact": 3.750668,
-          "direction": "positive"
+          "feature": "imf_fas_atms_per_100k",
+          "display_name": "ATMs per 100k Adults (IMF FAS)",
+          "feature_value": 10.0703,
+          "shap_impact": -0.070048,
+          "direction": "negative"
         },
         {
-          "feature": "imf_fas_branches_per_100k",
-          "display_name": "Bank Branches per 100k Adults (IMF FAS)",
-          "feature_value": 14.2622,
-          "shap_impact": 1.505185,
-          "direction": "positive"
+          "feature": "lag1_efficiency_delta_2y",
+          "display_name": "Prior-Year Grid Efficiency Trend (2Y Change)",
+          "feature_value": 0.014,
+          "shap_impact": -0.054812,
+          "direction": "negative"
         }
       ]
     },
     "GHA": {
       "country_name": "Ghana",
       "latest_year": 2025,
-      "predicted_access_prob": 0.9211,
-      "predicted_green_score": 58.32,
+      "predicted_access_prob": 0.6814,
+      "predicted_green_score": 53.7,
+      "axis2_scoring_path": "anchored_causal_residual",
+      "axis2_anchor_year": 2024,
+      "axis2_anchor_score": 53.11,
+      "axis2_residual_delta": 0.59,
       "axis1_top_drivers": [
         {
           "feature": "year",
@@ -265,47 +298,51 @@
       ],
       "axis2_top_drivers": [
         {
+          "feature": "findex_account_pct",
+          "display_name": "Formal Financial Account Ownership (% Adults)",
+          "feature_value": 81.243,
+          "shap_impact": 0.289344,
+          "direction": "positive"
+        },
+        {
+          "feature": "lag1_efficiency_delta_1y",
+          "display_name": "Prior-Year Grid Efficiency Momentum (1Y Change)",
+          "feature_value": -1.621,
+          "shap_impact": 0.251085,
+          "direction": "positive"
+        },
+        {
           "feature": "imf_fas_atms_per_100k",
           "display_name": "ATMs per 100k Adults (IMF FAS)",
           "feature_value": 10.9657,
-          "shap_impact": -2.148582,
+          "shap_impact": -0.105041,
           "direction": "negative"
         },
         {
-          "feature": "wb_clean_cooking_pct",
-          "display_name": "Clean Cooking Access (%)",
-          "feature_value": 35.0,
-          "shap_impact": 2.109616,
-          "direction": "positive"
+          "feature": "lag1_efficiency_delta_2y",
+          "display_name": "Prior-Year Grid Efficiency Trend (2Y Change)",
+          "feature_value": 0.053,
+          "shap_impact": -0.073754,
+          "direction": "negative"
         },
         {
-          "feature": "ext_unep_dmc_per_gdp",
-          "display_name": "Material Consumption per GDP (UNEP SDG 12.2.2)",
-          "feature_value": 3.95,
-          "shap_impact": 1.676998,
-          "direction": "positive"
-        },
-        {
-          "feature": "population",
-          "display_name": "National Population",
-          "feature_value": 34427417.0,
-          "shap_impact": 1.635907,
-          "direction": "positive"
-        },
-        {
-          "feature": "year",
-          "display_name": "Observation Year",
-          "feature_value": 2025.0,
-          "shap_impact": 1.411726,
-          "direction": "positive"
+          "feature": "imf_fas_branches_per_100k",
+          "display_name": "Bank Branches per 100k Adults (IMF FAS)",
+          "feature_value": 5.8935,
+          "shap_impact": -0.071314,
+          "direction": "negative"
         }
       ]
     },
     "KEN": {
       "country_name": "Kenya",
       "latest_year": 2025,
-      "predicted_access_prob": 0.9619,
-      "predicted_green_score": 65.91,
+      "predicted_access_prob": 0.6975,
+      "predicted_green_score": 91.33,
+      "axis2_scoring_path": "anchored_causal_residual",
+      "axis2_anchor_year": 2024,
+      "axis2_anchor_score": 91.48,
+      "axis2_residual_delta": -0.14,
       "axis1_top_drivers": [
         {
           "feature": "year",
@@ -345,38 +382,38 @@
       ],
       "axis2_top_drivers": [
         {
-          "feature": "year",
-          "display_name": "Observation Year",
-          "feature_value": 2025.0,
-          "shap_impact": 4.629234,
-          "direction": "positive"
-        },
-        {
-          "feature": "population",
-          "display_name": "National Population",
-          "feature_value": 57532491.0,
-          "shap_impact": 4.101744,
-          "direction": "positive"
-        },
-        {
-          "feature": "wb_clean_cooking_pct",
-          "display_name": "Clean Cooking Access (%)",
-          "feature_value": 32.0,
-          "shap_impact": 2.985288,
-          "direction": "positive"
-        },
-        {
-          "feature": "imf_fas_atms_per_100k",
-          "display_name": "ATMs per 100k Adults (IMF FAS)",
-          "feature_value": 6.4216,
-          "shap_impact": -2.885969,
+          "feature": "lag1_efficiency_score",
+          "display_name": "Prior-Year Grid Efficiency Score (Ember t-1)",
+          "feature_value": 91.478,
+          "shap_impact": -0.310875,
           "direction": "negative"
         },
         {
-          "feature": "ext_unep_dmc_per_gdp",
-          "display_name": "Material Consumption per GDP (UNEP SDG 12.2.2)",
-          "feature_value": 1.83,
-          "shap_impact": -2.601942,
+          "feature": "findex_account_pct",
+          "display_name": "Formal Financial Account Ownership (% Adults)",
+          "feature_value": 90.1199,
+          "shap_impact": 0.309548,
+          "direction": "positive"
+        },
+        {
+          "feature": "lag1_ember_renewables_share_pct",
+          "display_name": "Prior-Year Grid Renewables Share (%, Ember t-1)",
+          "feature_value": 91.478,
+          "shap_impact": -0.222669,
+          "direction": "negative"
+        },
+        {
+          "feature": "lag1_efficiency_delta_1y",
+          "display_name": "Prior-Year Grid Efficiency Momentum (1Y Change)",
+          "feature_value": 1.166,
+          "shap_impact": -0.087244,
+          "direction": "negative"
+        },
+        {
+          "feature": "lag1_efficiency_delta_2y",
+          "display_name": "Prior-Year Grid Efficiency Trend (2Y Change)",
+          "feature_value": 2.435,
+          "shap_impact": -0.078474,
           "direction": "negative"
         }
       ]
@@ -384,8 +421,12 @@
     "NGA": {
       "country_name": "Nigeria",
       "latest_year": 2025,
-      "predicted_access_prob": 0.8336,
-      "predicted_green_score": 51.49,
+      "predicted_access_prob": 0.6715,
+      "predicted_green_score": 50.6,
+      "axis2_scoring_path": "anchored_causal_residual",
+      "axis2_anchor_year": 2024,
+      "axis2_anchor_score": 50.43,
+      "axis2_residual_delta": 0.17,
       "axis1_top_drivers": [
         {
           "feature": "year",
@@ -425,38 +466,38 @@
       ],
       "axis2_top_drivers": [
         {
+          "feature": "findex_account_pct",
+          "display_name": "Formal Financial Account Ownership (% Adults)",
+          "feature_value": 63.2614,
+          "shap_impact": -0.160044,
+          "direction": "negative"
+        },
+        {
+          "feature": "lag1_ember_renewables_share_pct",
+          "display_name": "Prior-Year Grid Renewables Share (%, Ember t-1)",
+          "feature_value": 25.0,
+          "shap_impact": 0.157463,
+          "direction": "positive"
+        },
+        {
+          "feature": "lag1_efficiency_delta_2y",
+          "display_name": "Prior-Year Grid Efficiency Trend (2Y Change)",
+          "feature_value": 0.163,
+          "shap_impact": -0.071018,
+          "direction": "negative"
+        },
+        {
           "feature": "imf_fas_atms_per_100k",
           "display_name": "ATMs per 100k Adults (IMF FAS)",
           "feature_value": 12.8285,
-          "shap_impact": -2.553648,
+          "shap_impact": -0.054368,
           "direction": "negative"
         },
         {
-          "feature": "year",
-          "display_name": "Observation Year",
-          "feature_value": 2025.0,
-          "shap_impact": 2.383795,
-          "direction": "positive"
-        },
-        {
-          "feature": "ext_unep_dmc_per_gdp",
-          "display_name": "Material Consumption per GDP (UNEP SDG 12.2.2)",
-          "feature_value": 1.26,
-          "shap_impact": -2.371919,
-          "direction": "negative"
-        },
-        {
-          "feature": "wb_clean_cooking_pct",
-          "display_name": "Clean Cooking Access (%)",
-          "feature_value": 28.0,
-          "shap_impact": 1.890736,
-          "direction": "positive"
-        },
-        {
-          "feature": "ext_unep_dmc_per_capita",
-          "display_name": "Material Consumption per Capita (Tonnes, UNEP)",
-          "feature_value": 3.66,
-          "shap_impact": -1.324515,
+          "feature": "lag1_efficiency_delta_1y",
+          "display_name": "Prior-Year Grid Efficiency Momentum (1Y Change)",
+          "feature_value": 1.452,
+          "shap_impact": -0.045951,
           "direction": "negative"
         }
       ]
@@ -464,8 +505,12 @@
     "UGA": {
       "country_name": "Uganda",
       "latest_year": 2025,
-      "predicted_access_prob": 0.9149,
-      "predicted_green_score": 79.6,
+      "predicted_access_prob": 0.7802,
+      "predicted_green_score": 94.02,
+      "axis2_scoring_path": "anchored_causal_residual",
+      "axis2_anchor_year": 2024,
+      "axis2_anchor_score": 94.15,
+      "axis2_residual_delta": -0.13,
       "axis1_top_drivers": [
         {
           "feature": "year",
@@ -505,47 +550,51 @@
       ],
       "axis2_top_drivers": [
         {
-          "feature": "imf_fas_branches_per_100k",
-          "display_name": "Bank Branches per 100k Adults (IMF FAS)",
-          "feature_value": 2.0824,
-          "shap_impact": 7.922253,
-          "direction": "positive"
+          "feature": "lag1_ember_renewables_share_pct",
+          "display_name": "Prior-Year Grid Renewables Share (%, Ember t-1)",
+          "feature_value": 97.074,
+          "shap_impact": -0.216964,
+          "direction": "negative"
         },
         {
-          "feature": "population",
-          "display_name": "National Population",
-          "feature_value": 50015091.0,
-          "shap_impact": 6.958133,
-          "direction": "positive"
+          "feature": "lag1_efficiency_score",
+          "display_name": "Prior-Year Grid Efficiency Score (Ember t-1)",
+          "feature_value": 94.148,
+          "shap_impact": -0.116761,
+          "direction": "negative"
         },
         {
-          "feature": "wb_gdp_per_capita_usd",
-          "display_name": "GDP per Capita (USD)",
-          "feature_value": 1020.5762,
-          "shap_impact": 6.380188,
-          "direction": "positive"
-        },
-        {
-          "feature": "year",
-          "display_name": "Observation Year",
-          "feature_value": 2025.0,
-          "shap_impact": 5.139936,
-          "direction": "positive"
+          "feature": "lag1_efficiency_delta_2y",
+          "display_name": "Prior-Year Grid Efficiency Trend (2Y Change)",
+          "feature_value": -0.113,
+          "shap_impact": -0.067432,
+          "direction": "negative"
         },
         {
           "feature": "imf_fas_atms_per_100k",
           "display_name": "ATMs per 100k Adults (IMF FAS)",
           "feature_value": 3.6087,
-          "shap_impact": -2.812033,
+          "shap_impact": -0.048568,
           "direction": "negative"
+        },
+        {
+          "feature": "year",
+          "display_name": "Observation Year",
+          "feature_value": 2025.0,
+          "shap_impact": 0.040759,
+          "direction": "positive"
         }
       ]
     },
     "ZAF": {
       "country_name": "South Africa",
       "latest_year": 2025,
-      "predicted_access_prob": 0.9657,
-      "predicted_green_score": 47.43,
+      "predicted_access_prob": 0.7716,
+      "predicted_green_score": 29.0,
+      "axis2_scoring_path": "anchored_causal_residual",
+      "axis2_anchor_year": 2024,
+      "axis2_anchor_score": 28.26,
+      "axis2_residual_delta": 0.74,
       "axis1_top_drivers": [
         {
           "feature": "imf_fas_atms_per_100k",
@@ -585,39 +634,39 @@
       ],
       "axis2_top_drivers": [
         {
-          "feature": "ext_unep_dmc_per_gdp",
-          "display_name": "Material Consumption per GDP (UNEP SDG 12.2.2)",
-          "feature_value": 1.94,
-          "shap_impact": -3.283115,
-          "direction": "negative"
-        },
-        {
-          "feature": "year",
-          "display_name": "Observation Year",
-          "feature_value": 2025.0,
-          "shap_impact": 2.981376,
-          "direction": "positive"
-        },
-        {
-          "feature": "wb_gdp_per_capita_usd",
-          "display_name": "GDP per Capita (USD)",
-          "feature_value": 5713.1192,
-          "shap_impact": -2.495712,
-          "direction": "negative"
-        },
-        {
           "feature": "findex_account_pct",
           "display_name": "Formal Financial Account Ownership (% Adults)",
           "feature_value": 81.126,
-          "shap_impact": -1.993629,
+          "shap_impact": 0.18807,
+          "direction": "positive"
+        },
+        {
+          "feature": "wb_private_credit_pct_gdp",
+          "display_name": "Domestic Private Credit (% of GDP)",
+          "feature_value": 89.4476,
+          "shap_impact": 0.112979,
+          "direction": "positive"
+        },
+        {
+          "feature": "lag1_efficiency_delta_2y",
+          "display_name": "Prior-Year Grid Efficiency Trend (2Y Change)",
+          "feature_value": 1.166,
+          "shap_impact": -0.099773,
           "direction": "negative"
         },
         {
-          "feature": "wb_electricity_access_pct",
-          "display_name": "Population with Electricity Access (%)",
-          "feature_value": 90.2,
-          "shap_impact": -1.576558,
-          "direction": "negative"
+          "feature": "lag1_ember_renewables_share_pct",
+          "display_name": "Prior-Year Grid Renewables Share (%, Ember t-1)",
+          "feature_value": 12.512,
+          "shap_impact": 0.093266,
+          "direction": "positive"
+        },
+        {
+          "feature": "lag1_efficiency_score",
+          "display_name": "Prior-Year Grid Efficiency Score (Ember t-1)",
+          "feature_value": 28.264,
+          "shap_impact": 0.064636,
+          "direction": "positive"
         }
       ]
     }

@@ -1,4 +1,4 @@
-"""Off-context classical ML scoring service with cached TreeExplainer SHAP and prior fallback."""
+"""Off-context classical ML scoring service with OOF calibration, causal residual XGB, and SHAP."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ import numpy as np
 from verigreen_domain.schemas import ML_FEATURE_DISPLAY_NAMES
 
 _LOG = logging.getLogger("verigreen.ml")
+MAX_CAUSAL_ANCHOR_GAP_YEARS = 4
 
 
 @dataclass(frozen=True)
@@ -24,7 +25,7 @@ class ApplicantMLFeatures:
     """Typed borrower + sovereign context payload passed to off-context ML scorer."""
 
     country_iso3: str = "NGA"
-    year: int = 2024
+    year: int | None = None
     is_africa: bool | None = None
     claimed_solar_share_pct: float = 0.0
     monthly_verified_revenue_usd: float = 1500.0
@@ -74,8 +75,10 @@ def _load_country_priors(quadrant_json_path: str, mtime_ns: int) -> dict[str, di
 
 
 @lru_cache(maxsize=8)
-def _load_bundle_and_explainer(path_str: str, mtime_ns: int) -> tuple[dict[str, Any], Any]:
-    """Load cached .joblib bundle together with a prebuilt shap.TreeExplainer."""
+def _load_bundle_and_explainer(
+    path_str: str, mtime_ns: int
+) -> tuple[dict[str, Any], Any, Any | None]:
+    """Load cached .joblib bundle together with prebuilt shap.TreeExplainer(s)."""
     del mtime_ns
     import joblib
     import shap
@@ -83,7 +86,11 @@ def _load_bundle_and_explainer(path_str: str, mtime_ns: int) -> tuple[dict[str, 
     bundle = dict(joblib.load(path_str))
     model = bundle["pipeline"].named_steps["model"]
     explainer = shap.TreeExplainer(model)
-    return bundle, explainer
+    cold_explainer = None
+    cold_pipe = bundle.get("cold_start_pipeline")
+    if cold_pipe is not None:
+        cold_explainer = shap.TreeExplainer(cold_pipe.named_steps["model"])
+    return bundle, explainer, cold_explainer
 
 
 @lru_cache(maxsize=4)
@@ -92,12 +99,18 @@ def _load_live_models_cached(
     inc_mtime_ns: int,
     eff_str: str,
     eff_mtime_ns: int,
-) -> tuple[tuple[dict[str, Any], Any], tuple[dict[str, Any], Any]] | None:
+) -> (
+    tuple[
+        tuple[dict[str, Any], Any, Any | None],
+        tuple[dict[str, Any], Any, Any | None],
+    ]
+    | None
+):
     """Attempt loading LightGBM/XGBoost joblib models, caching unavailable native runtimes."""
     try:
-        inc_pair = _load_bundle_and_explainer(inc_str, inc_mtime_ns)
-        eff_pair = _load_bundle_and_explainer(eff_str, eff_mtime_ns)
-        return inc_pair, eff_pair
+        inc_triple = _load_bundle_and_explainer(inc_str, inc_mtime_ns)
+        eff_triple = _load_bundle_and_explainer(eff_str, eff_mtime_ns)
+        return inc_triple, eff_triple
     except Exception as exc:
         _LOG.warning(
             "Live joblib ML models unavailable (%s: %s); using deterministic country_prior_fallback.",
@@ -115,7 +128,13 @@ def clear_live_ml_cache() -> None:
 
 def _try_load_live_models(
     inc_path: Path, eff_path: Path
-) -> tuple[tuple[dict[str, Any], Any], tuple[dict[str, Any], Any]] | None:
+) -> (
+    tuple[
+        tuple[dict[str, Any], Any, Any | None],
+        tuple[dict[str, Any], Any, Any | None],
+    ]
+    | None
+):
     if not (inc_path.is_file() and eff_path.is_file()):
         return None
     return _load_live_models_cached(
@@ -170,17 +189,19 @@ def _feature_row_dict(
     }
 
 
-def _explain_single_row(
-    bundle: dict[str, Any],
+def _explain_pipeline_row(
+    pipe: Any,
+    cols: list[str],
+    display_map: dict[str, str],
     explainer: Any,
     row_dict: dict[str, float],
     *,
     is_classifier: bool,
+    calibrated_model: Any | None = None,
+    clip_regression: bool = True,
+    shap_unit: str = "log_odds",
     include_shap: bool = True,
 ) -> tuple[float, list[dict[str, Any]]]:
-    pipe = bundle["pipeline"]
-    cols: list[str] = list(bundle["feature_names"])
-    display_map: dict[str, str] = dict(bundle.get("display_names", ML_FEATURE_DISPLAY_NAMES))
     x_raw = np.array([[row_dict.get(c, float("nan")) for c in cols]], dtype=np.float64)
 
     imputer = pipe.named_steps["imputer"]
@@ -188,20 +209,29 @@ def _explain_single_row(
     x_imp = np.asarray(imputer.transform(x_raw), dtype=np.float64)
 
     if is_classifier:
-        score = float(model.predict_proba(x_imp)[0, 1])
+        if calibrated_model is not None:
+            cal_classes = list(getattr(calibrated_model, "classes_", [0, 1]))
+            cal_proba = np.asarray(calibrated_model.predict_proba(x_raw), dtype=np.float64)
+            score = float(
+                np.clip(cal_proba[0, cal_classes.index(1)] if 1 in cal_classes else 0.0, 0.0, 1.0)
+            )
+        else:
+            score = float(model.predict_proba(x_imp)[0, 1])
     else:
-        score = float(np.clip(model.predict(x_imp)[0], 0.0, 100.0))
+        raw_pred = float(model.predict(x_imp)[0])
+        score = float(np.clip(raw_pred, 0.0, 100.0)) if clip_regression else raw_pred
 
     if not include_shap:
         return score, []
 
-    raw_shap = explainer.shap_values(x_imp)
-    if isinstance(raw_shap, list):
-        vals = np.asarray(raw_shap[-1], dtype=np.float64)
+    explanation = explainer(x_imp)
+    vals = np.asarray(explanation.values, dtype=np.float64)
+    if vals.ndim == 3:
+        row_shap = vals[0, :, 1]
+    elif vals.ndim == 2:
         row_shap = vals[0]
     else:
-        vals = np.asarray(raw_shap, dtype=np.float64)
-        row_shap = vals[0, :, 1] if vals.ndim == 3 else vals[0]
+        row_shap = vals.reshape(-1)
 
     order = np.argsort(-np.abs(row_shap))[:5]
     drivers: list[dict[str, Any]] = []
@@ -213,6 +243,7 @@ def _explain_single_row(
             {
                 "axis": "financial_access" if is_classifier else "resource_efficiency",
                 "driver_method": "tree_shap",
+                "shap_unit": shap_unit,
                 "feature": col,
                 "display_name": display_map.get(col, col),
                 "feature_value": None if np.isnan(val) else round(val, 4),
@@ -221,6 +252,117 @@ def _explain_single_row(
             }
         )
     return score, drivers
+
+
+def _merge_balanced_top_drivers(
+    access_drivers: list[dict[str, Any]],
+    green_drivers: list[dict[str, Any]],
+    *,
+    top_k: int = 5,
+) -> list[dict[str, Any]]:
+    """Allocate balanced Axis 2 (3) + Axis 1 (2) slots so scale differences never drop either axis."""
+    if not access_drivers and not green_drivers:
+        return []
+    green_quota = min(3, len(green_drivers))
+    access_quota = min(top_k - green_quota, len(access_drivers))
+    selected = list(green_drivers[:green_quota]) + list(access_drivers[:access_quota])
+    if len(selected) < top_k:
+        rem = list(green_drivers[green_quota:]) + list(access_drivers[access_quota:])
+        selected.extend(rem[: top_k - len(selected)])
+    return selected[:top_k]
+
+
+def _resolve_axis2_causal_anchor(
+    iso3: str,
+    row_dict: dict[str, float],
+    prior: dict[str, Any],
+    eff_bundle: dict[str, Any],
+) -> tuple[float | None, int | None, dict[str, float]]:
+    """Resolve strictly prior-year (lag1_year < obs_year) Ember anchor within recency cap."""
+    history_map = eff_bundle.get("country_causal_history")
+    hist = history_map.get(iso3) if isinstance(history_map, dict) else None
+    obs_year = int(round(_coerce_finite(row_dict.get("year"), 2025.0)))
+
+    # v2.0 compact per-country historical Ember series: list[{year, score, renew}]
+    if isinstance(hist, list) and hist:
+        prior_entries = [
+            e
+            for e in hist
+            if isinstance(e, dict)
+            and e.get("year") is not None
+            and e.get("score") is not None
+            and int(e["year"]) < obs_year
+        ]
+        if prior_entries:
+            prior_entries.sort(key=lambda e: int(e["year"]))
+            latest = prior_entries[-1]
+            lag_year = int(latest["year"])
+            gap = obs_year - lag_year
+            if 1 <= gap <= MAX_CAUSAL_ANCHOR_GAP_YEARS:
+                anchor = _coerce_finite(latest.get("score"), float("nan"))
+                if math.isfinite(anchor):
+                    d1 = (
+                        anchor - float(prior_entries[-2]["score"])
+                        if len(prior_entries) >= 2
+                        else float("nan")
+                    )
+                    d2 = (
+                        anchor - float(prior_entries[-3]["score"])
+                        if len(prior_entries) >= 3
+                        else float("nan")
+                    )
+                    causal_row = dict(row_dict)
+                    causal_row["lag1_efficiency_score"] = anchor
+                    causal_row["lag1_efficiency_delta_1y"] = d1
+                    causal_row["lag1_efficiency_delta_2y"] = d2
+                    causal_row["lag1_ember_renewables_share_pct"] = _coerce_finite(
+                        latest.get("renew"), float("nan")
+                    )
+                    causal_row["lag1_gap_years"] = float(gap)
+                    return anchor, lag_year, causal_row
+        return None, None, row_dict
+
+    # Backward-compatible dict history (enforce strictly lag_year < obs_year and recency cap)
+    if isinstance(hist, dict) and hist.get("lag1_efficiency_score") is not None:
+        anchor = _coerce_finite(hist.get("lag1_efficiency_score"), float("nan"))
+        lag_year_raw = hist.get("lag1_year")
+        if math.isfinite(anchor) and lag_year_raw is not None:
+            lag_year = int(lag_year_raw)
+            gap = obs_year - lag_year
+            if 1 <= gap <= MAX_CAUSAL_ANCHOR_GAP_YEARS:
+                causal_row = dict(row_dict)
+                causal_row["lag1_efficiency_score"] = anchor
+                causal_row["lag1_efficiency_delta_1y"] = _coerce_finite(
+                    hist.get("lag1_efficiency_delta_1y"), float("nan")
+                )
+                causal_row["lag1_efficiency_delta_2y"] = _coerce_finite(
+                    hist.get("lag1_efficiency_delta_2y"), float("nan")
+                )
+                causal_row["lag1_ember_renewables_share_pct"] = _coerce_finite(
+                    hist.get("lag1_ember_renewables_share_pct"), float("nan")
+                )
+                causal_row["lag1_gap_years"] = float(gap)
+                return anchor, lag_year, causal_row
+
+    # Quadrant JSON Ember fallback gated strictly on causality and recency (blocks 16y-stale ESH)
+    ember_ci = _coerce_finite(prior.get("ext_ember_gco2_per_kwh"), float("nan"))
+    ember_yr_raw = prior.get("ember_ci_source_year")
+    if math.isfinite(ember_ci) and ember_yr_raw is not None:
+        ember_yr = int(ember_yr_raw)
+        gap = obs_year - ember_yr
+        if 1 <= gap <= MAX_CAUSAL_ANCHOR_GAP_YEARS:
+            anchor = float(np.clip(100.0 - ember_ci / 10.0, 0.0, 100.0))
+            causal_row = dict(row_dict)
+            causal_row["lag1_efficiency_score"] = anchor
+            causal_row["lag1_efficiency_delta_1y"] = float("nan")
+            causal_row["lag1_efficiency_delta_2y"] = float("nan")
+            causal_row["lag1_ember_renewables_share_pct"] = _coerce_finite(
+                prior.get("ext_ember_renewables_share_pct"), float("nan")
+            )
+            causal_row["lag1_gap_years"] = float(gap)
+            return anchor, ember_yr, causal_row
+
+    return None, None, row_dict
 
 
 def score_applicant_off_context(
@@ -251,22 +393,99 @@ def score_applicant_off_context(
 
     live_models = _try_load_live_models(inc_path, eff_path)
     live_succeeded = False
+    calibration_method = "prior_fallback"
+    axis2_scoring_path = "country_prior_fallback"
+    axis2_anchor_year: int | None = None
+    axis2_anchor_score: float | None = None
+    axis2_residual_delta: float | None = None
+    access_drivers: list[dict[str, Any]] = []
+    green_drivers: list[dict[str, Any]] = []
+
     if live_models is not None:
         try:
-            (inc_bundle, inc_explainer), (eff_bundle, eff_explainer) = live_models
+            (inc_bundle, inc_explainer, _), (eff_bundle, eff_explainer, eff_cold_explainer) = (
+                live_models
+            )
             row_dict = _feature_row_dict(features, prior)
-            macro_access_prob, access_drivers = _explain_single_row(
-                inc_bundle, inc_explainer, row_dict, is_classifier=True, include_shap=include_shap
+
+            # Axis 1: Calibrated LightGBM + exact TreeSHAP on underlying tree margins
+            inc_display = dict(inc_bundle.get("display_names", ML_FEATURE_DISPLAY_NAMES))
+            cal_model = inc_bundle.get("calibrated_model")
+            macro_access_prob, access_drivers = _explain_pipeline_row(
+                inc_bundle["pipeline"],
+                list(inc_bundle["feature_names"]),
+                inc_display,
+                inc_explainer,
+                row_dict,
+                is_classifier=True,
+                calibrated_model=cal_model,
+                shap_unit="log_odds",
+                include_shap=include_shap,
             )
-            macro_green_score, green_drivers = _explain_single_row(
-                eff_bundle, eff_explainer, row_dict, is_classifier=False, include_shap=include_shap
+            calibration_method = str(
+                inc_bundle.get("calibration_method", "raw" if cal_model is None else "isotonic")
             )
-            combined_drivers = sorted(
-                access_drivers + green_drivers,
-                key=lambda item: abs(float(item["shap_impact"])),
-                reverse=True,
-            )[:5]
-            model_version = str(inc_bundle.get("model_version", "verigreen-ml-v1.0"))
+
+            # Axis 2: Anchored Causal Residual XGBoost for tracked sovereigns, cold-start XGB for unseen
+            eff_display = dict(eff_bundle.get("display_names", ML_FEATURE_DISPLAY_NAMES))
+            if eff_bundle.get("prediction_mode") == "anchored_causal_residual":
+                anchor, anchor_yr, causal_row = _resolve_axis2_causal_anchor(
+                    iso3, row_dict, prior, eff_bundle
+                )
+                if anchor is not None:
+                    pred_delta, green_drivers = _explain_pipeline_row(
+                        eff_bundle["pipeline"],
+                        list(eff_bundle["feature_names"]),
+                        eff_display,
+                        eff_explainer,
+                        causal_row,
+                        is_classifier=False,
+                        clip_regression=False,
+                        shap_unit="annual_delta_pts",
+                        include_shap=include_shap,
+                    )
+                    macro_green_score = float(np.clip(anchor + pred_delta, 0.0, 100.0))
+                    axis2_scoring_path = "anchored_causal_residual"
+                    axis2_anchor_year = anchor_yr
+                    axis2_anchor_score = round(anchor, 2)
+                    axis2_residual_delta = round(pred_delta, 2)
+                elif (
+                    eff_bundle.get("cold_start_pipeline") is not None
+                    and eff_cold_explainer is not None
+                ):
+                    macro_green_score, green_drivers = _explain_pipeline_row(
+                        eff_bundle["cold_start_pipeline"],
+                        list(eff_bundle["cold_start_feature_names"]),
+                        eff_display,
+                        eff_cold_explainer,
+                        row_dict,
+                        is_classifier=False,
+                        clip_regression=True,
+                        shap_unit="score_pts",
+                        include_shap=include_shap,
+                    )
+                    axis2_scoring_path = "cold_start_macro_xgb"
+                else:
+                    macro_green_score = 60.0
+                    green_drivers = []
+                    axis2_scoring_path = "cold_start_default"
+            else:
+                # Backward-compatible direct v1.0 joblib scoring
+                macro_green_score, green_drivers = _explain_pipeline_row(
+                    eff_bundle["pipeline"],
+                    list(eff_bundle["feature_names"]),
+                    eff_display,
+                    eff_explainer,
+                    row_dict,
+                    is_classifier=False,
+                    clip_regression=True,
+                    shap_unit="score_pts",
+                    include_shap=include_shap,
+                )
+                axis2_scoring_path = "direct_legacy_xgb"
+
+            combined_drivers = _merge_balanced_top_drivers(access_drivers, green_drivers, top_k=5)
+            model_version = str(inc_bundle.get("model_version", "verigreen-ml-v2.0"))
             scoring_mode = "joblib_live"
             driver_method = "tree_shap" if include_shap else "joblib_fast"
             live_succeeded = True
@@ -279,15 +498,20 @@ def score_applicant_off_context(
 
     if not live_succeeded:
         raw_prior_access = prior.get("axis1_financial_access_score")
-        raw_prior_green = prior.get("axis2_resource_efficiency_score")
+        ember_ci_fb = _coerce_finite(prior.get("ext_ember_gco2_per_kwh"), float("nan"))
+        if math.isfinite(ember_ci_fb):
+            prior_green = float(np.clip(100.0 - ember_ci_fb / 10.0, 0.0, 100.0))
+        else:
+            raw_prior_green = prior.get("axis2_resource_efficiency_score")
+            prior_green = _coerce_finite(raw_prior_green, 60.0)
         prior_access = _coerce_finite(raw_prior_access, 50.0) / 100.0
-        prior_green = _coerce_finite(raw_prior_green, 60.0)
         macro_access_prob = float(np.clip(prior_access, 0.0, 0.98))
-        macro_green_score = float(np.clip(prior_green, 0.0, 99.0))
+        macro_green_score = float(np.clip(prior_green, 0.0, 100.0))
         combined_drivers = [
             {
                 "axis": "resource_efficiency",
                 "driver_method": "prior_heuristic",
+                "shap_unit": "prior_heuristic",
                 "feature": "claimed_solar_share_pct",
                 "display_name": "Verified Clean Energy Share (%)",
                 "feature_value": round(solar_pct, 2),
@@ -297,6 +521,7 @@ def score_applicant_off_context(
             {
                 "axis": "financial_access",
                 "driver_method": "prior_heuristic",
+                "shap_unit": "prior_heuristic",
                 "feature": "energy_intensity_ratio",
                 "display_name": "Energy Spend to Monthly Revenue Ratio",
                 "feature_value": round(energy_ratio, 4),
@@ -306,6 +531,7 @@ def score_applicant_off_context(
             {
                 "axis": "financial_access",
                 "driver_method": "prior_heuristic",
+                "shap_unit": "prior_heuristic",
                 "feature": "wb_private_credit_pct_gdp",
                 "display_name": ML_FEATURE_DISPLAY_NAMES["wb_private_credit_pct_gdp"],
                 "feature_value": prior.get("wb_private_credit_pct_gdp"),
@@ -313,9 +539,20 @@ def score_applicant_off_context(
                 "direction": "positive",
             },
         ]
-        model_version = "verigreen-prior-fallback-v1.0"
+        access_drivers = [d for d in combined_drivers if d["axis"] == "financial_access"]
+        green_drivers = [d for d in combined_drivers if d["axis"] == "resource_efficiency"]
+        model_version = "verigreen-prior-fallback-v2.0"
         scoring_mode = "country_prior_fallback"
         driver_method = "prior_heuristic"
+        calibration_method = "prior_fallback"
+        axis2_scoring_path = "country_prior_fallback"
+        axis2_anchor_year = (
+            int(prior["ember_ci_source_year"])
+            if prior.get("ember_ci_source_year") is not None
+            else None
+        )
+        axis2_anchor_score = round(macro_green_score, 2)
+        axis2_residual_delta = 0.0
 
     clean_bonus = solar_pct * 0.25
     efficiency_penalty = max(energy_ratio - 0.12, 0.0) * 60.0
@@ -334,6 +571,11 @@ def score_applicant_off_context(
         "green_score": round(blended_green, 2),
         "macro_access_prob": round(macro_access_prob, 4),
         "macro_green_score": round(macro_green_score, 2),
+        "calibration_method": calibration_method,
+        "axis2_scoring_path": axis2_scoring_path,
+        "axis2_anchor_year": axis2_anchor_year,
+        "axis2_anchor_score": axis2_anchor_score,
+        "axis2_residual_delta": axis2_residual_delta,
         "borrower_adjustment": {
             "borrower_green_component": round(borrower_green_component, 2),
             "borrower_access_bonus": round(borrower_access_bonus, 4),
@@ -341,6 +583,8 @@ def score_applicant_off_context(
         },
         "driver_method": driver_method,
         "top_5_shap_drivers": combined_drivers,
+        "axis1_top_drivers": access_drivers,
+        "axis2_top_drivers": green_drivers,
         "model_version": model_version,
         "scoring_mode": scoring_mode,
         "latency_ms": latency_ms,

@@ -156,6 +156,11 @@ ML_FEATURE_DISPLAY_NAMES: dict[str, str] = {
     "ext_unep_dmc_per_capita": "Material Consumption per Capita (Tonnes, UNEP)",
     "ext_ember_gco2_per_kwh": "Grid Carbon Intensity (gCO2e/kWh, Ember)",
     "ext_ember_renewables_share_pct": "Grid Renewables Share (%, Ember)",
+    "lag1_efficiency_score": "Prior-Year Grid Efficiency Score (Ember t-1)",
+    "lag1_efficiency_delta_1y": "Prior-Year Grid Efficiency Momentum (1Y Change)",
+    "lag1_efficiency_delta_2y": "Prior-Year Grid Efficiency Trend (2Y Change)",
+    "lag1_ember_renewables_share_pct": "Prior-Year Grid Renewables Share (%, Ember t-1)",
+    "lag1_gap_years": "Years Since Prior Grid Observation",
 }
 
 

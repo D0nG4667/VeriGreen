@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "author": "Gabriel Okundaye, David Somenu, Nurudeen Akosile",
-  "generated_utc": "2026-11-29T08:40:03.433960+00:00",
+  "generated_utc": "2026-12-01T16:12:23.601838+00:00",
   "bronze": {
     "schema_version": "1.0",
     "generated_utc": "2026-11-28T22:28:56.112348+00:00",
@@ -169,13 +169,23 @@
     },
     {
       "path": "data/processed/ml_evaluation_report.json",
-      "sha256": "92e161b6a382e440658b6a8c459b2d88701915dcfbce5a57627bc471d36c8598",
-      "size_bytes": 7124
+      "sha256": "86b0c4675ceedeb2009e354bf99ded79d7cbd68bdc5340845bd995737ad6b6af",
+      "size_bytes": 14013
     },
     {
       "path": "data/processed/shap_summary.json",
-      "sha256": "5e99cf616887e3de5d1090aa236501632892cba180df98779baee34096037e2e",
-      "size_bytes": 19732
+      "sha256": "f51b0510959c6a3ec256ac0e3c66e2db78b82ce2f8c0c438c5edfb014e958abd",
+      "size_bytes": 22109
+    },
+    {
+      "path": "data/processed/inclusion_model.joblib",
+      "sha256": "1267a84961dead57fbdf7dd3ed5a012ae81af9383941b73d3d78f4d9ee7988c0",
+      "size_bytes": 856711
+    },
+    {
+      "path": "data/processed/efficiency_model.joblib",
+      "sha256": "2a5be1005fabeec453aa498d33cbf71a90abbf59fe4b047d435920537de408fd",
+      "size_bytes": 293929
     }
   ]
 }
