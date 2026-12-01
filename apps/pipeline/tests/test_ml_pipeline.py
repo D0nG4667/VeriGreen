@@ -16,13 +16,17 @@ from verigreen_pipeline.ml.features import (
     AXIS1_ALL_FEATURES,
     AXIS1_FORBIDDEN_LEAKAGE_COLS,
     AXIS2_ALL_FEATURES,
+    AXIS2_CAUSAL_ALL_FEATURES,
     AXIS2_FORBIDDEN_LEAKAGE_COLS,
     assert_no_target_leakage,
 )
 from verigreen_pipeline.ml.trainer import (
+    _build_axis2_causal_panel,
     _eval_axis1_cv,
     _eval_axis2_cv,
+    _eval_axis2_residual_cv,
     _extract_tree_shap,
+    _fit_calibrated_axis1,
     _verify_group_isolation,
     train_dual_axis_models,
 )
@@ -93,6 +97,10 @@ def test_leakage_guard_rejects_all_forbidden_columns() -> None:
             assert_no_target_leakage(
                 [*AXIS2_ALL_FEATURES, col], AXIS2_FORBIDDEN_LEAKAGE_COLS, "ax2"
             )
+        with pytest.raises(ValueError, match="Target leakage detected"):
+            assert_no_target_leakage(
+                [*AXIS2_CAUSAL_ALL_FEATURES, col], AXIS2_FORBIDDEN_LEAKAGE_COLS, "ax2_causal"
+            )
 
 
 def test_train_dual_axis_ablation_shap_and_scorer(tmp_path: Path) -> None:
@@ -113,14 +121,19 @@ def test_train_dual_axis_ablation_shap_and_scorer(tmp_path: Path) -> None:
     assert a1_grp["core_plus_external"]["n_rows"] == full_panel.height
     assert 0.0 <= a1_grp["core_plus_external"]["roc_auc"] <= 1.0
     assert 0.0 <= a1_grp["core_plus_external"]["brier_score"] <= 1.0
+    assert 0.0 <= a1_grp["core_plus_external"]["ece_10"] <= 1.0
     assert len(report["axis1_lightgbm"]["calibration_bins"]) == 5
+    assert len(report["axis1_lightgbm"]["calibration_bins_10"]) == 10
 
     fairness = report["axis1_lightgbm"]["fairness_subgroups"]
     assert fairness["subgroups"]["africa"]["n"] > 0
     assert fairness["subgroups"]["non_africa"]["n"] > 0
 
     a2_grp = report["axis2_xgboost"]["group_kfold"]
+    assert report["axis2_xgboost"]["prediction_mode"] == "anchored_causal_residual"
     assert a2_grp["core_plus_external"]["rmse"] >= 0.0
+    assert "persistence_mae" in a2_grp["core_plus_external"]
+    assert "cold_start_group_kfold" in report["axis2_xgboost"]
 
     shap_json = json.loads(
         (tmp_path / "data" / "processed" / "shap_summary.json").read_text(encoding="utf-8")
@@ -128,6 +141,7 @@ def test_train_dual_axis_ablation_shap_and_scorer(tmp_path: Path) -> None:
     assert shap_json["axis1_max_additivity_error"] < 1e-4
     assert shap_json["axis2_max_additivity_error"] < 1e-4
     assert len(shap_json["axis1_global_importance"]) == len(AXIS1_ALL_FEATURES)
+    assert len(shap_json["axis2_global_importance"]) == len(AXIS2_CAUSAL_ALL_FEATURES)
     assert "KEN" in shap_json["africa_showcase_explanations"]
     assert (tmp_path / "data" / "DATA_MANIFEST.json").is_file()
 
@@ -143,12 +157,61 @@ def test_train_dual_axis_ablation_shap_and_scorer(tmp_path: Path) -> None:
     assert live_res["scoring_mode"] == "joblib_live"
     assert live_res["driver_method"] == "tree_shap"
     assert live_res["country_iso3"] == "KEN"
+    assert live_res["axis2_scoring_path"] == "anchored_causal_residual"
+    assert live_res["axis2_anchor_year"] == 2021  # strictly < 2024 (zero same/future-year leakage)
+    assert live_res["axis2_anchor_score"] is not None
+    assert live_res["axis2_residual_delta"] is not None
     sla_ms = 1500.0 if sys.gettrace() is not None else 250.0
     assert live_res["latency_ms"] < sla_ms
     assert live_res["execution_id"].startswith("ml_exec_")
     assert 0.0 <= live_res["access_prob"] <= 1.0
     assert 0.0 <= live_res["green_score"] <= 100.0
     assert len(live_res["top_5_shap_drivers"]) == 5
+    # Balanced top-5 preserves BOTH Axis 2 and Axis 1 drivers with explicit shap_unit
+    axes_present = {d["axis"] for d in live_res["top_5_shap_drivers"]}
+    assert axes_present == {"resource_efficiency", "financial_access"}
+    assert all("shap_unit" in d for d in live_res["top_5_shap_drivers"])
+    assert len(live_res["axis1_top_drivers"]) > 0
+    assert len(live_res["axis2_top_drivers"]) > 0
+
+    # Historical year with no prior Ember year (2014) routes to cold_start_macro_xgb (zero future leak)
+    earliest_res = score_applicant_off_context({"country_iso3": "KEN", "year": 2014}, root=tmp_path)
+    assert earliest_res["axis2_scoring_path"] == "cold_start_macro_xgb"
+    assert earliest_res["axis2_anchor_year"] is None
+
+    # Stale 16-year Ember observation in quadrant fallback routes to cold_start_macro_xgb
+    (tmp_path / "data" / "processed" / "country_latest_quadrant.json").write_text(
+        json.dumps(
+            [
+                {
+                    "iso3": "ESH",
+                    "latest_year": 2025,
+                    "is_africa": True,
+                    "ember_ci_source_year": 2009,
+                    "ext_ember_gco2_per_kwh": 650.0,
+                    "axis2_resource_efficiency_score": 35.0,
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    stale_res = score_applicant_off_context({"country_iso3": "ESH", "year": 2025}, root=tmp_path)
+    assert stale_res["axis2_scoring_path"] == "cold_start_macro_xgb"
+    assert stale_res["axis2_anchor_year"] is None
+
+    # Unseen territory cold-start path under live joblib models uses cold_start_macro_xgb
+    cold_res = score_applicant_off_context(
+        {"country_iso3": "ZZZ", "monthly_verified_revenue_usd": 2000.0, "energy_spend_usd": 140.0},
+        root=tmp_path,
+    )
+    assert cold_res["scoring_mode"] == "joblib_live"
+    assert cold_res["axis2_scoring_path"] == "cold_start_macro_xgb"
+    assert 0.0 <= cold_res["macro_green_score"] <= 100.0
+    assert len(cold_res["top_5_shap_drivers"]) == 5
+    assert {d["axis"] for d in cold_res["top_5_shap_drivers"]} == {
+        "resource_efficiency",
+        "financial_access",
+    }
 
     # None/NaN resilience on live scorer (must not crash or emit NaN)
     dirty_res = score_applicant_off_context(
@@ -176,7 +239,14 @@ def test_train_dual_axis_ablation_shap_and_scorer(tmp_path: Path) -> None:
                     "axis1_financial_access_score": 0.0,
                     "axis2_resource_efficiency_score": 0.0,
                     "wb_private_credit_pct_gdp": 10.0,
-                }
+                },
+                {
+                    "iso3": "CLEAN",
+                    "is_africa": True,
+                    "ext_ember_gco2_per_kwh": 0.0,
+                    "axis1_financial_access_score": 45.0,
+                    "axis2_resource_efficiency_score": 92.0,
+                },
             ]
         ),
         encoding="utf-8",
@@ -186,6 +256,9 @@ def test_train_dual_axis_ablation_shap_and_scorer(tmp_path: Path) -> None:
     assert zero_res["driver_method"] == "prior_heuristic"
     assert zero_res["macro_access_prob"] == 0.0
     assert zero_res["macro_green_score"] == 0.0
+
+    clean_res = score_applicant_off_context({"country_iso3": "CLEAN"}, root=fallback_root)
+    assert clean_res["macro_green_score"] == 100.0
 
     unseen_res = score_applicant_off_context({"country_iso3": "ZZZ"}, root=fallback_root)
     assert unseen_res["country_iso3"] == "ZZZ"
@@ -228,6 +301,36 @@ def test_trainer_edge_cases_and_failure_guards(
             use_group_cv=True,
         )
 
+    with pytest.raises(ValueError, match="at least 2 unique country groups"):
+        _eval_axis2_residual_cv(
+            np.ones((4, 2)),
+            np.array([10.0, 20.0, 30.0, 40.0]),
+            np.array([10.0, 19.0, 29.0, 39.0]),
+            np.array(["A", "A", "A", "A"]),
+            use_group_cv=True,
+        )
+
+    dup_year_df = pl.DataFrame(
+        {
+            "iso3": ["KEN", "KEN"],
+            "year": [2024, 2024],
+            "ember_ci_source_year": [2024, 2024],
+            "ext_ember_gco2_per_kwh": [100.0, 100.0],
+            "ext_ember_renewables_share_pct": [90.0, 90.0],
+        }
+    )
+    with pytest.raises(AssertionError, match="Causal lag ordering violation"):
+        _build_axis2_causal_panel(dup_year_df)
+
+    # Single-class inner validation fold triggers safe raw fallback instead of isotonic collapse
+    _, cal_fb_method = _fit_calibrated_axis1(
+        np.arange(12, dtype=np.float64).reshape(6, 2),
+        np.array([0, 0, 1, 1, 1, 1], dtype=np.int64),
+        np.array(["G0", "G0", "G1", "G1", "G2", "G2"]),
+        use_group_cv=True,
+    )
+    assert cal_fb_method == "raw_fallback_small_fold"
+
     with pytest.raises(AssertionError, match="Group leakage"):
         _verify_group_isolation(
             np.array(["A", "B", "A"]),
@@ -241,6 +344,6 @@ def test_trainer_edge_cases_and_failure_guards(
     with pytest.raises(AssertionError, match="SHAP additivity check failed"):
         _extract_tree_shap(
             bundle["pipeline"],
-            np.zeros((2, len(AXIS2_ALL_FEATURES)), dtype=np.float64),
+            np.zeros((2, len(bundle["feature_names"])), dtype=np.float64),
             is_classifier=False,
         )

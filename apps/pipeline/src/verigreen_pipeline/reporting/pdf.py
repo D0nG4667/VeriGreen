@@ -765,22 +765,22 @@ def _render_audit_report(
 
     ml_rows = [
         (
-            "Axis 1 LightGBM (StratifiedGroupKFold)",
+            "Axis 1 LightGBM (StratifiedGroupKFold, Calibrated)",
             f"ROC-AUC {ctx.axis1_core_roc_auc:.4f}",
             f"ROC-AUC {ctx.axis1_enriched_roc_auc:.4f}",
-            f"+{ctx.axis1_enriched_roc_auc - ctx.axis1_core_roc_auc:.4f}",
+            f"{ctx.axis1_enriched_roc_auc - ctx.axis1_core_roc_auc:+.4f}",
         ),
         (
             "Axis 1 Precision-Recall AUC",
             f"{ctx.axis1_core_pr_auc:.4f}",
             f"{ctx.axis1_enriched_pr_auc:.4f}",
-            f"+{ctx.axis1_enriched_pr_auc - ctx.axis1_core_pr_auc:.4f}",
+            f"{ctx.axis1_enriched_pr_auc - ctx.axis1_core_pr_auc:+.4f}",
         ),
         (
             "Axis 1 Calibration Brier Score",
             f"{ctx.axis1_core_brier:.4f}",
             f"{ctx.axis1_enriched_brier:.4f}",
-            f"{ctx.axis1_enriched_brier - ctx.axis1_core_brier:.4f}",
+            f"{ctx.axis1_enriched_brier - ctx.axis1_core_brier:+.4f}",
         ),
         (
             "Axis 1 F1 / Accuracy",
@@ -789,16 +789,16 @@ def _render_audit_report(
             "External Lift",
         ),
         (
-            "Axis 2 XGBoost (GroupKFold RMSE)",
+            "Axis 2 XGBoost (Causal Residual GroupKFold RMSE)",
             f"{ctx.axis2_core_rmse:.4f}",
             f"{ctx.axis2_enriched_rmse:.4f}",
-            f"{ctx.axis2_enriched_rmse - ctx.axis2_core_rmse:.4f}",
+            f"{ctx.axis2_enriched_rmse - ctx.axis2_core_rmse:+.4f}",
         ),
         (
             "Axis 2 Standard KFold R-squared",
             f"{ctx.axis2_core_r2:.4f}",
             f"{ctx.axis2_enriched_r2:.4f}",
-            f"+{ctx.axis2_enriched_r2 - ctx.axis2_core_r2:.4f}",
+            f"{ctx.axis2_enriched_r2 - ctx.axis2_core_r2:+.4f}",
         ),
     ]
     _render_table(
@@ -1361,56 +1361,56 @@ def _render_technical_monograph(
     _heading(pdf, "4. Anti-Leakage ML Training, Group CV & Feature Ablation")
     _para(
         pdf,
-        f"Standard random K-Fold splits over repeated sovereign panels allow the same country across adjacent years to appear "
-        f"in both train and validation folds (e.g., Axis 2 standard KFold R2={ctx.axis2_enriched_r2:.4f} vs realistic GroupKFold "
-        f"RMSE={ctx.axis2_enriched_rmse:.4f}). VeriGreen reports honest group-grouped generalization metrics alongside strict "
-        f"forbidden-column leakage assertions across {ctx.axis1_enriched_feature_count} Axis 1 and {ctx.axis2_enriched_feature_count} Axis 2 features.",
+        f"VeriGreen enforces country-grouped cross-validation (StratifiedGroupKFold on Axis 1 with nested out-of-fold Isotonic "
+        f"calibration; GroupKFold on Axis 2 Anchored Causal Residual Huber XGBoost reaching RMSE={ctx.axis2_enriched_rmse:.4f} "
+        f"against strict t-1 causal lags, alongside a cold-start fallback for unobserved territories) with runtime forbidden-column "
+        f"leakage assertions across {ctx.axis1_enriched_feature_count} Axis 1 and {ctx.axis2_enriched_feature_count} Axis 2 features.",
     )
     _render_table(
         pdf,
         ("Experiment / Metric", "CV Protocol", "Core Baseline", "Core + External", "Delta"),
         [
             (
-                "Axis 1 ROC-AUC (LightGBM)",
+                "Axis 1 ROC-AUC (Calibrated LightGBM)",
                 f"StratifiedGroupKFold ({ctx.axis1_n_countries} ISO)",
                 f"{ctx.axis1_core_roc_auc:.4f}",
                 f"{ctx.axis1_enriched_roc_auc:.4f}",
-                f"+{ctx.axis1_enriched_roc_auc - ctx.axis1_core_roc_auc:.4f}",
+                f"{ctx.axis1_enriched_roc_auc - ctx.axis1_core_roc_auc:+.4f}",
             ),
             (
                 "Axis 1 ROC-AUC (Leak-Prone Ref)",
                 f"StratifiedKFold ({ctx.axis1_n_rows} rows)",
                 f"{ctx.axis1_core_kfold_roc_auc:.4f}",
                 f"{ctx.axis1_kfold_roc_auc:.4f}",
-                f"+{ctx.axis1_kfold_roc_auc - ctx.axis1_core_kfold_roc_auc:.4f}",
+                f"{ctx.axis1_kfold_roc_auc - ctx.axis1_core_kfold_roc_auc:+.4f}",
             ),
             (
                 "Axis 1 PR-AUC",
                 "StratifiedGroupKFold",
                 f"{ctx.axis1_core_pr_auc:.4f}",
                 f"{ctx.axis1_enriched_pr_auc:.4f}",
-                f"+{ctx.axis1_enriched_pr_auc - ctx.axis1_core_pr_auc:.4f}",
+                f"{ctx.axis1_enriched_pr_auc - ctx.axis1_core_pr_auc:+.4f}",
             ),
             (
                 "Axis 1 Brier Loss",
                 "StratifiedGroupKFold",
                 f"{ctx.axis1_core_brier:.4f}",
                 f"{ctx.axis1_enriched_brier:.4f}",
-                f"{ctx.axis1_enriched_brier - ctx.axis1_core_brier:.4f}",
+                f"{ctx.axis1_enriched_brier - ctx.axis1_core_brier:+.4f}",
             ),
             (
-                "Axis 2 RMSE (XGBoost)",
+                "Axis 2 RMSE (Causal Residual XGB)",
                 f"GroupKFold ({ctx.axis2_n_countries} ISO, {ctx.axis2_n_rows} rows)",
                 f"{ctx.axis2_core_rmse:.4f}",
                 f"{ctx.axis2_enriched_rmse:.4f}",
-                f"{ctx.axis2_enriched_rmse - ctx.axis2_core_rmse:.4f}",
+                f"{ctx.axis2_enriched_rmse - ctx.axis2_core_rmse:+.4f}",
             ),
             (
                 "Axis 2 MAE",
                 f"GroupKFold ({ctx.axis2_n_rows} rows)",
                 f"{ctx.axis2_core_mae:.4f}",
                 f"{ctx.axis2_enriched_mae:.4f}",
-                f"{ctx.axis2_enriched_mae - ctx.axis2_core_mae:.4f}",
+                f"{ctx.axis2_enriched_mae - ctx.axis2_core_mae:+.4f}",
             ),
             (
                 "Axis 2 R-squared (Out-of-Group vs KFold)",

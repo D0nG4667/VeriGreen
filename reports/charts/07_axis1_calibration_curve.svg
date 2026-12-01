@@ -2,45 +2,45 @@
 <rect width="760" height="380" rx="12" fill="#FFFFFF" stroke="#D3E3DB" stroke-width="1.5"/>
 <rect x="0" y="0" width="760" height="8" rx="4" fill="#071A12"/>
 <text x="28" y="38" font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#11221B">Axis 1 LightGBM Calibration Curve (Out-of-Fold StratifiedGroupKFold)</text>
-<text x="28" y="59" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" fill="#4A6157">Brier score improves from 0.1576 (Core) to 0.1468 (+UNEP/Ember)</text>
+<text x="28" y="59" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" fill="#4A6157">Brier score improves from 0.1325 (Core) to 0.1254 (+UNEP/Ember)</text>
 <rect x="470" y="28" width="12" height="12" rx="2" fill="#0D7A4E"/>
 <text x="488" y="38" font-size="11" font-family="Inter, Arial, sans-serif" fill="#11221B">Mean Pred Prob</text>
 <rect x="600" y="28" width="12" height="12" rx="2" fill="#E29E1C"/>
 <text x="618" y="38" font-size="11" font-family="Inter, Arial, sans-serif" fill="#11221B">Observed Pos Rate</text>
-<text x="28" y="110" font-size="11" font-family="JetBrains Mono, monospace" fill="#11221B">[0.0, 0.2] (n=152)</text>
+<text x="28" y="110" font-size="11" font-family="JetBrains Mono, monospace" fill="#11221B">[0.0, 0.2] (n=65)</text>
 <rect x="210" y="92" width="390" height="13" rx="3" fill="#F4F9F6" stroke="#D3E3DB" stroke-width="0.6"/>
-<rect x="210" y="92" width="24" height="13" rx="3" fill="#0D7A4E"/>
-<text x="612" y="102" font-size="10" font-family="JetBrains Mono, monospace" fill="#11221B">pred 0.061</text>
+<rect x="210" y="92" width="43" height="13" rx="3" fill="#0D7A4E"/>
+<text x="612" y="102" font-size="10" font-family="JetBrains Mono, monospace" fill="#11221B">pred 0.111</text>
 <rect x="210" y="109" width="390" height="13" rx="3" fill="#F4F9F6" stroke="#D3E3DB" stroke-width="0.6"/>
-<rect x="210" y="109" width="74" height="13" rx="3" fill="#E29E1C"/>
-<text x="612" y="119" font-size="10" font-family="JetBrains Mono, monospace" fill="#4A6157">obs  0.191</text>
-<text x="28" y="160" font-size="11" font-family="JetBrains Mono, monospace" fill="#11221B">[0.2, 0.4] (n=26)</text>
+<rect x="210" y="109" width="48" height="13" rx="3" fill="#E29E1C"/>
+<text x="612" y="119" font-size="10" font-family="JetBrains Mono, monospace" fill="#4A6157">obs  0.123</text>
+<text x="28" y="160" font-size="11" font-family="JetBrains Mono, monospace" fill="#11221B">[0.2, 0.4] (n=103)</text>
 <rect x="210" y="142" width="390" height="13" rx="3" fill="#F4F9F6" stroke="#D3E3DB" stroke-width="0.6"/>
-<rect x="210" y="142" width="111" height="13" rx="3" fill="#0D7A4E"/>
-<text x="612" y="152" font-size="10" font-family="JetBrains Mono, monospace" fill="#11221B">pred 0.284</text>
+<rect x="210" y="142" width="116" height="13" rx="3" fill="#0D7A4E"/>
+<text x="612" y="152" font-size="10" font-family="JetBrains Mono, monospace" fill="#11221B">pred 0.298</text>
 <rect x="210" y="159" width="390" height="13" rx="3" fill="#F4F9F6" stroke="#D3E3DB" stroke-width="0.6"/>
-<rect x="210" y="159" width="120" height="13" rx="3" fill="#E29E1C"/>
-<text x="612" y="169" font-size="10" font-family="JetBrains Mono, monospace" fill="#4A6157">obs  0.308</text>
-<text x="28" y="210" font-size="11" font-family="JetBrains Mono, monospace" fill="#11221B">[0.4, 0.6] (n=34)</text>
+<rect x="210" y="159" width="80" height="13" rx="3" fill="#E29E1C"/>
+<text x="612" y="169" font-size="10" font-family="JetBrains Mono, monospace" fill="#4A6157">obs  0.204</text>
+<text x="28" y="210" font-size="11" font-family="JetBrains Mono, monospace" fill="#11221B">[0.4, 0.6] (n=70)</text>
 <rect x="210" y="192" width="390" height="13" rx="3" fill="#F4F9F6" stroke="#D3E3DB" stroke-width="0.6"/>
-<rect x="210" y="192" width="191" height="13" rx="3" fill="#0D7A4E"/>
-<text x="612" y="202" font-size="10" font-family="JetBrains Mono, monospace" fill="#11221B">pred 0.491</text>
+<rect x="210" y="192" width="200" height="13" rx="3" fill="#0D7A4E"/>
+<text x="612" y="202" font-size="10" font-family="JetBrains Mono, monospace" fill="#11221B">pred 0.514</text>
 <rect x="210" y="209" width="390" height="13" rx="3" fill="#F4F9F6" stroke="#D3E3DB" stroke-width="0.6"/>
-<rect x="210" y="209" width="275" height="13" rx="3" fill="#E29E1C"/>
-<text x="612" y="219" font-size="10" font-family="JetBrains Mono, monospace" fill="#4A6157">obs  0.706</text>
-<text x="28" y="260" font-size="11" font-family="JetBrains Mono, monospace" fill="#11221B">[0.6, 0.8] (n=45)</text>
+<rect x="210" y="209" width="228" height="13" rx="3" fill="#E29E1C"/>
+<text x="612" y="219" font-size="10" font-family="JetBrains Mono, monospace" fill="#4A6157">obs  0.586</text>
+<text x="28" y="260" font-size="11" font-family="JetBrains Mono, monospace" fill="#11221B">[0.6, 0.8] (n=91)</text>
 <rect x="210" y="242" width="390" height="13" rx="3" fill="#F4F9F6" stroke="#D3E3DB" stroke-width="0.6"/>
-<rect x="210" y="242" width="280" height="13" rx="3" fill="#0D7A4E"/>
-<text x="612" y="252" font-size="10" font-family="JetBrains Mono, monospace" fill="#11221B">pred 0.717</text>
+<rect x="210" y="242" width="275" height="13" rx="3" fill="#0D7A4E"/>
+<text x="612" y="252" font-size="10" font-family="JetBrains Mono, monospace" fill="#11221B">pred 0.706</text>
 <rect x="210" y="259" width="390" height="13" rx="3" fill="#F4F9F6" stroke="#D3E3DB" stroke-width="0.6"/>
-<rect x="210" y="259" width="251" height="13" rx="3" fill="#E29E1C"/>
-<text x="612" y="269" font-size="10" font-family="JetBrains Mono, monospace" fill="#4A6157">obs  0.644</text>
-<text x="28" y="310" font-size="11" font-family="JetBrains Mono, monospace" fill="#11221B">[0.8, 1.0] (n=305)</text>
+<rect x="210" y="259" width="287" height="13" rx="3" fill="#E29E1C"/>
+<text x="612" y="269" font-size="10" font-family="JetBrains Mono, monospace" fill="#4A6157">obs  0.736</text>
+<text x="28" y="310" font-size="11" font-family="JetBrains Mono, monospace" fill="#11221B">[0.8, 1.0] (n=233)</text>
 <rect x="210" y="292" width="390" height="13" rx="3" fill="#F4F9F6" stroke="#D3E3DB" stroke-width="0.6"/>
-<rect x="210" y="292" width="379" height="13" rx="3" fill="#0D7A4E"/>
-<text x="612" y="302" font-size="10" font-family="JetBrains Mono, monospace" fill="#11221B">pred 0.972</text>
+<rect x="210" y="292" width="370" height="13" rx="3" fill="#0D7A4E"/>
+<text x="612" y="302" font-size="10" font-family="JetBrains Mono, monospace" fill="#11221B">pred 0.948</text>
 <rect x="210" y="309" width="390" height="13" rx="3" fill="#F4F9F6" stroke="#D3E3DB" stroke-width="0.6"/>
-<rect x="210" y="309" width="344" height="13" rx="3" fill="#E29E1C"/>
-<text x="612" y="319" font-size="10" font-family="JetBrains Mono, monospace" fill="#4A6157">obs  0.882</text>
+<rect x="210" y="309" width="372" height="13" rx="3" fill="#E29E1C"/>
+<text x="612" y="319" font-size="10" font-family="JetBrains Mono, monospace" fill="#4A6157">obs  0.953</text>
 <text x="28" y="366" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="10" fill="#4A6157">VeriGreen SSOT Telemetry | Authors: Gabriel Okundaye, David Somenu, Nurudeen Akosile</text>
 </svg>

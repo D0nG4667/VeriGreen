@@ -64,6 +64,18 @@ AXIS2_EXTERNAL_FEATURES: tuple[str, ...] = (
 
 AXIS2_ALL_FEATURES: tuple[str, ...] = AXIS2_CORE_FEATURES + AXIS2_EXTERNAL_FEATURES
 
+# Strictly causal prior-year (t-1 / t-2) grid state features (lag_year < year, zero contemp leakage)
+AXIS2_CAUSAL_LAG_FEATURES: tuple[str, ...] = (
+    "lag1_efficiency_score",
+    "lag1_efficiency_delta_1y",
+    "lag1_efficiency_delta_2y",
+    "lag1_ember_renewables_share_pct",
+    "lag1_gap_years",
+)
+
+AXIS2_CAUSAL_CORE_FEATURES: tuple[str, ...] = AXIS2_CORE_FEATURES + AXIS2_CAUSAL_LAG_FEATURES
+AXIS2_CAUSAL_ALL_FEATURES: tuple[str, ...] = AXIS2_ALL_FEATURES + AXIS2_CAUSAL_LAG_FEATURES
+
 AXIS2_FORBIDDEN_LEAKAGE_COLS: frozenset[str] = frozenset(
     {
         "ext_ember_gco2_per_kwh",

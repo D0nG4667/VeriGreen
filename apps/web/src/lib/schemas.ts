@@ -40,6 +40,7 @@ export type SovereignPoint = z.infer<typeof SovereignPointSchema>;
 export const ShapDriverSchema = z.object({
   axis: z.string().optional(),
   driver_method: z.string().optional(),
+  shap_unit: z.string().optional(),
   feature: z.string(),
   display_name: z.string().optional(),
   feature_value: z.number().nullable().optional(),
@@ -67,6 +68,10 @@ export const MlScoringSchema = z.object({
   driver_method: z.string().optional(),
   model_version: z.string().optional(),
   scoring_mode: z.string().optional(),
+  calibration_method: z.string().optional(),
+  axis2_scoring_path: z.string().optional(),
+  axis2_anchor_score: z.number().nullable().optional(),
+  axis2_residual_delta: z.number().nullable().optional(),
   top_5_shap_drivers: z.array(ShapDriverSchema).default([]),
 });
 
